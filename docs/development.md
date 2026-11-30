@@ -1,0 +1,87 @@
+# Development
+
+## Requirements
+
+- Node.js 20 or newer (see `.nvmrc`)
+- [Typst](https://typst.app/) CLI available on `PATH`
+- A Last.fm API key for real runs ([create one](https://www.last.fm/api/account/create))
+
+## Repository layout
+
+```text
+.
+├── index.js              # generator entrypoint (fetch → aggregate → Typst → PNG)
+├── config.js             # default layout, colors and typography
+├── example.js            # offline sample render (no Last.fm credentials needed)
+├── scripts/fetch-fonts.js# downloads the bundled font catalogue into fonts/
+├── web/                  # Next.js Pages Router app (form + preview + API routes)
+│   ├── lib/palette.js    # median-cut palette extraction for color presets
+│   └── pages/api/        # generate, validate, fonts, report image/assets
+├── docs/                 # documentation (this folder)
+├── deploy/               # docker-compose example for self-hosting
+└── generated/            # runtime output (git-ignored)
+```
+
+## First run
+
+```bash
+npm install
+npm --prefix web install
+cp .env.example .env    # then fill in LASTFM_API_KEY and LASTFM_USERNAME
+npm start               # writes generated/report.png
+npm run web             # web UI on http://localhost:3000
+```
+
+Use `npm run example` to render a report from bundled sample data — it needs
+Typst but no API credentials.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm start` | Generate the report for the previous full month |
+| `npm run start:force` | Ignore the cached `generated/report.json` and refetch |
+| `npm run web` | Start the Next.js UI (port 3000) |
+| `npm run fonts` | Download the bundled font catalogue (`-- --force` to refresh) |
+| `npm run example` | Render a sample report from local data |
+
+## Environment variables
+
+Required for real reports:
+
+| Variable | Description |
+| --- | --- |
+| `LASTFM_API_KEY` | Last.fm API key |
+| `LASTFM_USERNAME` | Last.fm username |
+
+Optional overrides (the web UI sets them per run):
+
+| Variable | Description |
+| --- | --- |
+| `REPORT_DATE_FROM` / `REPORT_DATE_TO` | Custom range, ISO `YYYY-MM-DD` |
+| `REPORT_FONT` / `REPORT_FONT_SECONDARY` | Primary / secondary font family |
+| `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex) |
+| `REPORT_TEXT_COLOR_MODE` | `auto`, `light` or `dark` |
+| `REPORT_FOOTER_TEXT` | Footer text (empty hides the footer) |
+| `REPORT_MOSAIC_ARTIST_COUNT` | Artists in the mosaic (2–10) |
+| `REPORT_ENABLE_MOSAIC` / `REPORT_ENABLE_STATISTICS` / `REPORT_ENABLE_TOP_ITEMS` / `REPORT_ENABLE_WORDCLOUD` | Module toggles (`false` disables) |
+| `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials |
+| `REPORT_FONTS_DIR` | Bundled fonts directory passed to Typst (default `fonts/`) |
+
+## Conventions
+
+- Code, comments, documentation and commit messages are written in English.
+- Keep the 1080×1920 output size; layout changes belong in `generateTypstTemplate`.
+- Keep `npm start` working as the primary CLI command.
+- Never commit `.env`, `generated/` or `fonts/`.
+- Update the relevant page in `docs/` whenever behaviour changes.
+
+## Verification before opening a pull request
+
+```bash
+node --check index.js
+npm --prefix web run build
+npm run example          # renders generated/report.png without credentials
+```
+
+CI runs the same checks plus a secret scan; see [CI/CD](./deployment.md#cicd).

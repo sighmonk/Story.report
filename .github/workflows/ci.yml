@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build & test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm --prefix web ci
+
+      - name: Check JavaScript syntax
+        run: |
+          find . -name '*.js' \
+            -not -path './node_modules/*' \
+            -not -path './web/node_modules/*' \
+            -not -path './web/.next/*' \
+            -print0 | xargs -0 -n1 node --check
+
+      - name: Build web app
+        run: npm --prefix web run build
+
+      - name: Set up Typst
+        uses: typst-community/setup-typst@v3
+        with:
+          typst-version: 0.15.1
+
+      - name: Render sample report
+        run: npm run example
+
+      - name: Verify render output
+        run: test -s report-example.png
+
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

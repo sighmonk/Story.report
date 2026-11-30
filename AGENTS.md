@@ -13,10 +13,14 @@ Primary web interface:
 - web/pages/api/report-image.js
 - web/pages/api/report-assets.js (serves generated/assets/ to the UI)
 - web/pages/api/report-images.js (lists top artist/album/track image files)
+- web/pages/api/health.js (health/version probe used by CD and monitoring)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
 Primary output:
 - generated/report.png
+
+Documentation lives in docs/ (getting-started, development, architecture,
+deployment, cloudflare-tunnel, faq, roadmap).
 
 ## Invariants
 
@@ -53,6 +57,12 @@ Primary output:
 6. Git hygiene
 - Never commit secrets (.env).
 - Never commit runtime artifacts from generated/.
+- All code, comments, documentation, commit messages, issue and pull request
+  text are written in English.
+- Every change goes through: issue -> branch -> implementation -> pull request ->
+  squash merge into main. Never push directly to main.
+- Commits are authored by the repository owner. Do not add Copilot as a
+  co-author and never request a Copilot code review on a pull request.
 - utils.js is currently unused helper file (can be removed or enhanced for future features).
 
 ## Development workflow
@@ -62,21 +72,28 @@ Primary output:
 - cd web && npm install
 
 2. Run generator
-- npm start
+- npm start (add --force via `npm run start:force` to ignore the cached report.json)
 
 3. Run web UI
 - npm run web
 
 4. Validate after code edits
-- npm start
-- cd web && npm run build
+- node --check on every touched .js file
+- npm --prefix web run build
+- npm run example (renders generated/report.png from bundled sample data)
 - Ensure generated/report.png is created.
 - Confirm date range in output matches previous full month.
+
+5. CI/CD
+- .github/workflows/ci.yml runs the checks above plus a secret scan on every pull request.
+- .github/workflows/cd.yml builds ghcr.io/sighmonk/story.report and deploys to the server on every push to main.
+- main is protected: pull requests and passing `Build & test` and `Secret scan` checks are required.
 
 ## Editing guidance
 
 When changing functionality:
-- Update README.md, QUICK_START.md, ARCHITECTURE.md, and FAQ.md if behavior changed.
+- Update README.md and the matching page under docs/ if behavior changed
+  (getting-started, development, architecture, deployment, faq, roadmap).
 - Keep functions small and deterministic.
 - Preserve backward-compatible CLI behavior: npm start should remain the primary command.
 

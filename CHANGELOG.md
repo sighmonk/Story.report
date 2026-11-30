@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- CI pipeline: dependency install, JavaScript syntax checks, Next.js build, sample
+  report render and a full-history secret scan.
+- CD pipeline: container image published to GHCR and deployed to the server with
+  a health check.
+- `GET /api/health` endpoint for container and uptime monitoring.
+- `docs/` folder with getting started, development, architecture, deployment,
+  Cloudflare Tunnel, FAQ and roadmap guides.
+- `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and a changelog.
+- Issue templates, pull request template, Dependabot and CodeQL configuration.
+- `deploy/docker-compose.yml` example for self-hosting behind Cloudflare Tunnel.
+
+### Changed
+
+- All comments, documentation and UI strings are now in English.
+- `README.md` rewritten around quick start and the documentation index.
+- `npm run start:force` replaces the invalid `start force` script name.
+- `package.json` declares Node.js `>=20`, repository metadata and keywords.
+
+### Security
+
+- `main` is protected: pull requests and passing checks are required, force
+  pushes are disabled and history is linear.
+- Secrets are kept out of the repository; CI fails on detected credentials.
+
+## [1.0.0] - 2024-01-01
+
+### Added
+
+- Monthly Last.fm report rendered to a 1080×1920 PNG with Typst.
+- Next.js web UI with live preview, module toggles, custom date ranges, two font
+  selectors, background/accent colors and color presets extracted from artwork.
+- Bundled Google Fonts and Font Awesome fonts downloaded with `npm run fonts`.
+- Docker image containing Node.js, Typst and the font catalogue.

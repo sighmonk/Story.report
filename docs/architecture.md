@@ -15,18 +15,19 @@ The current architecture is built around a single source of truth: the scrobble 
 
 ```text
 story-report/
-├── index.js
+├── index.js                 # CLI entrypoint + report generator
+├── config.js                # report defaults
 ├── Dockerfile
 ├── README.md
-├── QUICK_START.md
-├── ARCHITECTURE.md
-├── FAQ.md
 ├── AGENTS.md
+├── docs/                    # documentation
 ├── scripts/
 │  └── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
 ├── fonts/                   # bundled TTFs (git-ignored)
 ├── web/
 │  ├── package.json
+│  ├── lib/
+│  │  └── palette.js         # median-cut color extraction for image presets
 │  └── pages/
 │     ├── index.js
 │     └── api/
@@ -34,6 +35,8 @@ story-report/
 │        ├── validate.js     # validates Last.fm credentials
 │        ├── fonts.js        # lists fonts Typst can render
 │        ├── fetch-fonts.js  # triggers the Google Fonts download
+│        ├── report-assets.js
+│        ├── report-images.js
 │        └── report-image.js
 └── generated/
    ├── report.typ
@@ -87,15 +90,10 @@ story-report/
 
 ## Future Enhancement Ideas
 
-1. **Multiple Templates** - Support different design templates
-2. **Time Periods** - Allow user to select different periods (week, quarter, year)
-3. **Social Sharing** - Direct upload to Instagram API
-4. **Caching** - Cache API responses to reduce calls
-5. **Image Formats** - Support PDF, SVG output
-6. **Custom Colors** - CLI arguments for color schemes
-7. **Scheduling** - Cron job to generate weekly/monthly reports
-8. **User Statistics** - Additional metrics (genre breakdown, discovery)
-9. **Share Link** - Generate shareable link to report
+The product roadmap lives in [roadmap.md](./roadmap.md) and in the repository
+issues labelled `roadmap`. Highlights: a public landing page, Last.fm OAuth
+login, additional scrobblers, Spotify integration, a statistics tab, a yearly
+wrapped report and social sharing actions.
 
 ## Debugging
 
@@ -158,7 +156,7 @@ plus the Font Awesome Free desktop fonts (needed by the Typst `fontawesome`
 package for the report icons) into `fonts/` (git-ignored). `index.js` passes that directory to
 `typst compile --font-path`, and `web/pages/api/fonts.js` passes it to
 `typst fonts` so the UI only offers renderable families. The user can trigger a
-download from the UI (`⬇️ Pobierz czcionki Google` → `/api/fetch-fonts`) or via
+download from the UI (`⬇️ Download Google Fonts` → `/api/fetch-fonts`) or via
 `npm run fonts`. The Docker build bakes the fonts into the runtime image.
 
 ## Contributing
@@ -170,6 +168,4 @@ When modifying the application:
 4. Test with sample data first (`npm run example`)
 5. Verify with real data before committing
 
----
-
-Last Updated: 2024
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the full workflow.

@@ -42,7 +42,7 @@ function generateTypstTemplate(topArtists, topTracks) {
     )
     .join('\n');
 
-  const template = `#set page(width: 1080pt, height: 1920pt, margin: 0pt, background: rgb("#1a1a1a"))
+  const template = `#set page(width: 1080pt, height: 1920pt, margin: 0pt, fill: rgb("#1a1a1a"))
 #set text(font: "Inter", size: 28pt, fill: white)
 
 #let title-style(content) = {

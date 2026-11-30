@@ -1,13 +1,13 @@
 name: Deploy
 
-# Auto-deploy: po pushu na main laczymy sie z tailnetem (Tailscale) i uruchamiamy
-# skrypt deploy.sh na serwerze.
+# Auto-deploy: on a push to main we join the Tailscale tailnet and run
+# deploy.sh on the server.
 #
-# Wymagane sekrety w repo (Settings -> Secrets and variables -> Actions):
-#   TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET  - klient OAuth Tailscale z tagiem tag:ci
-#   DEPLOY_HOST                            - adres serwera w tailnecie
-#   DEPLOY_USER                            - uzytkownik SSH do wdrozen
-#   DEPLOY_SSH_KEY                         - klucz prywatny SSH (zawartosc pliku)
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   TS_OAUTH_CLIENT_ID / TS_OAUTH_SECRET  - Tailscale OAuth client tagged tag:ci
+#   DEPLOY_HOST                           - server address on the tailnet
+#   DEPLOY_USER                           - SSH user allowed to deploy
+#   DEPLOY_SSH_KEY                        - private SSH key (file contents)
 on:
   push:
     branches: [main]
@@ -22,14 +22,14 @@ jobs:
     name: Deploy Story.report
     runs-on: ubuntu-latest
     steps:
-      - name: Polacz z tailnetem (Tailscale)
+      - name: Join the tailnet (Tailscale)
         uses: tailscale/github-action@v3
         with:
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
 
-      - name: Deploy przez SSH
+      - name: Deploy over SSH
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}

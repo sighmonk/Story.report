@@ -1,6 +1,8 @@
 # Environment variables
 .env
 .env.local
+.env.*.local
+.cloudflared.env
 
 # Dependencies
 node_modules/
@@ -10,6 +12,7 @@ web/node_modules/
 generated/
 web/.next/
 report.typ
+report-example.typ
 report.png
 report-*.png
 artist.png
