@@ -1,0 +1,47 @@
+name: Feature request
+description: Propose a new feature, module or integration
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is missing or painful today?
+      placeholder: I have to paste an API key every time I want to generate a report.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you would like, including UI or API changes.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - CLI generator (`index.js`)
+        - Web UI (`web/pages`)
+        - API routes (`web/pages/api`)
+        - Typst rendering or fonts
+        - Docker or deployment
+        - Documentation
+        - New integration
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Constraints
+      options:
+        - label: This change keeps the 1080x1920 report format (or proposes an explicit exception)
+        - label: This change does not require committing secrets

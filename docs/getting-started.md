@@ -1,4 +1,7 @@
-# Story.report Quick Start
+# Getting Started
+
+Setup instructions for running Story.report locally, either as a CLI report
+generator or with the web UI.
 
 ## 1. Install Typst
 
@@ -28,6 +31,8 @@ typst --version
 
 ## 2. Install dependencies
 
+Node.js 20 or newer is required.
+
 ```bash
 npm install
 ```
@@ -56,7 +61,7 @@ into a local `fonts/` directory:
 npm run fonts
 ```
 
-You can also click **⬇️ Pobierz czcionki Google** in the web UI. In Docker the
+You can also click **⬇️ Download Google Fonts** in the web UI. In Docker the
 fonts are downloaded automatically during the image build.
 
 ## 5. Generate the report
@@ -78,3 +83,11 @@ npm run web
 - helper images: generated/assets
 
 The report covers the previous full calendar month, from day 01 to the last day of that month.
+
+## Next steps
+
+- [Architecture](./architecture.md) — how the generator and web UI fit together.
+- [Development](./development.md) — repository layout, commands and conventions.
+- [Deployment](./deployment.md) — Docker, CI/CD and server deployment.
+- [Publishing on a custom domain](./cloudflare-tunnel.md) — Cloudflare Tunnel setup.
+- [FAQ](./faq.md) — common questions and troubleshooting.

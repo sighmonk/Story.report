@@ -1,19 +1,19 @@
 # syntax=docker/dockerfile:1
-# Story.report: Node 20 + Typst (render PNG) + Next.js web UI.
+# Story.report: Node 20 + Typst (PNG rendering) + Next.js web UI.
 #
-# Uzycie:
+# Usage:
 #   docker build -t story-report .
 #   docker run --rm -p 3000:3000 --env-file .env -v "$PWD/generated:/app/generated" story-report
 #
-# Wersje mozna nadpisac przy budowaniu, np.:
-#   docker build --build-arg TYPST_VERSION=0.13.1 -t story-report .
+# Versions can be overridden at build time, e.g.:
+#   docker build --build-arg TYPST_VERSION=0.15.1 -t story-report .
 ARG NODE_VERSION=20
 ARG TYPST_VERSION=0.15.1
 
 FROM node:${NODE_VERSION}-bookworm-slim AS base
 ENV DEBIAN_FRONTEND=noninteractive
 
-# --- Typst (statyczna binarka musl) ---
+# --- Typst (static musl binary) ---
 FROM base AS typst
 ARG TYPST_VERSION
 RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils ca-certificates \
@@ -23,7 +23,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl xz-utils c
  && install -m 0755 /tmp/typst-x86_64-unknown-linux-musl/typst /usr/local/bin/typst \
  && typst --version
 
-# --- zaleznosci (root CLI + web UI) ---
+# --- dependencies (root CLI + web UI) ---
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -55,6 +55,7 @@ COPY --from=build /app/fonts ./fonts
 RUN mkdir -p /app/generated/assets && chown -R node:node /app
 USER node
 EXPOSE 3000
-# Next.js startuje z /app/web; proces.cwd()=.. => /app, skad generator czyta .env.
+# Next.js starts from /app/web; process.cwd() resolves to /app, where the
+# generator looks for .env and generated/.
 WORKDIR /app/web
 CMD ["npm", "run", "start"]

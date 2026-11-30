@@ -9,9 +9,9 @@ report-example.png
 .env.local
 
 # Documentation (if publishing as npm package)
-# ARCHITECTURE.md
-# FAQ.md
-# QUICK_START.md
+# docs/
+# CONTRIBUTING.md
+# CHANGELOG.md
 
 # Version control
 .git

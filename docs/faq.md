@@ -1,4 +1,7 @@
-# Story.report FAQ
+# FAQ
+
+Answers to the most common questions about reports, images, the web UI and
+running Story.report. See the [documentation index](./README.md) for the rest.
 
 ## Report data and time range
 
@@ -108,7 +111,7 @@ Tags are displayed in a flowing word cloud. Font size scales from **14pt** (smal
 ## Running the app
 
 ### Minimum requirements
-- Node.js 18+
+- Node.js 20+
 - Typst CLI
 - LASTFM_API_KEY and LASTFM_USERNAME in .env
 

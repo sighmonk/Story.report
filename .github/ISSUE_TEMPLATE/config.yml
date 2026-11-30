@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/sighmonk/Story.report/tree/main/docs
+    about: Setup, development, deployment and FAQ
+  - name: Security vulnerability
+    url: https://github.com/sighmonk/Story.report/security/advisories/new
+    about: Report security issues privately — please do not open a public issue

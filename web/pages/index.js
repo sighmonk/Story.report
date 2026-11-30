@@ -435,7 +435,7 @@ export default function Home() {
     try {
       const blob = await fetchReportBlob();
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
-      setCopyStatus('✅ Skopiowano obraz do schowka');
+      setCopyStatus('✅ Image copied to clipboard');
     } catch (err) {
       setCopyStatus('❌ ' + err.message);
     } finally {
