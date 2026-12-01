@@ -33,9 +33,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and a changelog.
 - Issue templates, pull request template, Dependabot and CodeQL configuration.
 - `deploy/docker-compose.yml` example for self-hosting behind Cloudflare Tunnel.
+- `lib/sources/` adapter layer: provider calls, retries and `User-Agent` live in
+  `lib/sources/http.js`, and `lib/sources/lastfm.js` implements the Last.fm
+  adapter behind `createSource()`.
+- `lib/aggregate.js` derives every statistic from a normalised listen list;
+  `lib/listens.js` defines that model and its artist/album/track keys.
+- `npm test` runs `node:test` unit tests for the generator helpers (also part of
+  CI as the **Unit tests** step).
 
 ### Changed
 
+- The generator no longer talks to Last.fm directly: `index.js` resolves a source
+  through `lib/sources/index.js`, controlled by `REPORT_SOURCE`.
+- Per-run credentials are now `REPORT_USERNAME` / `REPORT_API_KEY`; the
+  `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` variables are still accepted
+  but deprecated.
+- `generated/report.json` stores `source` and the normalised `listens` array
+  instead of the raw Last.fm `recentTracks` and `apiPayload` snapshots.
+- Artists, albums and tracks are grouped by MusicBrainz id when the provider
+  supplies one, so "A" and "A feat. B" no longer split into two entries.
+- The mosaic downloads artwork through a single request per artist (it used to
+  fetch every image twice) and covers up to 10 artists to match
+  `REPORT_MOSAIC_ARTIST_COUNT`.
 - `GET /api/health` and `GET /api/report-image` are served by App Router route
   handlers; the Pages Router versions were removed.
 - The rest of the Pages Router is gone: the generator page is

@@ -1,18 +1,28 @@
-import axios from 'axios';
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import dotenv from 'dotenv';
 import { config } from './config.js';
+import { aggregateListeningData } from './lib/aggregate.js';
+import { createSource } from './lib/sources/index.js';
+import { getBuffer } from './lib/sources/http.js';
 
 // Load environment variables
 dotenv.config();
 
-// Credentials from .env, but the web UI can override them per-run via
-// REPORT_LASTFM_API_KEY / REPORT_LASTFM_USERNAME environment variables.
-const API_KEY = process.env.REPORT_LASTFM_API_KEY || process.env.LASTFM_API_KEY;
-const USERNAME = process.env.REPORT_LASTFM_USERNAME || process.env.LASTFM_USERNAME;
-const API_BASE_URL = 'https://ws.audioscrobbler.com/2.0';
+// Per-run credentials come from the web UI (REPORT_USERNAME / REPORT_API_KEY);
+// the CLI falls back to .env. REPORT_LASTFM_USERNAME / REPORT_LASTFM_API_KEY
+// stay accepted so existing deployments keep working.
+const USERNAME =
+  process.env.REPORT_USERNAME ||
+  process.env.REPORT_LASTFM_USERNAME ||
+  process.env.LASTFM_USERNAME ||
+  '';
+const API_KEY =
+  process.env.REPORT_API_KEY ||
+  process.env.REPORT_LASTFM_API_KEY ||
+  process.env.LASTFM_API_KEY ||
+  '';
 // The web UI runs one render per browser and points this at a private directory
 // (generated/runs/<runId>) so visitors never overwrite or read each other's
 // report. The CLI keeps writing to ./generated.
@@ -63,46 +73,6 @@ function loadCachedReport() {
     return JSON.parse(raw);
   }
   return null;
-}
-
-/**
- * Fetch user info including total scrobbles and avatar
- */
-async function fetchUserInfo() {
-  // Validate environment variables only when hitting the API
-  if (!API_KEY || !USERNAME) {
-    console.error('❌ Error: Missing environment variables.');
-    console.error('Please set LASTFM_API_KEY and LASTFM_USERNAME in .env file');
-    process.exit(1);
-  }
-
-  try {
-    console.log('📊 Fetching user info...');
-    const response = await axios.get(API_BASE_URL, {
-      params: {
-        method: 'user.getInfo',
-        user: USERNAME,
-        api_key: API_KEY,
-        format: 'json',
-      },
-    });
-
-    if (response.data.error) {
-      throw new Error(`Last.fm API Error: ${response.data.message}`);
-    }
-
-    const user = response.data.user;
-
-    return {
-      username: user.name,
-      totalScrobbles: parseInt(user.playcount) || 0,
-      realname: user.realname || user.name,
-      country: user.country || '',
-    };
-  } catch (error) {
-    console.error('❌ Error fetching user info:', error.message);
-    throw error;
-  }
 }
 
 function normalizeArray(value) {
@@ -181,129 +151,6 @@ function getDateRange() {
   };
 }
 
-function extractImageUrls(imageField) {
-  return normalizeArray(imageField)
-    .map((entry) => entry?.['#text'] || '')
-    .filter(Boolean)
-    .reverse();
-}
-
-function pickTopEntries(countMap, limit, mapEntry) {
-  return [...countMap.entries()]
-    .sort((left, right) => right[1] - left[1])
-    .slice(0, limit)
-    .map(([key, playcount], index) => mapEntry(key, playcount, index + 1));
-}
-
-async function fetchRecentTracksInRange(fromTimestamp, toTimestamp) {
-  console.log('📅 Fetching tracks for previous month...');
-
-  const allTracks = [];
-  let page = 1;
-  let totalPages = 1;
-
-  while (page <= totalPages) {
-    const response = await axios.get(API_BASE_URL, {
-      params: {
-        method: 'user.getRecentTracks',
-        user: USERNAME,
-        from: fromTimestamp,
-        to: toTimestamp,
-        limit: 200,
-        page,
-        api_key: API_KEY,
-        format: 'json',
-      },
-    });
-
-    if (response.data.error) {
-      throw new Error(`Last.fm API Error: ${response.data.message}`);
-    }
-
-    const recenttracks = response.data.recenttracks;
-    const tracks = normalizeArray(recenttracks?.track).filter((track) => track?.date?.uts);
-
-    allTracks.push(...tracks);
-    totalPages = parseInt(recenttracks?.['@attr']?.totalPages, 10) || 1;
-    page += 1;
-  }
-
-  return allTracks;
-}
-
-function aggregateListeningData(tracks) {
-  const artistCounts = new Map();
-  const albumCounts = new Map();
-  const trackCounts = new Map();
-  const trackAlbumCounts = new Map();
-  const uniqueArtists = new Set();
-  const uniqueAlbums = new Set();
-  const uniqueTracks = new Set();
-
-  for (const track of tracks) {
-    const artistName = track?.artist?.['#text'] || track?.artist?.name || '';
-    const albumName = track?.album?.['#text'] || track?.album?.name || '';
-    const trackName = track?.name || '';
-
-    if (artistName) {
-      uniqueArtists.add(artistName);
-      artistCounts.set(artistName, (artistCounts.get(artistName) || 0) + 1);
-    }
-
-    if (artistName && albumName) {
-      const albumKey = `${artistName} — ${albumName}`;
-      uniqueAlbums.add(albumKey);
-      albumCounts.set(albumKey, (albumCounts.get(albumKey) || 0) + 1);
-    }
-
-    if (artistName && trackName) {
-      const trackKey = `${artistName} — ${trackName}`;
-      uniqueTracks.add(trackKey);
-      trackCounts.set(trackKey, (trackCounts.get(trackKey) || 0) + 1);
-
-      if (albumName) {
-        const trackAlbumKey = `${trackKey}|||${albumName}`;
-        trackAlbumCounts.set(trackAlbumKey, (trackAlbumCounts.get(trackAlbumKey) || 0) + 1);
-      }
-    }
-  }
-
-  const topTrack = pickTopEntries(trackCounts, 1, (key, playcount) => {
-    const [artist, name] = key.split(' — ');
-    return { artist, name, playcount };
-  })[0] || null;
-
-  let topTrackAlbumName = null;
-  if (topTrack) {
-    const topTrackKey = `${topTrack.artist} — ${topTrack.name}`;
-    topTrackAlbumName = [...trackAlbumCounts.entries()]
-      .filter(([key]) => key.startsWith(`${topTrackKey}|||`))
-      .sort((left, right) => right[1] - left[1])[0]?.[0]
-      ?.split('|||')[1] || null;
-  }
-
-  return {
-    monthlyScrobbles: tracks.length,
-    uniqueArtists: uniqueArtists.size,
-    uniqueAlbums: uniqueAlbums.size,
-    uniqueTracks: uniqueTracks.size,
-    topArtists: pickTopEntries(artistCounts, 8, (name, playcount, rank) => ({ rank, name, playcount })),
-    topAlbum: pickTopEntries(albumCounts, 1, (key, playcount) => {
-      const [artist, name] = key.split(' — ');
-      return { artist, name, playcount };
-    })[0] || null,
-    topTrack,
-    topTrackAlbumName,
-  };
-}
-
-function extractTrackImageUrls(trackInfo) {
-  return [
-    ...extractImageUrls(trackInfo?.album?.image),
-    ...extractImageUrls(trackInfo?.image),
-  ];
-}
-
 function escapeTypstString(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
@@ -356,85 +203,10 @@ function resolveTypstFontSpec(requestedFont, monoFont) {
   return formatTypstFontList([fontName, 'Segoe UI']);
 }
 
-async function fetchEntityInfo(entityType, entityData) {
-  const endpointMap = {
-    artist: 'artist.getInfo',
-    album: 'album.getInfo',
-    track: 'track.getInfo',
-  };
-
-  const params = {
-    method: endpointMap[entityType],
-    user: USERNAME,
-    api_key: API_KEY,
-    format: 'json',
-  };
-
-  if (entityType === 'artist') {
-    params.artist = entityData.name;
-  } else if (entityType === 'album') {
-    params.artist = entityData.artist;
-    params.album = entityData.name;
-  } else if (entityType === 'track') {
-    params.artist = entityData.artist;
-    params.track = entityData.name;
-  }
-
-  const response = await axios.get(API_BASE_URL, { params });
-
-  if (response.data.error) {
-    throw new Error(`Last.fm API Error: ${response.data.message}`);
-  }
-
-  return response.data[entityType] || null;
-}
-
-async function fetchTopTagsFromArtists(artists, limit = 50) {
-  try {
-    const tagCounts = new Map();
-
-    const responses = await Promise.all(
-      artists.slice(0, 50).map(async (artist) => {
-        const response = await axios.get(API_BASE_URL, {
-          params: {
-            method: 'artist.getTopTags',
-            artist: artist.name,
-            api_key: API_KEY,
-            format: 'json',
-          },
-        });
-
-        return { artist, data: response.data };
-      })
-    );
-
-    for (const { artist, data } of responses) {
-      const tags = normalizeArray(data?.toptags?.tag);
-      for (const tag of tags.slice(0, 50)) {
-        const tagName = tag?.name;
-        if (!tagName) {
-          continue;
-        }
-
-        tagCounts.set(tagName, (tagCounts.get(tagName) || 0) + (artist.playcount || 0));
-      }
-    }
-
-    return [...tagCounts.entries()]
-      .sort((left, right) => right[1] - left[1])
-      .slice(0, limit)
-      .map(([tag, count]) => ({ name: tag, count }));
-  } catch (error) {
-    console.warn(`⚠️  Could not derive fallback tags: ${error.message}`);
-    return [];
-  }
-}
-
 async function downloadImage(urls, baseFilename) {
   for (const candidateUrl of normalizeArray(urls).filter(Boolean)) {
     try {
-      const response = await axios.get(candidateUrl, { responseType: 'arraybuffer' });
-      const buffer = Buffer.from(response.data, 'binary');
+      const buffer = await getBuffer(candidateUrl, { label: `artwork ${baseFilename}` });
 
       let extension = '.jpg';
       if (buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47) {
@@ -960,93 +732,128 @@ async function compileTypstToPng(typstFilePath, outputImagePath) {
 /**
  * Fetch all data from Last.fm API and save to JSON cache
  */
-async function fetchAndCacheReport() {
-  const userInfo = await fetchUserInfo();
-  const monthRange = getDateRange();
-  const recentTracks = await fetchRecentTracksInRange(monthRange.from, monthRange.to);
+function uniqueUrls(...groups) {
+  return [...new Set(groups.flat().filter(Boolean))];
+}
 
-  if (!recentTracks.length) {
+// Artwork carried by the listens themselves is the most specific source (the
+// release the user actually played), so it goes first in every chain.
+function artworkFromListens(listens, keySelector, key) {
+  if (!key) return [];
+  const counts = new Map();
+  for (const listen of listens) {
+    if (!listen.artworkUrl || keySelector(listen) !== key) continue;
+    counts.set(listen.artworkUrl, (counts.get(listen.artworkUrl) || 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .map(([url]) => url);
+}
+
+async function fetchAndCacheReport(source) {
+  console.log('📊 Fetching user info...');
+  const userInfo = await source.getUserInfo();
+  const monthRange = getDateRange();
+
+  console.log(`📅 Fetching listens for ${monthRange.label}...`);
+  const listens = await source.getListens({ from: monthRange.from, to: monthRange.to });
+
+  if (!listens.length) {
     throw new Error('No scrobbles found for the previous month');
   }
 
-  const listeningData = aggregateListeningData(recentTracks);
+  const listeningData = aggregateListeningData(listens);
   const topArtist = listeningData.topArtists[0];
 
   if (!topArtist || !listeningData.topAlbum || !listeningData.topTrack) {
     throw new Error('No top listening data available for the previous month');
   }
 
-  const topTags = await fetchTopTagsFromArtists(listeningData.topArtists, 50);
+  const topTags = await source.getTopTags(listeningData.topArtists);
 
   console.log('🖼️  Downloading images...');
-  const [artistInfo, albumInfo, trackInfo, topTrackArtistInfo, topTrackAlbumInfo] = await Promise.all([
-    fetchEntityInfo('artist', topArtist).catch(() => null),
-    fetchEntityInfo('album', listeningData.topAlbum).catch(() => null),
-    fetchEntityInfo('track', listeningData.topTrack).catch(() => null),
-    fetchEntityInfo('artist', { name: listeningData.topTrack.artist }).catch(() => null),
-    listeningData.topTrackAlbumName
-      ? fetchEntityInfo('album', {
+  // Artwork is optional: a provider that cannot answer must not fail the render.
+  const safeArtwork = (promise) => promise.catch(() => []);
+
+  const [artistArtwork, albumArtwork, trackArtwork, topTrackArtistArtwork, topTrackAlbumArtwork] =
+    await Promise.all([
+      safeArtwork(source.getArtistArtwork({ name: topArtist.name, artistMbid: topArtist.artistMbids?.[0] })),
+      safeArtwork(
+        source.getAlbumArtwork({
+          artist: listeningData.topAlbum.artist,
+          name: listeningData.topAlbum.name,
+        })
+      ),
+      safeArtwork(
+        source.getTrackArtwork({
           artist: listeningData.topTrack.artist,
-          name: listeningData.topTrackAlbumName,
-        }).catch(() => null)
-      : Promise.resolve(null),
-  ]);
+          name: listeningData.topTrack.name,
+        })
+      ),
+      safeArtwork(source.getArtistArtwork({ name: listeningData.topTrack.artist })),
+      listeningData.topTrackAlbumName
+        ? safeArtwork(
+            source.getAlbumArtwork({
+              artist: listeningData.topTrack.artist,
+              name: listeningData.topTrackAlbumName,
+            })
+          )
+        : [],
+    ]);
 
   const artistImagePath = await downloadImage(
-    [
-      ...extractImageUrls(artistInfo?.image),
-      ...extractImageUrls(albumInfo?.image),
-      ...extractImageUrls(trackInfo?.image),
-    ],
+    uniqueUrls(
+      artworkFromListens(listens, (listen) => listen.artistKey, topArtist.key),
+      artistArtwork,
+      albumArtwork,
+      trackArtwork
+    ),
     'artist'
   );
 
   const albumImagePath = await downloadImage(
-    [
-      ...extractImageUrls(albumInfo?.image),
-      ...extractImageUrls(artistInfo?.image),
-      ...extractImageUrls(trackInfo?.image),
-    ],
+    uniqueUrls(
+      artworkFromListens(listens, (listen) => listen.albumKey, listeningData.topAlbum.key),
+      albumArtwork,
+      artistArtwork,
+      trackArtwork
+    ),
     'album'
   );
 
   const trackImagePath = await downloadImage(
-    [
-      ...extractTrackImageUrls(trackInfo),
-      ...extractImageUrls(topTrackAlbumInfo?.image),
-      ...extractImageUrls(topTrackArtistInfo?.image),
-      ...extractImageUrls(artistInfo?.image),
-    ],
+    uniqueUrls(
+      artworkFromListens(listens, (listen) => listen.trackKey, listeningData.topTrack.key),
+      trackArtwork,
+      topTrackAlbumArtwork,
+      topTrackArtistArtwork,
+      artistArtwork
+    ),
     'track'
   );
 
-  // Fetch top artists images for mosaic
-  const topArtistsImages = [];
-  const topArtistsData = await Promise.all(
-    listeningData.topArtists.slice(0, 8).map(async (artist, index) => {
-      const info = await fetchEntityInfo('artist', artist).catch(() => null);
-      const imagePath = await downloadImage(extractImageUrls(info?.image), `artist-mosaic-${index}`);
-      return { artist, info, index, imagePath };
+  const topArtistsImages = await Promise.all(
+    listeningData.topArtists.map(async (artist) => {
+      const providerArtwork = await safeArtwork(
+        source.getArtistArtwork({ name: artist.name, artistMbid: artist.artistMbids?.[0] })
+      );
+      const imagePath = await downloadImage(
+        uniqueUrls(
+          artworkFromListens(listens, (listen) => listen.artistKey, artist.key),
+          providerArtwork
+        ),
+        `artist-mosaic-${artist.rank - 1}`
+      );
+      return { artist: artist.name, playcount: artist.playcount, imagePath };
     })
   );
 
-  for (const { artist, info, index } of topArtistsData) {
-    const imagePath = await downloadImage(
-      extractImageUrls(info?.image),
-      `artist-mosaic-${index}`
-    );
-    topArtistsImages.push({
-      artist: artist.name,
-      playcount: artist.playcount,
-      imagePath,
-    });
-  }
-
   const jsonReport = {
     generatedAt: new Date().toISOString(),
+    source: source.id,
     monthRange: monthRange,
     userInfo: userInfo,
-    recentTracks: recentTracks,
+    listens: listens,
     listeningData: listeningData,
     topTags: topTags,
     topArtistsImages: topArtistsImages,
@@ -1054,13 +861,6 @@ async function fetchAndCacheReport() {
       artistImagePath: artistImagePath,
       albumImagePath: albumImagePath,
       trackImagePath: trackImagePath,
-    },
-    apiPayload: {
-      artistInfo: artistInfo,
-      albumInfo: albumInfo,
-      trackInfo: trackInfo,
-      topTrackArtistInfo: topTrackArtistInfo,
-      topTrackAlbumInfo: topTrackAlbumInfo,
     },
   };
 
@@ -1109,26 +909,30 @@ async function main() {
     console.log('\n🚀 Starting Story.report Generator...\n');
     ensureGeneratedDirectories();
 
+    const source = createSource(process.env.REPORT_SOURCE, {
+      username: USERNAME,
+      apiKey: API_KEY,
+    });
+    console.log(`🔌 Data source: ${source.id}\n`);
+
     let jsonReport;
 
     if (FORCE_FETCH) {
-      console.log('⚡ --force flag detected: fetching fresh data from Last.fm API...\n');
-      jsonReport = await fetchAndCacheReport();
+      console.log('⚡ --force flag detected: fetching fresh data...\n');
+      jsonReport = await fetchAndCacheReport(source);
     } else {
       const cached = loadCachedReport();
-      if (cached) {
+      if (cached && cached.source !== source.id) {
+        // A cached report from another provider would show the wrong numbers.
+        console.log(`ℹ️  Cached report was built from ${cached.source || 'an older version'} — fetching from ${source.id}...\n`);
+        jsonReport = await fetchAndCacheReport(source);
+      } else if (cached) {
         jsonReport = cached;
         console.log('✅ Using cached report.json — skipping API calls.\n');
-        console.log('   (Run with --force to fetch fresh data from Last.fm)\n');
+        console.log('   (Run with --force to fetch fresh data)\n');
       } else {
-        console.log('ℹ️  No cached report found — fetching from Last.fm API...\n');
-        // Validate env vars now since we need to hit the API
-        if (!API_KEY || !USERNAME) {
-          console.error('❌ Error: Missing environment variables.');
-          console.error('Please set LASTFM_API_KEY and LASTFM_USERNAME in .env file');
-          process.exit(1);
-        }
-        jsonReport = await fetchAndCacheReport();
+        console.log('ℹ️  No cached report found — fetching from the data source...\n');
+        jsonReport = await fetchAndCacheReport(source);
       }
     }
 
@@ -1170,6 +974,9 @@ async function main() {
     console.log(`📸 Image saved at: ${outputImagePath}\n`);
   } catch (error) {
     console.error('\n❌ Fatal error:', error.message);
+    if (error.code === 'missing_credentials') {
+      console.error('   Last.fm still needs LASTFM_API_KEY and LASTFM_USERNAME in .env.');
+    }
     process.exit(1);
   }
 }

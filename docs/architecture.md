@@ -2,14 +2,47 @@
 
 ## Overview
 
-The current architecture is built around a single source of truth: the scrobble list from the previous full calendar month. The generator remains the backend source of truth, while the Next.js app is a thin configuration and preview layer.
+The current architecture is built around a single source of truth: the list of listens from the previous full calendar month. The generator remains the backend source of truth, while the Next.js app is a thin configuration and preview layer.
 
-1. Fetch scrobbles from user.getRecentTracks with from/to parameters.
-2. Aggregate all statistics locally from that list.
-3. Make additional requests only for metadata such as images and tags.
+1. Fetch listens for `[from, to]` through a source adapter (`REPORT_SOURCE`).
+2. Normalise them into the shared listen model and aggregate every statistic locally.
+3. Make additional requests only for metadata such as artwork and tags.
 4. Generate Typst.
 5. Compile to PNG.
 6. Optionally serve a web UI that posts overrides to the generator and streams the latest PNG.
+
+## Data sources
+
+All provider-specific code lives under `lib/sources/`. `createSource(name,
+credentials)` returns an adapter with the same interface, so the report template
+and the aggregation never know where the data came from:
+
+```text
+getUserInfo()                          -> { username, totalListens }
+getListens({ from, to })               -> Listen[]
+getArtistArtwork({ name, artistMbid }) -> string[]
+getAlbumArtwork({ artist, name })      -> string[]
+getTrackArtwork({ artist, name })      -> string[]
+getTopTags(artists)                    -> [{ name, count }]
+```
+
+A `Listen` (`lib/listens.js`) carries the timestamp, display names plus stable
+keys (`artistKey`, `albumKey`, `trackKey`). Keys prefer MusicBrainz identifiers
+and fall back to the display names, so "Röyksopp" and "Röyksopp feat. Susanne
+Sundfør" stay one artist when the ids are available.
+
+`lib/aggregate.js` turns that list into scrobbles, unique counts, the top artists
+(up to 10 for the mosaic), the top album and the top track. Adding a provider
+means adding one file to `lib/sources/` and registering it in
+`lib/sources/index.js` — no changes to aggregation or the Typst template.
+
+`lib/sources/http.js` is the only HTTP entry point: it sends a descriptive
+`User-Agent`, applies a timeout and retries `429`/`5xx` responses using
+`Retry-After` or `X-RateLimit-Reset-In`.
+
+The only provider today is Last.fm (`lib/sources/lastfm.js`). Since 1 December
+2026 its read methods reply with HTTP 403 and error code 33 unless the API key
+owner has a Last.fm Pro subscription.
 
 ## Web layer
 
@@ -34,6 +67,13 @@ generator that stays behind the tunnel. See
 story-report/
 ├── index.js                 # CLI entrypoint + report generator
 ├── config.js                # report defaults
+├── lib/
+│  ├── aggregate.js          # provider-agnostic aggregation
+│  ├── listens.js            # normalised listen model
+│  └── sources/
+│     ├── index.js           # createSource() registry
+│     ├── http.js            # shared retrying HTTP helper
+│     └── lastfm.js          # Last.fm adapter
 ├── Dockerfile
 ├── README.md
 ├── AGENTS.md
@@ -74,14 +114,11 @@ story-report/
 - getDateRange
   - Returns date range from REPORT_OVERRIDES if provided, otherwise uses previous full calendar month.
   - Custom dates override the default month calculation.
-- fetchRecentTracksInRange
-  - Fetches all recent track pages for the selected range.
-- aggregateListeningData
-  - computes scrobbles, unique counts, and top artist/album/track.
-- fetchEntityInfo
-  - fetches artist/album/track metadata for images.
-- fetchTopTagsFromArtists
-  - builds top tags from the monthly top artists.
+- fetchAndCacheReport
+  - Asks the source adapter for listens in `[from, to]`, aggregates them, fetches tags and artwork and writes `report.json`.
+  - Artwork chains prefer artwork carried by the listens themselves, then provider metadata, then the placeholder.
+- aggregateListeningData (lib/aggregate.js)
+  - computes scrobbles, unique counts, and top artist/album/track from the normalised listens.
 - downloadImage
   - downloads an image from a list of URLs, detects the format from magic bytes, and stores it in generated/assets.
 - generateTypstTemplate
@@ -95,9 +132,12 @@ story-report/
 
 ## Image fallback logic
 
-- artist: artist image -> top album image -> top track image
-- album: album image -> artist image -> track image
-- track: track image/track album image -> track album -> track artist -> top artist image
+Artwork comes from the listens themselves first (the release the user played),
+then from provider metadata:
+
+- artist: top artist's listen artwork -> artist image -> album image -> track image
+- album: album's listen artwork -> album image -> artist image -> track image
+- track: track's listen artwork -> track image -> track album -> track artist -> artist image
 
 ## Why it works this way
 
@@ -143,8 +183,9 @@ typst compile template.typ.example out.png
 ## Environment Variables
 
 ### Core
-- `LASTFM_API_KEY` - Last.fm API key (required)
-- `LASTFM_USERNAME` - Last.fm username (required)
+- `REPORT_SOURCE` - Data source adapter (`lastfm`)
+- `LASTFM_API_KEY` - Last.fm API key (requires Last.fm Pro)
+- `LASTFM_USERNAME` - Last.fm username
 
 ### Report Overrides (used by web UI)
 - `REPORT_FONT` - Primary font family (e.g., 'Segoe UI', 'mono', 'serif')
@@ -161,10 +202,10 @@ typst compile template.typ.example out.png
 - `REPORT_ENABLE_TOP_ITEMS` - Enable/disable top items section (default: true)
 - `REPORT_ENABLE_WORDCLOUD` - Enable/disable word cloud (default: true)
 - `REPORT_TEXT_COLOR_MODE` - Text color mode: 'auto' (default), 'light', 'dark'
-- `REPORT_LASTFM_USERNAME` - Username used for a single run. The web UI always
-  sets it from the form; only the CLI falls back to `LASTFM_USERNAME`.
-- `REPORT_LASTFM_API_KEY` - API key used for a single run. The web UI always sets
-  it from the form; only the CLI falls back to `LASTFM_API_KEY`.
+- `REPORT_USERNAME` / `REPORT_API_KEY` - Credentials used for a single run. The
+  web UI sets them from the form; the CLI falls back to the `.env` values.
+- `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` - Deprecated aliases of the
+  two variables above.
 - `REPORT_FONTS_DIR` - Bundled fonts directory passed to Typst via `--font-path` (default: `<repo>/fonts`)
 - `REPORT_OUTPUT_DIR` - Where a run writes `report.png`, `report.json`,
   `report.typ` and `assets/` (default: `<repo>/generated`). The web UI points it
