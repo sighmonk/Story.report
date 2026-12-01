@@ -134,6 +134,7 @@ The web UI communicates with the generator through environment variables:
 - REPORT_BG - Background color hex
 - REPORT_ACCENT - Accent color hex
 - REPORT_FOOTER_TEXT - Custom footer (empty = no footer)
+- REPORT_DISPLAY_NAME - Label in the report header instead of the Last.fm username
 - REPORT_DATE_FROM/REPORT_DATE_TO - Custom date range
 - REPORT_MOSAIC_ARTIST_COUNT - Number of artists in mosaic (2-10)
 - REPORT_ENABLE_MOSAIC - Enable top artists mosaic

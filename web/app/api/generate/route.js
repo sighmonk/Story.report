@@ -12,7 +12,7 @@ export async function POST(request) {
     body = {};
   }
 
-  const { font, fontSecondary, bg, accent, from, to, footer, forceFetch, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, username, apiKey } = body;
+  const { font, fontSecondary, bg, accent, from, to, footer, forceFetch, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, displayName, username, apiKey } = body;
 
   const cwd = path.resolve(process.cwd(), '..');
   const reportJsonPath = path.join(cwd, 'generated', 'report.json');
@@ -35,6 +35,8 @@ export async function POST(request) {
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);
   if (enableWordCloud !== undefined) env.REPORT_ENABLE_WORDCLOUD = String(enableWordCloud);
   if (textColorMode) env.REPORT_TEXT_COLOR_MODE = textColorMode;
+  // Label shown in the report header instead of the Last.fm username.
+  if (displayName) env.REPORT_DISPLAY_NAME = displayName;
   // Optional per-run Last.fm credentials coming from the web form.
   if (username) env.REPORT_LASTFM_USERNAME = username;
   if (apiKey) env.REPORT_LASTFM_API_KEY = apiKey;
