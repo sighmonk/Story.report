@@ -132,8 +132,12 @@ ListenBrainz (`lib/sources/listenbrainz.js`, default) — no key required:
 
 - `GET /1/user/{user}/listens` (1000 per page, paged backwards on `max_ts`; `min_ts` cannot be combined with it)
 - `GET /1/user/{user}/listen-count`
-- MusicBrainz `GET /ws/2/artist/{mbid}?inc=genres+tags` (1 req/s, cached)
-- Deezer `GET /search/artist` and `/search/album` for pictures and covers
+- MusicBrainz `GET /ws/2/artist/{mbid}?inc=genres+tags` for tags, and
+  `GET /ws/2/artist?query=artist:"NAME"` to resolve an artist that has no MBID
+  (search results already carry tags). 1 req/s, cached; `429`/`5xx` puts the
+  endpoint on cooldown for the rest of the render
+- Deezer `GET /search/artist`, `GET /genre` and `GET /artist/{id}/albums` for
+  pictures and for the genre fallback when MusicBrainz has nothing
 - Cover Art Archive `GET /release/{mbid}/front-250` for album artwork
 
 Last.fm (`lib/sources/lastfm.js`, legacy) — every method below needs a Pro-backed key:
