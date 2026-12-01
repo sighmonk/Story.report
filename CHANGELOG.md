@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The generator remembers the last look per browser, keyed by the current report
+  period (`sr_layout_v1`): fonts, colours, footer, display name, module toggles,
+  mosaic count, text-colour mode and the custom range are restored on load, and a
+  month rollover starts from the defaults again. Every restored value is validated
+  (hex colours, known enumerations, date order), a corrupted entry is cleared, and
+  storage failures are tolerated like the credentials code. **Reset look** clears
+  the key and restores the defaults. Credentials are never stored under this key.
 - The **Background Color** and **Accent Color** controls share one row at every
   width down to 320 px. Each is a swatch that opens a `react-colorful` popover
   (saturation/value area + hue slider) and a hex field that can be typed into;
