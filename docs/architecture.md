@@ -85,7 +85,10 @@ The Next.js app in `web/` uses the App Router exclusively — there is no
 under `web/app/api`, and the generator UI is a single `'use client'` component
 (`web/components/Generator.jsx`) imported by `web/app/app/page.jsx`. The UI only
 posts overrides to `/api/generate` and streams the PNG back from
-`/api/report-image`; all report logic stays in `index.js`.
+`/api/report-image`; all report logic stays in `index.js`. UI icons come from
+`web/components/icons.jsx`: hand-written 24×24 SVG glyphs that inherit
+`currentColor` and are sized in `em`, so there is no icon font or sprite sheet and
+status messages are icon + text rather than emoji.
 
 ### Statistics page
 
@@ -153,7 +156,7 @@ story-report/
 │  │     ├── report-image/route.js
 │  │     ├── report-assets/route.js
 │  │     └── report-images/route.js
-│  ├── components/           # shared UI (Generator, a client component)
+│  ├── components/           # shared UI (Generator client component, icons.jsx)
 │  ├── public/               # static assets
 │  ├── package.json
 │  └── lib/

@@ -7,6 +7,53 @@ import {
   buildXIntentUrl,
   reportFilename,
 } from '../lib/share';
+import {
+  Alert,
+  Check,
+  Close,
+  Copy,
+  Disc,
+  Download,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Instagram,
+  Mic,
+  Music,
+  Refresh,
+  Search,
+  Share,
+  Spinner,
+  X,
+} from './icons';
+
+// Status messages carry the tone that an emoji used to encode, so a status line
+// renders as "stroke icon + text" in the same colours as before.
+const STATUS_TONES = {
+  success: { color: '#a8d5ba', icon: Check },
+  error: { color: '#ff6b6b', icon: Alert },
+  progress: { color: '#ffd700', icon: Spinner },
+};
+
+function statusMessage(tone, text) {
+  return { tone, text };
+}
+
+// Renders { tone, text } (or nothing). The icon is sized in em, so it follows
+// whatever font size the surrounding panel sets.
+function StatusLine({ message, style }) {
+  if (!message) return null;
+  const { color, icon: Glyph } = STATUS_TONES[message.tone] || STATUS_TONES.progress;
+  return (
+    <div
+      role="status"
+      style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', ...style, color }}
+    >
+      <Glyph size="1.1em" style={{ marginTop: '0.15em' }} />
+      <span>{message.text}</span>
+    </div>
+  );
+}
 
 // Expanded font catalog (grouped). Values are real Windows/system font names
 // passed straight to the generator; Typst falls back to Segoe UI if missing.
@@ -175,7 +222,7 @@ export default function Generator() {
   const [useSecondaryFont, setUseSecondaryFont] = useState(false);
   const [customDateRange, setCustomDateRange] = useState(false);
   const [rememberCreds, setRememberCreds] = useState(false);
-  const [copyStatus, setCopyStatus] = useState('');
+  const [copyStatus, setCopyStatus] = useState(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [bg, setBg] = useState('#0f0f0f');
   const [accent, setAccent] = useState('#e8d5a3');
@@ -199,8 +246,8 @@ export default function Generator() {
   const [credStatus, setCredStatus] = useState('');
   const [typstFaces, setTypstFaces] = useState(null); // null = not checked yet
   const [fontFetching, setFontFetching] = useState(false);
-  const [fontFetchStatus, setFontFetchStatus] = useState('');
-  const [status, setStatus] = useState('');
+  const [fontFetchStatus, setFontFetchStatus] = useState(null);
+  const [status, setStatus] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
   const [imageVersion, setImageVersion] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
@@ -359,7 +406,7 @@ export default function Generator() {
   async function fetchGoogleFonts() {
     if (fontFetching) return;
     setFontFetching(true);
-    setFontFetchStatus('⏳ Downloading Google Fonts…');
+    setFontFetchStatus(statusMessage('progress', 'Downloading Google Fonts…'));
     try {
       const resp = await fetch('/api/fetch-fonts', {
         method: 'POST',
@@ -369,13 +416,15 @@ export default function Generator() {
       const data = await resp.json();
       if (data.ok) {
         const faces = await loadFonts(true);
-        setFontFetchStatus(`✅ Done — ${faces ? faces.length : 0} fonts available`);
-        setTimeout(() => setFontFetchStatus(''), 4000);
+        setFontFetchStatus(
+          statusMessage('success', `Done — ${faces ? faces.length : 0} fonts available`)
+        );
+        setTimeout(() => setFontFetchStatus(null), 4000);
       } else {
-        setFontFetchStatus('❌ ' + (data.error || 'Could not download fonts'));
+        setFontFetchStatus(statusMessage('error', data.error || 'Could not download fonts'));
       }
     } catch (err) {
-      setFontFetchStatus('❌ ' + err.message);
+      setFontFetchStatus(statusMessage('error', err.message));
     } finally {
       setFontFetching(false);
     }
@@ -405,14 +454,14 @@ export default function Generator() {
       setCredState('error');
       setCredStatus(
         needsKey
-          ? '❌ A Last.fm username and API key are required.'
-          : '❌ A ListenBrainz username is required.'
+          ? 'A Last.fm username and API key are required.'
+          : 'A ListenBrainz username is required.'
       );
       return;
     }
 
     setCredState('checking');
-    setCredStatus('⏳ Checking the account…');
+    setCredStatus('Checking the account…');
     try {
       const resp = await fetch('/api/validate', {
         method: 'POST',
@@ -425,31 +474,36 @@ export default function Generator() {
         credsReadyRef.current = true;
         setCredState('ok');
         setCredStatus(
-          `✅ Valid: ${data.user.username} — ${data.user.totalListens.toLocaleString('en-US')} ${unit}`
+          `Valid: ${data.user.username} — ${data.user.totalListens.toLocaleString('en-US')} ${unit}`
         );
         // Credentials verified — regenerate using them right away.
         generateReport(true);
       } else {
         setCredState('error');
-        setCredStatus('❌ ' + (data.error || 'Invalid credentials'));
+        setCredStatus(data.error || 'Invalid credentials');
       }
     } catch (err) {
       setCredState('error');
-      setCredStatus('❌ ' + err.message);
+      setCredStatus(err.message);
     }
   }
 
   async function generateReport(forceFetch = false) {
     if (!credsReadyRef.current) {
       setStatus(
-        source === 'lastfm'
-          ? '❌ Verify your Last.fm username and API key first.'
-          : '❌ Verify your ListenBrainz username first.'
+        statusMessage(
+          'error',
+          source === 'lastfm'
+            ? 'Verify your Last.fm username and API key first.'
+            : 'Verify your ListenBrainz username first.'
+        )
       );
       return;
     }
     const requestId = ++generateRequestRef.current;
-    setStatus(forceFetch ? '⏳ Force fetching...' : '⏳ Generating...');
+    setStatus(
+      statusMessage('progress', forceFetch ? 'Force fetching...' : 'Generating...')
+    );
     setImageUrl(null);
     reportBlobRef.current = null;
     setIsLoading(true);
@@ -483,19 +537,19 @@ export default function Generator() {
       const data = await resp.json();
       if (requestId !== generateRequestRef.current) return; // superseded by a newer run
       if (data.ok) {
-        setStatus('✅ Done!');
+        setStatus(statusMessage('success', 'Done!'));
         const version = Date.now();
         setImageVersion(version);
         setImageUrl('/api/report-image?ts=' + version);
         prefetchReportBlob(requestId);
         // Clear status after 2 seconds
-        setTimeout(() => setStatus(''), 2000);
+        setTimeout(() => setStatus(null), 2000);
       } else {
-        setStatus('❌ Error: ' + (data.error || 'unknown'));
+        setStatus(statusMessage('error', 'Error: ' + (data.error || 'unknown')));
       }
     } catch (err) {
       if (requestId !== generateRequestRef.current) return;
-      setStatus('❌ Error: ' + err.message);
+      setStatus(statusMessage('error', 'Error: ' + err.message));
     } finally {
       if (requestId === generateRequestRef.current) setIsLoading(false);
     }
@@ -533,7 +587,7 @@ export default function Generator() {
     return new File([blob], reportFilename(), { type: blob.type || 'image/png' });
   }
 
-  async function downloadReportImage(successMessage = '✅ PNG downloaded') {
+  async function downloadReportImage(successMessage = 'PNG downloaded') {
     if (!imageUrl) return;
     try {
       const blob = await fetchReportBlob();
@@ -545,11 +599,11 @@ export default function Generator() {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setCopyStatus(successMessage);
+      setCopyStatus(statusMessage('success', successMessage));
     } catch (err) {
-      setCopyStatus('❌ ' + err.message);
+      setCopyStatus(statusMessage('error', err.message));
     } finally {
-      setTimeout(() => setCopyStatus(''), 4000);
+      setTimeout(() => setCopyStatus(null), 4000);
     }
   }
 
@@ -557,17 +611,22 @@ export default function Generator() {
     if (!imageUrl) return;
     // The async clipboard image API needs a secure context (HTTPS or localhost).
     if (typeof navigator === 'undefined' || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
-      setCopyStatus('❌ Copying an image requires HTTPS or localhost — use "Download" instead.');
+      setCopyStatus(
+        statusMessage(
+          'error',
+          'Copying an image requires HTTPS or localhost — use "Download" instead.'
+        )
+      );
       return;
     }
     try {
       const blob = await fetchReportBlob();
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
-      setCopyStatus('✅ Image copied to clipboard');
+      setCopyStatus(statusMessage('success', 'Image copied to clipboard'));
     } catch (err) {
-      setCopyStatus('❌ ' + err.message);
+      setCopyStatus(statusMessage('error', err.message));
     } finally {
-      setTimeout(() => setCopyStatus(''), 4000);
+      setTimeout(() => setCopyStatus(null), 4000);
     }
   }
 
@@ -592,9 +651,9 @@ export default function Generator() {
     return typeof window === 'undefined' ? '' : `${window.location.origin}/app`;
   }
 
-  function flashCopyStatus(message, timeout = 6000) {
-    setCopyStatus(message);
-    setTimeout(() => setCopyStatus(''), timeout);
+  function flashCopyStatus(tone, text, timeout = 6000) {
+    setCopyStatus(statusMessage(tone, text));
+    setTimeout(() => setCopyStatus(null), timeout);
   }
 
   async function shareNative() {
@@ -606,11 +665,11 @@ export default function Generator() {
         files: [file],
         text: buildShareText({ displayName }),
       });
-      flashCopyStatus('✅ Shared');
+      flashCopyStatus('success', 'Shared');
     } catch (err) {
       // Dismissing the share sheet is not an error.
       if (err && err.name === 'AbortError') return;
-      flashCopyStatus('❌ ' + (err.message || 'Could not share the image'));
+      flashCopyStatus('error', err.message || 'Could not share the image');
     }
   }
 
@@ -628,17 +687,17 @@ export default function Generator() {
       navigator.canShare({ files: [file] });
     if (canShareFile) {
       navigator.share({ files: [file], text: buildShareText({ displayName }) }).then(
-        () => flashCopyStatus('✅ Shared — pick Instagram in the share sheet'),
+        () => flashCopyStatus('success', 'Shared — pick Instagram in the share sheet'),
         (err) => {
           // Dismissing the share sheet is not an error.
           if (err && err.name === 'AbortError') return;
-          flashCopyStatus('❌ ' + (err.message || 'Could not open the share sheet'));
+          flashCopyStatus('error', err.message || 'Could not open the share sheet');
         }
       );
       return;
     }
     // Desktop and browsers without file sharing: save the PNG instead.
-    downloadReportImage('✅ PNG saved — in Instagram pick "Add to story" → choose the image.');
+    downloadReportImage('PNG saved — in Instagram pick "Add to story" → choose the image.');
   }
 
   function shareToX() {
@@ -647,7 +706,7 @@ export default function Generator() {
       '_blank',
       'noopener,noreferrer'
     );
-    flashCopyStatus('✅ Opened the X share dialog', 3000);
+    flashCopyStatus('success', 'Opened the X share dialog', 3000);
   }
 
   // ---- Color presets from generated images ----
@@ -692,7 +751,9 @@ export default function Generator() {
 
   async function applyImagePreset(type) {
     const labels = { artist: 'Top Artist', album: 'Top Album', track: 'Top Track' };
-    setStatus(`⏳ Extracting colors from ${labels[type] || type} image...`);
+    setStatus(
+      statusMessage('progress', `Extracting colors from ${labels[type] || type} image...`)
+    );
     try {
       const resp = await fetch('/api/report-images');
       const data = await resp.json();
@@ -703,10 +764,10 @@ export default function Generator() {
       const { bg: newBg, accent: newAccent } = await extractPaletteFromAsset(file);
       setBg(newBg);
       setAccent(newAccent);
-      setStatus(`🎨 ${labels[type] || type} preset applied`);
-      setTimeout(() => setStatus(''), 2000);
+      setStatus(statusMessage('success', `${labels[type] || type} preset applied`));
+      setTimeout(() => setStatus(null), 2000);
     } catch (err) {
-      setStatus('❌ ' + err.message);
+      setStatus(statusMessage('error', err.message));
     }
   }
 
@@ -768,6 +829,10 @@ export default function Generator() {
   };
 
   const buttonStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '8px',
     padding: '10px 16px',
     borderRadius: '6px',
     border: 'none',
@@ -794,7 +859,6 @@ export default function Generator() {
 
   const statusStyle = {
     fontSize: '14px',
-    color: status.includes('Error') ? '#ff6b6b' : status.includes('Done') ? '#a8d5ba' : '#ffd700',
     fontWeight: '500',
     minHeight: '20px',
   };
@@ -803,7 +867,6 @@ export default function Generator() {
     fontSize: '13px',
     fontWeight: '500',
     minHeight: '18px',
-    color: credState === 'error' ? '#ff6b6b' : credState === 'ok' ? '#a8d5ba' : '#ffd700',
   };
 
   const linkStyle = {
@@ -898,9 +961,10 @@ export default function Generator() {
                     href="https://www.last.fm/api/account/create"
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={linkStyle}
+                    style={{ ...linkStyle, display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                   >
-                    Get an API key ↗
+                    Get an API key
+                    <ExternalLink size="1em" />
                   </a>
                 </span>
                 <div style={{ display: 'flex', gap: '8px' }}>
@@ -912,23 +976,29 @@ export default function Generator() {
                     placeholder="32-character key from last.fm/api"
                     autoComplete="off"
                     spellCheck={false}
+                    aria-label="API Key"
                   />
                   <button
                     type="button"
                     onClick={() => setShowApiKey((v) => !v)}
                     style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                       padding: '10px 12px',
                       borderRadius: '6px',
                       border: '1px solid #333',
                       background: '#2a2a2a',
                       color: '#aaa',
                       cursor: 'pointer',
-                      fontSize: '12px',
+                      fontSize: '14px',
                       fontWeight: '600',
                     }}
                     title={showApiKey ? 'Hide key' : 'Show key'}
+                    aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+                    aria-pressed={showApiKey}
                   >
-                    {showApiKey ? '🙈' : '👁'}
+                    {showApiKey ? <EyeOff /> : <Eye />}
                   </button>
                 </div>
               </label>
@@ -945,10 +1015,21 @@ export default function Generator() {
                 (source === 'lastfm' && !apiKey.trim())
               }
             >
-              🔍 Check & Generate
+              {credState === 'checking' ? <Spinner /> : <Search />}
+              Check &amp; Generate
             </button>
 
-            {credStatus && <div style={credStatusStyle}>{credStatus}</div>}
+            <StatusLine
+              message={
+                credStatus
+                  ? statusMessage(
+                      credState === 'error' ? 'error' : credState === 'ok' ? 'success' : 'progress',
+                      credStatus
+                    )
+                  : null
+              }
+              style={credStatusStyle}
+            />
 
             <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
               <input
@@ -976,9 +1057,10 @@ export default function Generator() {
                     href="https://listenbrainz.org/settings/import/"
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={linkStyle}
+                    style={{ ...linkStyle, display: 'inline-flex', alignItems: 'center', gap: '3px' }}
                   >
-                    import it from Last.fm ↗
+                    import it from Last.fm
+                    <ExternalLink size="1em" />
                   </a>{' '}
                   if you only scrobbled there.
                 </>
@@ -1053,11 +1135,13 @@ export default function Generator() {
                 disabled={fontFetching}
                 title="Download the bundled Google Fonts into fonts/ (no system installation needed)"
               >
-                {fontFetching ? '⏳ Downloading…' : '⬇️ Download Google Fonts'}
+                {fontFetching ? <Spinner /> : <Download />}
+                {fontFetching ? 'Downloading…' : 'Download Google Fonts'}
               </button>
-              {fontFetchStatus && (
-                <span style={{ color: '#888', fontSize: '12px', fontWeight: '400' }}>{fontFetchStatus}</span>
-              )}
+              <StatusLine
+                message={fontFetchStatus}
+                style={{ fontSize: '12px', fontWeight: '400' }}
+              />
             </div>
           </div>
 
@@ -1078,13 +1162,16 @@ export default function Generator() {
             <span style={labelTextStyle}>Color Presets from Image</span>
             <div style={{ display: 'flex', gap: '8px', marginTop: '8px', flexWrap: 'wrap' }}>
               <button onClick={() => applyImagePreset('artist')} style={presetButtonStyle} disabled={isLoading}>
-                🎤 Top Artist
+                <Mic />
+                Top Artist
               </button>
               <button onClick={() => applyImagePreset('album')} style={presetButtonStyle} disabled={isLoading}>
-                💿 Top Album
+                <Disc />
+                Top Album
               </button>
               <button onClick={() => applyImagePreset('track')} style={presetButtonStyle} disabled={isLoading}>
-                🎵 Top Track
+                <Music />
+                Top Track
               </button>
             </div>
           </div>
@@ -1206,22 +1293,27 @@ export default function Generator() {
                 onChange={(e) => setFooter(e.target.value)}
                 style={{ ...inputStyle, flex: 1 }}
                 placeholder="Leave empty for no footer"
+                aria-label="Footer Text"
               />
               <button
                 onClick={() => setFooter('')}
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
                   padding: '10px 12px',
                   borderRadius: '6px',
                   border: '1px solid #333',
                   background: '#2a2a2a',
                   color: '#aaa',
                   cursor: 'pointer',
-                  fontSize: '12px',
+                  fontSize: '14px',
                   fontWeight: '600',
                 }}
                 title="Clear footer text"
+                aria-label="Clear footer text"
               >
-                ✕
+                <Close />
               </button>
             </div>
           </label>
@@ -1235,11 +1327,12 @@ export default function Generator() {
             onMouseOut={(e) => (e.target.style.background = '#333')}
             title={`Force refetch data from ${source === 'lastfm' ? 'Last.fm' : 'ListenBrainz'}`}
           >
-            🔄 Force Fetch
+            <Refresh />
+            Force Fetch
           </button>
 
           {/* Status */}
-          {status && <div style={statusStyle}>{status}</div>}
+          <StatusLine message={status} style={statusStyle} />
         </div>
       </div>
 
@@ -1263,7 +1356,8 @@ export default function Generator() {
                 cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              📋 Copy
+              <Copy />
+              Copy
             </button>
             <button
               type="button"
@@ -1278,7 +1372,8 @@ export default function Generator() {
                 cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              ⬇️ Download
+              <Download />
+              Download
             </button>
           </div>
         </div>
@@ -1294,7 +1389,8 @@ export default function Generator() {
                 title="Share the PNG with another app"
                 style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
               >
-                📤 Share
+                <Share />
+                Share
               </button>
             )}
             <button
@@ -1304,7 +1400,8 @@ export default function Generator() {
               title="Share the PNG through the system share sheet and pick Instagram"
               style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
             >
-              📸 Instagram Story
+              <Instagram />
+              Instagram Story
             </button>
             <button
               type="button"
@@ -1313,14 +1410,13 @@ export default function Generator() {
               title="Open the X post dialog"
               style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
             >
-              𝕏 Post on X
+              <X />
+              Post on X
             </button>
           </div>
         )}
         {copyStatus && (
-          <div style={{ fontSize: '13px', fontWeight: '500', color: copyStatus.startsWith('❌') ? '#ff6b6b' : '#a8d5ba' }}>
-            {copyStatus}
-          </div>
+          <StatusLine message={copyStatus} style={{ fontSize: '13px', fontWeight: '500' }} />
         )}
         <div className="generator-preview-canvas">
           {imageUrl ? (

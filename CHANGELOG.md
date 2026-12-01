@@ -74,6 +74,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- The web UI uses one hand-written inline SVG icon set
+  (`web/components/icons.jsx`) instead of emoji: `Copy`, `Download`, `Share`,
+  `Instagram`, `X`, `Refresh`, `Search`, `Check`, `Eye`/`EyeOff`, `Mic`, `Disc`,
+  `Music`, `Alert`, `Spinner`, `Close` and `ExternalLink`. Every glyph sits on a
+  24×24 grid with 1.5 px strokes, inherits `currentColor` and is sized in `em`,
+  so it matches the surrounding type and contrast on all platforms. Status
+  messages render as icon + text with explicit `success`/`error`/`progress`
+  tones (`#a8d5ba` / `#ff6b6b` / `#ffd700`) instead of `✅` / `❌` / `⏳`, and the
+  show/hide API key control gained an `aria-label` and `aria-pressed`. The
+  rendered report is unchanged — Typst keeps its `fontawesome` icons.
 - **ListenBrainz is now the default source** (`REPORT_SOURCE=listenbrainz`) and
   needs only `LISTENBRAINZ_USERNAME` — no API key. Last.fm stays selectable as a
   legacy source (`REPORT_SOURCE=lastfm`) and is marked as such in the web UI.
