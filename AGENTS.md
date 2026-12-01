@@ -30,6 +30,7 @@ Primary runtime entrypoint:
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/generate.js (cache-vs-force decision for `/api/generate`)
 - web/lib/generate-response.js (`/api/generate` response interpretation)
+- web/lib/generator-form.js (Enter-to-check predicate for the account fields)
 - web/lib/report-image.js (resolves only when the rendered PNG actually loads)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 - web/lib/stats.js (pure statistics view model for /stats; no I/O)

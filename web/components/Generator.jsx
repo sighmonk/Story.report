@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import { interpretGenerateResponse } from '../lib/generate-response';
+import { canStartCheck, isEnterKey } from '../lib/generator-form';
 import { waitForReportImage } from '../lib/report-image';
 import {
   buildNativeSharePayload,
@@ -459,6 +460,16 @@ export default function Generator() {
   const availableFontCount = typstFaces
     ? allCatalogOptions.filter((opt) => isTypstFontAvailable(opt.value, typstFaces)).length
     : null;
+
+  // Enter in the account fields starts the same flow as the button. The
+  // predicate mirrors the button's disabled state so the key is a no-op while
+  // a check or render is already running.
+  function handleAccountKeyDown(event) {
+    if (!isEnterKey(event)) return;
+    if (!canStartCheck({ credState, isLoading, username, apiKey, source })) return;
+    event.preventDefault();
+    checkCredentials();
+  }
 
   async function checkCredentials() {
     const user = username.trim();
@@ -1031,10 +1042,12 @@ export default function Generator() {
                 type="text"
                 value={username}
                 onChange={(e) => updateUsername(e.target.value)}
+                onKeyDown={handleAccountKeyDown}
                 style={inputStyle}
                 placeholder="e.g. your_username"
                 autoComplete="off"
                 spellCheck={false}
+                enterKeyHint="go"
               />
             </label>
 
@@ -1057,11 +1070,13 @@ export default function Generator() {
                     type={showApiKey ? 'text' : 'password'}
                     value={apiKey}
                     onChange={(e) => setApiKey(e.target.value)}
+                    onKeyDown={handleAccountKeyDown}
                     style={{ ...inputStyle, flex: 1, fontFamily: showApiKey ? "'Consolas', monospace" : 'inherit' }}
                     placeholder="32-character key from last.fm/api"
                     autoComplete="off"
                     spellCheck={false}
                     aria-label="API Key"
+                    enterKeyHint="go"
                   />
                   <button
                     type="button"
