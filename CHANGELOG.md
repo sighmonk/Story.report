@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A real **progress panel** while a report renders: animated indicator with an
+  elapsed timer, rotating honest hints (the server returns one response per
+  render, so no fake stages), a "still working" line after 30 s with **Retry**
+  and a `/api/health` link, and the wait from `Retry-After` when the render queue
+  is full. The panel keeps the previous preview visible, the canvas keeps its
+  9:16 reservation so nothing jumps, and a `role="status" aria-live="polite"`
+  region announces start and finish only. The phase lives in
+  `web/lib/render-phase.js` (`idle → checking → rendering → queued | success |
+  error`) and is unit tested.
 - Pressing **Enter** in the username field starts the same flow as
   **Check & Generate**, and the Last.fm API-key field does the same while that
   source is selected. The shared predicate (`web/lib/generator-form.js`) mirrors

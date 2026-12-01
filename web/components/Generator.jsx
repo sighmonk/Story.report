@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
+import {
+  RENDER_PHASE,
+  isBusy,
+  parseRetryAfter,
+  progressHint,
+  reduceRenderPhase,
+} from '../lib/render-phase';
 import { waitForReportImage } from '../lib/report-image';
+import RenderProgress from './RenderProgress';
 import {
   buildNativeSharePayload,
   buildShareText,
@@ -256,7 +264,18 @@ export default function Generator() {
   const [status, setStatus] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
   const [imageVersion, setImageVersion] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
+  // One phase drives the progress panel, the disabled states and the
+  // accessibility announcements (see lib/render-phase.js).
+  const [phase, setPhase] = useState(RENDER_PHASE.idle);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [hintIndex, setHintIndex] = useState(0);
+  const [retryAfterSeconds, setRetryAfterSeconds] = useState(null);
+  const isLoading = isBusy(phase);
+  const dispatchPhase = useCallback(
+    (event) => setPhase((current) => reduceRenderPhase(current, event)),
+    []
+  );
+  const renderStartedAtRef = useRef(0);
   const autoGenerateTimeoutRef = useRef(null);
   // Monotonic id of the newest generate request; older responses are ignored so
   // the preview never points at an outdated render.
@@ -309,6 +328,27 @@ export default function Generator() {
     };
   }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode]);
 
+  // Elapsed timer and hint rotation for the progress panel. Both stop as soon
+  // as the phase leaves the busy states, so an idle page never re-renders.
+  useEffect(() => {
+    if (!isBusy(phase)) {
+      renderStartedAtRef.current = 0;
+      setElapsedMs(0);
+      return;
+    }
+    if (!renderStartedAtRef.current) renderStartedAtRef.current = Date.now();
+    const tick = () => setElapsedMs(Date.now() - renderStartedAtRef.current);
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [phase]);
+
+  useEffect(() => {
+    if (phase !== RENDER_PHASE.rendering) return;
+    const id = setInterval(() => setHintIndex((index) => index + 1), 6000);
+    return () => clearInterval(id);
+  }, [phase]);
+
   // Restore the selected source and remembered accounts only when the visitor
   // opted in on a previous visit, and drop the legacy always-on entry so an API
   // key saved by an older version is not prefilled into the form again.
@@ -342,7 +382,9 @@ export default function Generator() {
     setCredState('idle');
     setCredStatus('');
     setImageUrl(null);
-  }, [source, username, apiKey]);
+    dispatchPhase({ type: 'reset' });
+    setRetryAfterSeconds(null);
+  }, [source, username, apiKey, dispatchPhase]);
 
   // Persist the selected source and accounts while "remember" is on; clear them
   // when it is turned off.
@@ -489,6 +531,8 @@ export default function Generator() {
 
     setCredState('checking');
     setCredStatus('Checking the account…');
+    dispatchPhase({ type: 'check-start' });
+    setRetryAfterSeconds(null);
     try {
       const resp = await fetch('/api/validate', {
         method: 'POST',
@@ -508,10 +552,12 @@ export default function Generator() {
       } else {
         setCredState('error');
         setCredStatus(data.error || 'Invalid credentials');
+        dispatchPhase({ type: 'check-end' });
       }
     } catch (err) {
       setCredState('error');
       setCredStatus(err.message);
+      dispatchPhase({ type: 'check-end' });
     }
   }
 
@@ -543,13 +589,12 @@ export default function Generator() {
     }
     const requestId = ++generateRequestRef.current;
     isGeneratingRef.current = true;
-    setStatus(
-      statusMessage('progress', forceFetch ? 'Force fetching...' : 'Generating...')
-    );
+    setStatus(null);
+    setRetryAfterSeconds(null);
+    dispatchPhase({ type: 'render-start' });
     // Keep the previous preview visible until the new PNG has loaded; a failed
     // render must not replace a working report with an empty panel.
     reportBlobRef.current = null;
-    setIsLoading(true);
     try {
       const resp = await fetch('/api/generate', {
         method: 'POST',
@@ -582,22 +627,26 @@ export default function Generator() {
 
       const outcome = interpretGenerateResponse(data);
       if (outcome.state === 'error') {
-        const retryHint = resp.status === 429 ? ' The queue is full — try again shortly.' : '';
-        setStatus(statusMessage('error', 'Error: ' + outcome.error + retryHint));
+        if (resp.status === 429) {
+          setRetryAfterSeconds(parseRetryAfter(resp.headers.get('retry-after')));
+          dispatchPhase({ type: 'render-queued' });
+        } else {
+          dispatchPhase({ type: 'render-error' });
+        }
+        setStatus(statusMessage('error', 'Error: ' + outcome.error));
         return;
       }
 
       let ready;
       if (outcome.state === 'inflight') {
-        setStatus(
-          statusMessage('progress', 'Another render is in progress — waiting for it…')
-        );
+        dispatchPhase({ type: 'render-inflight' });
         ready = await pollForReportImage(requestId);
       } else {
         ready = await waitForReportImage('/api/report-image?ts=' + Date.now());
       }
       if (requestId !== generateRequestRef.current) return;
       if (!ready) {
+        dispatchPhase({ type: 'render-error' });
         setStatus(
           statusMessage(
             'error',
@@ -608,6 +657,7 @@ export default function Generator() {
       }
 
       const version = Date.now();
+      dispatchPhase({ type: 'render-done' });
       setStatus(statusMessage('success', 'Done!'));
       setImageVersion(version);
       setImageUrl('/api/report-image?ts=' + version);
@@ -618,11 +668,11 @@ export default function Generator() {
       }, 2000);
     } catch (err) {
       if (requestId !== generateRequestRef.current) return;
+      dispatchPhase({ type: 'render-error' });
       setStatus(statusMessage('error', 'Error: ' + err.message));
     } finally {
       if (requestId === generateRequestRef.current) {
         isGeneratingRef.current = false;
-        setIsLoading(false);
         if (pendingAutoGenerateRef.current) {
           pendingAutoGenerateRef.current = false;
           autoGenerateTimeoutRef.current = setTimeout(() => {
@@ -1431,20 +1481,9 @@ export default function Generator() {
             Force Fetch
           </button>
 
-          {/* Status */}
-          <StatusLine message={status} style={statusStyle} />
-          {status?.tone === 'error' && (
-            <button
-              type="button"
-              onClick={() => generateReport(true)}
-              disabled={isLoading}
-              title="Render the report again"
-              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
-            >
-              <Refresh />
-              Retry
-            </button>
-          )}
+          {/* Status: failures are shown by the progress panel, which also
+              carries the Retry action, so they are not duplicated here. */}
+          <StatusLine message={status?.tone === 'error' ? null : status} style={statusStyle} />
         </div>
       </div>
 
@@ -1549,6 +1588,30 @@ export default function Generator() {
         {copyStatus && (
           <StatusLine message={copyStatus} style={{ fontSize: '13px', fontWeight: '500' }} />
         )}
+        {/* Screen readers hear start and finish, never every elapsed tick. */}
+        <div className="sr-only" aria-live="polite">
+          {phase === RENDER_PHASE.checking
+            ? 'Checking the account'
+            : phase === RENDER_PHASE.rendering
+              ? 'Rendering your report'
+              : phase === RENDER_PHASE.queued
+                ? 'Waiting for a render slot'
+                : phase === RENDER_PHASE.success
+                  ? 'Report ready'
+                  : phase === RENDER_PHASE.error
+                    ? 'Render failed'
+                    : ''}
+        </div>
+
+        <RenderProgress
+          phase={phase}
+          elapsedMs={elapsedMs}
+          hint={progressHint(hintIndex)}
+          retryAfterSeconds={retryAfterSeconds}
+          error={status?.tone === 'error' ? status.text : ''}
+          onRetry={() => generateReport(true)}
+        />
+
         <div className="generator-preview-canvas">
           {imageUrl ? (
             <img key={imageVersion} src={imageUrl} alt="Generated report preview" />
