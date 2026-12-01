@@ -129,6 +129,64 @@ a {
   border-radius: 4px;
 }
 
+/* Month tiles (web/components/MonthPicker.jsx). Three columns at 360 px, more
+   when the sidebar is wider; the selection maps to whole-month from/to values. */
+.month-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+
+.month-tile {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 8px;
+  border: 1px solid #333;
+  border-radius: 7px;
+  background: #1a1a1a;
+  color: #ddd;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.month-tile:hover {
+  border-color: #555;
+}
+
+.month-tile.is-selected {
+  background: #e8d5a3;
+  border-color: #e8d5a3;
+  color: #0a0a0a;
+}
+
+.month-tile.is-cached {
+  border-color: rgba(0, 217, 255, 0.55);
+}
+
+.month-tile.is-cached.is-selected {
+  border-color: #0a0a0a;
+}
+
+.month-tile-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #00d9ff;
+  flex: none;
+}
+
+.month-tile.is-selected .month-tile-dot {
+  background: #0a0a0a;
+}
+
+.month-tile-label {
+  white-space: nowrap;
+}
+
 /* Background/accent pair (web/components/ColorField.jsx). Two columns down to
    320 px; the popover is absolute so it never changes the row height. */
 .colour-grid {

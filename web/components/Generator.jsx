@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import ColorField from './ColorField';
+import MonthPicker from './MonthPicker';
+import { lastMonths, monthsToRange, rangeToMonths, toggleMonthSelection } from '../lib/months';
 import { clearLayout, readLayout, saveLayout } from '../lib/layout';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
@@ -232,11 +234,18 @@ function pickDefaultFont(typstFaces) {
   return firstCatalogFont ? firstCatalogFont.value : 'Segoe UI';
 }
 
-export default function Generator() {
+export default function Generator({ cachedMonths = [] }) {
   const [font, setFont] = useState('Segoe UI');
   const [fontSecondary, setFontSecondary] = useState('Segoe UI');
   const [useSecondaryFont, setUseSecondaryFont] = useState(false);
   const [customDateRange, setCustomDateRange] = useState(false);
+  // Month tiles are built on the client so the server's timezone can never cause
+  // a hydration mismatch; the default selection is the previous full month.
+  const [monthTiles, setMonthTiles] = useState([]);
+  const [monthSelection, setMonthSelection] = useState([]);
+  const [monthAnchor, setMonthAnchor] = useState(null);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [cachedMonthKeys, setCachedMonthKeys] = useState(cachedMonths);
   const [rememberCreds, setRememberCreds] = useState(false);
   const [copyStatus, setCopyStatus] = useState(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
@@ -412,6 +421,44 @@ export default function Generator() {
     setFrom(saved.from || '');
     setTo(saved.to || '');
   }, []);
+
+  // Build the month tiles on the client (local time) and keep the tile selection
+  // in sync with from/to, including manual edits in the Advanced inputs.
+  useEffect(() => {
+    setMonthTiles(lastMonths(new Date(), 12));
+  }, []);
+
+  useEffect(() => {
+    if (monthTiles.length === 0) return;
+    if (!customDateRange) {
+      const latest = monthTiles[0].key;
+      setMonthSelection([latest]);
+      setMonthAnchor(latest);
+      return;
+    }
+    const keys = rangeToMonths(from, to);
+    setMonthSelection(keys);
+    setMonthAnchor((current) => (current && keys.includes(current) ? current : keys[0] || null));
+  }, [customDateRange, from, to, monthTiles]);
+
+  // A tile click selects one month; Shift/Ctrl/Cmd extends from the anchor into
+  // a contiguous range. Clearing the selection returns to the default month.
+  function selectMonths(key, { extend = false } = {}) {
+    const next = toggleMonthSelection(monthSelection, key, { extend, anchor: monthAnchor });
+    setMonthSelection(next);
+    setMonthAnchor(extend && next.length > 1 ? monthAnchor : key);
+
+    if (next.length === 0) {
+      setCustomDateRange(false);
+      setFrom('');
+      setTo('');
+      return;
+    }
+    const range = monthsToRange(next);
+    setFrom(range.from);
+    setTo(range.to);
+    setCustomDateRange(true);
+  }
 
   // "Reset look" clears the remembered layout and restores the documented
   // defaults; credentials are untouched.
@@ -727,6 +774,13 @@ export default function Generator() {
         from: customDateRange ? from : '',
         to: customDateRange ? to : '',
       });
+      // Mark the month(s) this run now has cached, so the tiles can show it
+      // without another request.
+      const renderedRange = customDateRange ? { from, to } : monthTiles[0] || { from: '', to: '' };
+      const renderedMonths = rangeToMonths(renderedRange.from, renderedRange.to);
+      if (renderedMonths.length) {
+        setCachedMonthKeys((current) => [...new Set([...current, ...renderedMonths])]);
+      }
       setStatus(statusMessage('success', 'Done!'));
       setImageVersion(version);
       setImageUrl('/api/report-image?ts=' + version);
@@ -1421,29 +1475,63 @@ export default function Generator() {
             </div>
           </div>
 
-          {/* Date range (hidden behind a toggle; default is the previous month) */}
+          {/* Report period: month tiles, with the raw inputs behind Advanced. */}
           <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>
-            <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-              <input
-                type="checkbox"
-                checked={customDateRange}
-                onChange={(e) => setCustomDateRange(e.target.checked)}
-                style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={labelTextStyle}>Report Period</span>
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((value) => !value)}
+                aria-expanded={showAdvanced}
+                title="Type an arbitrary date range"
+                style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
+              >
+                {showAdvanced ? 'Hide advanced' : 'Advanced'}
+              </button>
+            </div>
+
+            <div style={{ marginTop: '8px' }}>
+              <MonthPicker
+                months={monthTiles}
+                selected={monthSelection}
+                cachedMonths={cachedMonthKeys}
+                onSelect={selectMonths}
               />
-              <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>Custom date range</span>
-            </label>
-            <span style={{ color: '#777', fontSize: '12px', fontWeight: '400', display: 'block', marginTop: '6px' }}>
-              {customDateRange ? 'Pick a range below.' : 'Default: previous full calendar month.'}
+            </div>
+
+            <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', display: 'block', marginTop: '6px' }}>
+              {customDateRange
+                ? from && to
+                  ? `Selected range: ${from} → ${to}. Shift-click a second tile to extend it.`
+                  : 'Pick both dates in Advanced for a custom range.'
+                : 'Default: previous full calendar month. Shift-click a second tile to extend the range.'}
             </span>
-            {customDateRange && (
+
+            {showAdvanced && (
               <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
                 <label style={{ ...labelStyle, flex: 1 }}>
                   <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date From</span>
-                  <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} style={inputStyle} />
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(event) => {
+                      setCustomDateRange(true);
+                      setFrom(event.target.value);
+                    }}
+                    style={inputStyle}
+                  />
                 </label>
                 <label style={{ ...labelStyle, flex: 1 }}>
                   <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date To</span>
-                  <input type="date" value={to} onChange={(e) => setTo(e.target.value)} style={inputStyle} />
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(event) => {
+                      setCustomDateRange(true);
+                      setTo(event.target.value);
+                    }}
+                    style={inputStyle}
+                  />
                 </label>
               </div>
             )}

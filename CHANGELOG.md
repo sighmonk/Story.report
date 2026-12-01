@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The period picker is now a grid of **month tiles** for the last twelve complete
+  months, newest first: clicking one selects that whole month and regenerates the
+  report, Shift/Ctrl/Cmd-clicking a second tile extends to a contiguous range
+  (`from` = first day of the earliest month, `to` = last day of the latest), and
+  clicking the only selected tile returns to the default previous month. Tiles are
+  keyboard reachable (arrows, Home/End, Enter/Space), announce their state, mark
+  months this browser already has cached, and map to the unchanged `from`/`to`
+  payload. The manual inputs moved behind an **Advanced** disclosure and stay in
+  sync. Pure helpers live in `web/lib/months.js` with unit tests; the cached-month
+  marker comes from the server-rendered `/app` page (the caller's own run only),
+  so no extra network call is made.
 - The generator remembers the last look per browser, keyed by the current report
   period (`sr_layout_v1`): fonts, colours, footer, display name, module toggles,
   mosaic count, text-colour mode and the custom range are restored on load, and a
