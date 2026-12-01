@@ -605,26 +605,13 @@ export default function Generator() {
       </optgroup>
     ));
 
+  // Layout (grid, breakpoints, sticky preview) lives in globals.css because
+  // inline styles cannot express media queries.
   const containerStyle = {
-    display: 'grid',
-    gridTemplateColumns: '1fr 1fr',
-    gap: '32px',
-    padding: '24px',
-    paddingLeft: 'max(24px, calc((100vw - 1400px) / 2))',
-    paddingRight: 'max(24px, calc((100vw - 1400px) / 2))',
     fontFamily: "'Segoe UI', Arial, sans-serif",
     background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 100%)',
     color: '#eee',
     minHeight: '100vh',
-    maxWidth: '1400px',
-    margin: '0 auto',
-  };
-
-  const formContainerStyle = {
-    maxWidth: '500px',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
   };
 
   const formStyle = {
@@ -688,28 +675,6 @@ export default function Generator() {
     flexDirection: 'column',
   };
 
-  const previewContainerStyle = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '16px',
-    position: 'sticky',
-    top: '24px',
-    maxHeight: 'calc(100vh - 48px)',
-  };
-
-  const previewBoxStyle = {
-    background: '#1a1a1a',
-    borderRadius: '8px',
-    padding: '12px',
-    border: '1px solid #333',
-    display: 'flex',
-    justifyContent: 'center',
-    alignItems: 'center',
-    flex: 1,
-    minHeight: '400px',
-    overflow: 'auto',
-  };
-
   const statusStyle = {
     fontSize: '14px',
     color: status.includes('Error') ? '#ff6b6b' : status.includes('Done') ? '#a8d5ba' : '#ffd700',
@@ -747,12 +712,12 @@ export default function Generator() {
   };
 
   return (
-    <div style={containerStyle}>
+    <div className="generator-shell" style={containerStyle}>
       {/* React hoists these into <head>; they only warm up the font previews. */}
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
       <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
-      <div style={formContainerStyle}>
+      <div className="generator-panel">
         <a href="/" style={{ fontSize: '13px', color: '#8a8a8a', textDecoration: 'none' }}>
           ← Back to overview
         </a>
@@ -1106,7 +1071,7 @@ export default function Generator() {
       </div>
 
       {/* Preview panel (right side, 50% width) */}
-      <div style={previewContainerStyle}>
+      <div className="generator-preview">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <h2 style={{ margin: 0, fontSize: '14px', fontWeight: '600', color: '#aaa', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             Preview
@@ -1193,9 +1158,9 @@ export default function Generator() {
             {copyStatus}
           </div>
         )}
-        <div style={previewBoxStyle}>
+        <div className="generator-preview-canvas">
           {imageUrl ? (
-            <img key={imageVersion} src={imageUrl} alt="report" style={{ maxWidth: '100%', maxHeight: '100%', borderRadius: '6px' }} />
+            <img key={imageVersion} src={imageUrl} alt="Generated report preview" />
           ) : (
             <span style={{ color: '#555', fontSize: '14px' }}>No preview yet</span>
           )}

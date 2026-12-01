@@ -48,3 +48,95 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Generator shell (/app). The component is a client component with inline
+   styles, so the responsive layout lives here — inline styles cannot express
+   media queries. */
+.generator-shell {
+  display: grid;
+  grid-template-columns: minmax(320px, 460px) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 2.5vw, 40px);
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: clamp(16px, 2vw, 32px) clamp(16px, 3vw, 40px) 48px;
+  min-height: 100vh;
+}
+
+.generator-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.generator-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 24px;
+  height: calc(100vh - 48px);
+  min-height: 460px;
+}
+
+/* Everything in the preview column (header, share row, status, canvas) shares
+   one readable width instead of stretching across a wide viewport. */
+.generator-preview > * {
+  width: 100%;
+  max-width: 560px;
+}
+
+.generator-preview-canvas {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: 9 / 16;
+  background: #1a1a1a;
+  border: 1px solid #333;
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.generator-preview-canvas img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+@media (max-width: 1080px) {
+  .generator-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .generator-preview {
+    position: static;
+    height: auto;
+    min-height: 0;
+  }
+
+  .generator-preview > * {
+    max-width: 460px;
+  }
+
+  .generator-preview-canvas {
+    flex: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .generator-shell {
+    padding: 16px 14px 32px;
+  }
+
+  .generator-preview > * {
+    max-width: 100%;
+  }
+}
