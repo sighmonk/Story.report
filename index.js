@@ -270,7 +270,7 @@ function formatDuration(minutes) {
  */
 function generateTagCloud(tagsWithCounts, maxTags = 20, accentColor = '#e8d5a3', bgColor = '#0f0f0f') {
   if (!tagsWithCounts || tagsWithCounts.length === 0) {
-    return '#text(size: 20pt)[No tags found]';
+    return '';
   }
 
   // Calculate luminance to determine if background is light or dark
@@ -668,8 +668,8 @@ ${REPORT_OVERRIDES.enableTopItems ? `
 #v(28pt)
 ` : ''}
 
-// Top tags (word cloud)
-${REPORT_OVERRIDES.enableWordCloud ? `
+// Top tags (word cloud), hidden when there is no tag data at all.
+${REPORT_OVERRIDES.enableWordCloud && topTags.length > 0 ? `
 #text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[
   Top tags
 ]

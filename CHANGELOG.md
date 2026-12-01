@@ -90,6 +90,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `npm run start:force` replaces the invalid `start force` script name.
 - `package.json` declares Node.js `>=20`, repository metadata and keywords.
 
+### Fixed
+
+- The word cloud no longer shows "No tags found": an artist without a MusicBrainz
+  id is resolved by name (search results include tags), a `429`/`5xx` from
+  MusicBrainz puts it on cooldown for the rest of the render instead of retrying
+  every artist, Deezer genres fill in when MusicBrainz has nothing, and the
+  section is hidden when no tag data exists at all. Resolved ids and tags are
+  cached under `REPORT_CACHE_DIR`.
+
 ### Security
 
 - Public instances no longer fall back to the server `.env` credentials:

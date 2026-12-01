@@ -44,9 +44,17 @@ Yes! In the web UI, use the "Date From" and "Date To" fields to specify a custom
 No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on listens inside that window.
 
 ### Where do top tags come from?
-Top tags are assembled from the tags of the top artists in the selected month:
-MusicBrainz genres and tags for ListenBrainz (cached, one request per second),
-`artist.getTopTags` for the legacy Last.fm source.
+Top tags are assembled from the top artists in the selected month: MusicBrainz
+genres and tags (for ListenBrainz), or `artist.getTopTags` for the legacy Last.fm
+source. For ListenBrainz, an artist without a MusicBrainz id is looked up by name
+first, and if MusicBrainz is unavailable the word cloud falls back to Deezer
+genres.
+
+### Why is the word cloud missing from my report?
+Only when no tag data could be found for any of the month's top artists — for
+example when MusicBrainz is down *and* Deezer has no genres for those artists.
+The section is hidden instead of printing "No tags found"; retrying later usually
+fills it in, and the resolved data is cached for 30 days.
 
 ## Images
 
