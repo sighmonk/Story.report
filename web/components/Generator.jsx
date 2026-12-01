@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import {
-  buildInstagramStoryLink,
   buildShareText,
   buildXIntentUrl,
   reportFilename,
@@ -211,6 +210,10 @@ export default function Generator() {
   const generateRequestRef = useRef(0);
   // True only after the current credentials were validated in this session.
   const credsReadyRef = useRef(false);
+  // The PNG behind the preview, fetched right after a render so the share sheet
+  // opens synchronously inside the click gesture: iOS Safari rejects
+  // navigator.share once an await has consumed the gesture.
+  const reportBlobRef = useRef(null);
 
   // Username of the selected source; each source keeps its own value so
   // switching back and forth does not mix identities.
@@ -448,6 +451,7 @@ export default function Generator() {
     const requestId = ++generateRequestRef.current;
     setStatus(forceFetch ? '⏳ Force fetching...' : '⏳ Generating...');
     setImageUrl(null);
+    reportBlobRef.current = null;
     setIsLoading(true);
     try {
       const resp = await fetch('/api/generate', {
@@ -483,6 +487,7 @@ export default function Generator() {
         const version = Date.now();
         setImageVersion(version);
         setImageUrl('/api/report-image?ts=' + version);
+        prefetchReportBlob(requestId);
         // Clear status after 2 seconds
         setTimeout(() => setStatus(''), 2000);
       } else {
@@ -504,6 +509,28 @@ export default function Generator() {
     const resp = await fetch(`/api/report-image?ts=${Date.now()}`, { cache: 'no-store' });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return resp.blob();
+  }
+
+  /**
+   * Keep the rendered PNG in memory so a share handler can call
+   * navigator.share() before its first await. Never rejects: on failure the
+   * share actions fall back to downloading the image.
+   */
+  async function prefetchReportBlob(requestId) {
+    try {
+      const blob = await fetchReportBlob();
+      // Drop a prefetch that finished after a newer render started.
+      if (requestId === generateRequestRef.current) reportBlobRef.current = blob;
+    } catch {
+      if (requestId === generateRequestRef.current) reportBlobRef.current = null;
+    }
+  }
+
+  /** The cached PNG as a File, or null when the prefetch has not finished. */
+  function cachedReportFile() {
+    const blob = reportBlobRef.current;
+    if (!blob) return null;
+    return new File([blob], reportFilename(), { type: blob.type || 'image/png' });
   }
 
   async function downloadReportImage(successMessage = '✅ PNG downloaded') {
@@ -587,19 +614,31 @@ export default function Generator() {
     }
   }
 
-  async function shareToInstagram() {
+  function shareToInstagram() {
     if (!imageUrl) return;
-    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
-    // Instagram has no public story-posting API: save the PNG, then open the
-    // app's share sheet on mobile and let the user attach it.
-    await downloadReportImage(
-      isMobile
-        ? '✅ PNG saved — attach it in Instagram: Add to story → choose image.'
-        : '✅ PNG saved — in Instagram pick "Add to story" → choose the image.'
-    );
-    if (isMobile) {
-      window.location.href = buildInstagramStoryLink();
+    const file = cachedReportFile();
+    // Instagram registers with the system share sheet on Android and iOS, and
+    // that is the only way a web page can hand it the image. The call must stay
+    // inside the click gesture, so it uses the prefetched blob and no await.
+    const canShareFile =
+      file &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      typeof navigator.canShare === 'function' &&
+      navigator.canShare({ files: [file] });
+    if (canShareFile) {
+      navigator.share({ files: [file], text: buildShareText({ displayName }) }).then(
+        () => flashCopyStatus('✅ Shared — pick Instagram in the share sheet'),
+        (err) => {
+          // Dismissing the share sheet is not an error.
+          if (err && err.name === 'AbortError') return;
+          flashCopyStatus('❌ ' + (err.message || 'Could not open the share sheet'));
+        }
+      );
+      return;
     }
+    // Desktop and browsers without file sharing: save the PNG instead.
+    downloadReportImage('✅ PNG saved — in Instagram pick "Add to story" → choose the image.');
   }
 
   function shareToX() {
@@ -1256,7 +1295,7 @@ export default function Generator() {
               type="button"
               onClick={shareToInstagram}
               disabled={isLoading}
-              title="Save the PNG and open Instagram to post it as a story"
+              title="Share the PNG through the system share sheet and pick Instagram"
               style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
             >
               📸 Instagram Story

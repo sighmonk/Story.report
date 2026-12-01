@@ -21,7 +21,7 @@ Primary runtime entrypoint:
 - web/components/Generator.jsx (client component, `'use client'`)
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
 - web/lib/render-queue.js (serialized `index.js` runs)
-- web/lib/share.js (share-link helpers: X intent, Instagram deep link, filenames)
+- web/lib/share.js (share text, X intent, download filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
