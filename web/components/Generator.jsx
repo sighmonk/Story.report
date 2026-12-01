@@ -125,8 +125,11 @@ const GOOGLE_FONTS_HREF =
   GOOGLE_FONT_FAMILIES.map((family) => `family=${family.replace(/ /g, '+')}`).join('&') +
   '&display=swap';
 
-// localStorage key for remembered Last.fm credentials (browser-only).
-const CREDS_STORAGE_KEY = 'storyreport.lastfm-creds';
+// localStorage keys for remembered Last.fm credentials (browser-only).
+// Credentials are stored only after an explicit opt-in. Older versions saved the
+// API key unconditionally, so that legacy entry is removed on load.
+const CREDS_STORAGE_KEY = 'storyreport.lastfm-creds.v2';
+const LEGACY_CREDS_STORAGE_KEY = 'storyreport.lastfm-creds';
 
 // CSS fallback stack used only to preview a font in the <select>.
 function fontPreviewFamily(fontName) {
@@ -164,7 +167,7 @@ export default function Generator() {
   const [fontSecondary, setFontSecondary] = useState('Segoe UI');
   const [useSecondaryFont, setUseSecondaryFont] = useState(false);
   const [customDateRange, setCustomDateRange] = useState(false);
-  const [rememberCreds, setRememberCreds] = useState(true);
+  const [rememberCreds, setRememberCreds] = useState(false);
   const [copyStatus, setCopyStatus] = useState('');
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [bg, setBg] = useState('#0f0f0f');
@@ -179,7 +182,8 @@ export default function Generator() {
   const [enableTopItems, setEnableTopItems] = useState(true);
   const [enableWordCloud, setEnableWordCloud] = useState(true);
   const [textColorMode, setTextColorMode] = useState('auto');
-  // Last.fm credentials (optional — fall back to server-side .env when empty)
+  // Last.fm credentials — required; every report is generated with the
+  // visitor's own account (the server has no shared credentials).
   const [username, setUsername] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
@@ -196,6 +200,8 @@ export default function Generator() {
   // Monotonic id of the newest generate request; older responses are ignored so
   // the preview never points at an outdated render.
   const generateRequestRef = useRef(0);
+  // True only after the current credentials were validated in this session.
+  const credsReadyRef = useRef(false);
 
   // Auto-generate on config changes (debounced)
   useEffect(() => {
@@ -206,6 +212,9 @@ export default function Generator() {
 
     // Set new timeout to generate after user stops typing/changing (500ms debounce)
     autoGenerateTimeoutRef.current = setTimeout(() => {
+      // Nothing is rendered until the visitor's own credentials are verified:
+      // a public server must never fall back to a shared account.
+      if (!credsReadyRef.current) return;
       generateReport(false);
     }, 500);
 
@@ -216,18 +225,30 @@ export default function Generator() {
     };
   }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode]);
 
-  // Restore remembered Last.fm credentials (localStorage is browser-only).
+  // Restore credentials only when the visitor opted in on a previous visit, and
+  // drop the legacy always-on entry so an API key saved by an older version is
+  // not prefilled into the form again.
   useEffect(() => {
     try {
+      window.localStorage.removeItem(LEGACY_CREDS_STORAGE_KEY);
       const raw = window.localStorage.getItem(CREDS_STORAGE_KEY);
       if (!raw) return;
       const saved = JSON.parse(raw);
       if (saved && typeof saved.username === 'string') setUsername(saved.username);
       if (saved && typeof saved.apiKey === 'string') setApiKey(saved.apiKey);
+      setRememberCreds(true);
     } catch {
       // ignore malformed / unavailable storage
     }
   }, []);
+
+  // Editing either field invalidates the previous check and hides the preview.
+  useEffect(() => {
+    credsReadyRef.current = false;
+    setCredState('idle');
+    setCredStatus('');
+    setImageUrl(null);
+  }, [username, apiKey]);
 
   // Persist credentials while "remember" is on; clear them when it is turned off.
   useEffect(() => {
@@ -327,7 +348,12 @@ export default function Generator() {
   async function checkCredentials() {
     const user = username.trim();
     const key = apiKey.trim();
-    // Empty fields are allowed — the API falls back to server-side .env values.
+    if (!user || !key) {
+      credsReadyRef.current = false;
+      setCredState('error');
+      setCredStatus('❌ Both username and API key are required.');
+      return;
+    }
     setCredState('checking');
     setCredStatus('⏳ Checking credentials…');
     try {
@@ -338,6 +364,7 @@ export default function Generator() {
       });
       const data = await resp.json();
       if (data.ok) {
+        credsReadyRef.current = true;
         setCredState('ok');
         setCredStatus(
           `✅ Valid: ${data.user.username} — ${data.user.playcount.toLocaleString('en-US')} scrobbles`
@@ -355,6 +382,10 @@ export default function Generator() {
   }
 
   async function generateReport(forceFetch = false) {
+    if (!credsReadyRef.current) {
+      setStatus('❌ Verify your Last.fm username and API key first.');
+      return;
+    }
     const requestId = ++generateRequestRef.current;
     setStatus(forceFetch ? '⏳ Force fetching...' : '⏳ Generating...');
     setImageUrl(null);
@@ -789,7 +820,7 @@ export default function Generator() {
               type="button"
               onClick={checkCredentials}
               style={buttonStyle}
-              disabled={credState === 'checking' || isLoading}
+              disabled={credState === 'checking' || isLoading || !username.trim() || !apiKey.trim()}
             >
               🔍 Check & Generate
             </button>
@@ -809,7 +840,7 @@ export default function Generator() {
             </label>
 
             <span style={{ color: '#777', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
-              These fields are optional — leave them empty to use <code>.env</code>.
+              Required — the report is rendered with your own Last.fm account. The server has no shared credentials.
             </span>
           </div>
 
@@ -1162,7 +1193,9 @@ export default function Generator() {
           {imageUrl ? (
             <img key={imageVersion} src={imageUrl} alt="Generated report preview" />
           ) : (
-            <span style={{ color: '#555', fontSize: '14px' }}>No preview yet</span>
+            <span style={{ color: '#555', fontSize: '14px' }}>
+              {credState === 'ok' ? 'No preview yet' : 'Add your Last.fm username and API key to see your report'}
+            </span>
           )}
         </div>
       </div>

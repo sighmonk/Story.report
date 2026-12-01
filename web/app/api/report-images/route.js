@@ -1,16 +1,25 @@
 import fs from 'fs';
 import path from 'path';
+import { getRunId, runDir } from '../../../lib/runs';
 
 export const dynamic = 'force-dynamic';
 
 /**
  * Returns the filenames of the currently generated top-artist / top-album /
- * top-track images (read from the cached report.json). The UI uses these to
- * build "/api/report-assets?file=..." URLs for color extraction.
+ * top-track images for this browser's run (read from its cached report.json).
+ * The UI uses these to build "/api/report-assets?file=..." URLs for color
+ * extraction.
  */
-export async function GET() {
-  const cwd = path.resolve(process.cwd(), '..');
-  const reportJsonPath = path.join(cwd, 'generated', 'report.json');
+export async function GET(request) {
+  const runId = getRunId(request);
+  if (!runId) {
+    return Response.json(
+      { ok: false, error: 'No report generated yet. Generate the report first.' },
+      { status: 404 }
+    );
+  }
+
+  const reportJsonPath = path.join(runDir(runId), 'report.json');
 
   if (!fs.existsSync(reportJsonPath)) {
     return Response.json({

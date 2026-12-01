@@ -1,11 +1,19 @@
 import fs from 'fs';
 import path from 'path';
+import { getRunId, runDir } from '../../../lib/runs';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
-  const root = path.resolve(process.cwd(), '..');
-  const imagePath = path.join(root, 'generated', 'report.png');
+// Serves the PNG rendered for the browser identified by the sr_run cookie.
+// Without that cookie there is nothing to serve — the output of another visitor
+// must never be exposed.
+export async function GET(request) {
+  const runId = getRunId(request);
+  if (!runId) {
+    return Response.json({ ok: false, error: 'No report in this session' }, { status: 404 });
+  }
+
+  const imagePath = path.join(runDir(runId), 'report.png');
 
   try {
     const image = await fs.promises.readFile(imagePath);

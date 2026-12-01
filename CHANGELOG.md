@@ -56,6 +56,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- Public instances no longer fall back to the server `.env` credentials:
+  `/api/validate` and `/api/generate` require the visitor's own username and API
+  key, so an anonymous request can neither validate nor render the owner's
+  account (which previously exposed the owner's name, scrobbles and preview).
+- Every web render is written to `generated/runs/<runId>/`, with the run id kept
+  in an `httpOnly` cookie (`sr_run`). `/api/report-image`, `/api/report-images`
+  and `/api/report-assets` return 404 without that cookie, so one visitor can
+  never fetch another visitor's preview. Cached `report.json` is reused only for
+  the same username.
+- The generator no longer runs on page load: it waits until the credentials have
+  been verified in the current session, so a fresh visitor no longer sees the
+  last rendered report.
+- The API key is no longer remembered by default; `localStorage` persistence is
+  opt-in under a new key (`storyreport.lastfm-creds.v2`) and the legacy entry is
+  removed on load.
 - `main` is protected: pull requests and passing checks are required, force
   pushes are disabled and history is linear.
 - Secrets are kept out of the repository; CI fails on detected credentials.

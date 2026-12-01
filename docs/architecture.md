@@ -161,19 +161,30 @@ typst compile template.typ.example out.png
 - `REPORT_ENABLE_TOP_ITEMS` - Enable/disable top items section (default: true)
 - `REPORT_ENABLE_WORDCLOUD` - Enable/disable word cloud (default: true)
 - `REPORT_TEXT_COLOR_MODE` - Text color mode: 'auto' (default), 'light', 'dark'
-- `REPORT_LASTFM_USERNAME` - Per-run Last.fm username (falls back to `LASTFM_USERNAME`)
-- `REPORT_LASTFM_API_KEY` - Per-run Last.fm API key (falls back to `LASTFM_API_KEY`)
+- `REPORT_LASTFM_USERNAME` - Username used for a single run. The web UI always
+  sets it from the form; only the CLI falls back to `LASTFM_USERNAME`.
+- `REPORT_LASTFM_API_KEY` - API key used for a single run. The web UI always sets
+  it from the form; only the CLI falls back to `LASTFM_API_KEY`.
 - `REPORT_FONTS_DIR` - Bundled fonts directory passed to Typst via `--font-path` (default: `<repo>/fonts`)
+- `REPORT_OUTPUT_DIR` - Where a run writes `report.png`, `report.json`,
+  `report.typ` and `assets/` (default: `<repo>/generated`). The web UI points it
+  at `generated/runs/<runId>`.
 
 The web UI's `/api/validate` endpoint checks username + API key pairs via the
-Last.fm `user.getInfo` method before generating a report.
+Last.fm `user.getInfo` method before generating a report. Both fields are
+required: the API has **no fallback to the server `.env`**, because the endpoint
+is public and a shared account would leak the owner's data to every visitor.
 
-`/api/generate` spawns `index.js`, which always writes the same
-`generated/report.png`. Because the UI regenerates on every settings change, runs
-are serialized inside the API route (and only the most recent queued request is
-kept) so an older, slower run cannot overwrite a newer render. The UI also
-ignores responses from superseded requests, and the Download/Copy buttons fetch
-the PNG with `cache: no-store` so the file always matches the preview.
+`/api/generate` spawns `index.js` with `REPORT_OUTPUT_DIR` set to a per-browser
+run directory, `generated/runs/<runId>/`. The run id is an opaque 128-bit value
+stored in an `httpOnly` cookie (`sr_run`), so `/api/report-image`,
+`/api/report-images` and `/api/report-assets` can only ever return the caller's
+own render — without the cookie they answer 404. Because the UI regenerates on
+every settings change, runs are serialized inside the API route (and only the
+most recent queued request is kept) so an older, slower run cannot overwrite a
+newer render. The UI also ignores responses from superseded requests, and the
+Download/Copy buttons fetch the PNG with `cache: no-store` so the file always
+matches the preview.
 
 ### Share actions
 
