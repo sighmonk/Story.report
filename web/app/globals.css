@@ -129,6 +129,73 @@ a {
   border-radius: 4px;
 }
 
+/* Render progress panel (web/components/RenderProgress.jsx). Lives above the
+   preview canvas so the previous PNG stays visible while a new one renders. */
+.render-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  background: #15151a;
+  color: #c9c9d4;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.render-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffd700;
+  font-weight: 600;
+}
+
+.render-progress-time {
+  color: #ffd700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.render-progress-hint {
+  margin: 0;
+  color: #9d9daa;
+}
+
+.render-progress-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.render-progress--queued .render-progress-head {
+  color: #e8d5a3;
+}
+
+.render-progress--error {
+  border-color: rgba(255, 107, 107, 0.35);
+}
+
+.render-progress--error .render-progress-head {
+  color: #ff6b6b;
+  align-items: flex-start;
+}
+
+/* Announced by screen readers only (aria-live start/finish region). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 @media (max-width: 1080px) {
   .generator-shell {
     grid-template-columns: minmax(0, 1fr);
