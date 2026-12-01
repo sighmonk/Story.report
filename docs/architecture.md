@@ -101,6 +101,13 @@ client component, so the cached report is the single source. Without the cookie
 or without a `report.json` the page answers 200 with an empty state that links to
 `/app`.
 
+The page is reached from two places: the generator preview panel renders a
+**Statistics** link (the `Chart` glyph from `web/components/icons.jsx`) next to
+the share actions once a report image exists, and the landing page links to it
+from the "What actually lands in the image" section. Both point at `/stats` on
+the generator origin, which `NEXT_PUBLIC_APP_URL` resolves for the split
+Cloudflare Pages deployment.
+
 `web/lib/stats.js` derives the view model from the same `listens` array the
 report was built from: totals, listening time (known `durationMs` plus 3.5 min
 for every listen without one), top artists/albums/tracks with their share of the
@@ -362,7 +369,9 @@ The preview panel offers three share actions: native sharing
 PNG), an Instagram Story action that sends the PNG through the same system share
 sheet (Instagram exposes no story-posting API a web page may call), and an X
 intent link whose `url` is the app itself. `web/lib/share.js` builds the share
-text and the intent URL and is covered by `npm --prefix web test`.
+text and the intent URL and is covered by `npm --prefix web test`. Below the
+share row, once a report exists, a **Statistics** link opens `/stats` in the same
+tab.
 
 The rendered PNG is fetched into a ref right after a successful render so both
 file-sharing actions (**Share** and **Instagram Story**) can call

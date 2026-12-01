@@ -356,6 +356,19 @@
   line-height: 1.6;
 }
 
+/* Inline link in body copy (the /stats entry point in the anatomy section). */
+.inline-link {
+  color: var(--sand);
+  text-decoration-color: rgba(232, 213, 163, 0.45);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.inline-link:hover {
+  color: var(--cyan);
+  text-decoration-color: currentColor;
+}
+
 /* ---------- features ---------- */
 
 .feature-grid {
