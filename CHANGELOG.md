@@ -98,6 +98,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   every artist, Deezer genres fill in when MusicBrainz has nothing, and the
   section is hidden when no tag data exists at all. Resolved ids and tags are
   cached under `REPORT_CACHE_DIR`.
+- The word cloud now shows genre-level words with real size differences:
+  MusicBrainz user tags are filtered to genres (no "british", "uk", "seen live"),
+  Apple's `primaryGenreName` supplies a genre for the artists MusicBrainz does not
+  cover, names are canonicalised so `Hip-Hop/Rap` and `hip hop` merge, and every
+  genre is weighted by the playcount of the artists it describes.
 
 ### Security
 

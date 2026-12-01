@@ -50,15 +50,21 @@ The registry ships two providers:
   - artwork: `mbid_mapping.caa_release_mbid` → Cover Art Archive
     (`/release/{mbid}/front-250`), then Deezer album search, then a Deezer artist
     picture for the mosaic;
-  - tags: MusicBrainz `artist/{mbid}?inc=genres+tags`. When a listen carries no
-    artist MBID the adapter resolves it with
-    `artist?query=artist:"NAME"&fmt=json`, which returns tags too, and remembers
-    the id. Requests are limited to one per second and cached on disk for 30
-    days; a `429`/`5xx` puts MusicBrainz on cooldown for the rest of the render
-    instead of being retried once per artist;
-  - tag fallback: when MusicBrainz yields nothing (outage, or an artist it does
-    not know), Deezer genres fill the word cloud — `/search/artist` →
-    `/artist/{id}/albums` → `genre_id` mapped through the cached `/genre` list;
+  - tags: MusicBrainz `artist/{mbid}?inc=genres+tags` keeps the curated
+    `genres` and drops user tags that are not genres (nationalities, "seen
+    live", "favorites", decades). When a listen carries no artist MBID the
+    adapter resolves it with `artist?query=artist:"NAME"&fmt=json`, which returns
+    tags too, and remembers the id. Requests are limited to one per second and
+    cached on disk for 30 days; a `429`/`5xx` puts MusicBrainz on cooldown for
+    the rest of the render instead of being retried once per artist;
+  - genre breadth: Apple's catalogue (`/search?term=…&entity=musicArtist`)
+    returns a `primaryGenreName` for nearly every artist, which covers the many
+    acts MusicBrainz has no genres for. Both providers are canonicalised
+    (`Hip-Hop/Rap` → `hip hop`, `R&B/Soul` → `r and b`) so one genre is one word,
+    weighted by the playcount of the artists it describes;
+  - tag fallback: when MusicBrainz and Apple both yield nothing, Deezer genres
+    fill the word cloud — `/search/artist` → `/artist/{id}/albums` → `genre_id`
+    mapped through the cached `/genre` list;
   - with no tag data at all the word cloud section is hidden rather than showing
     a placeholder;
   - `duration_ms` is optional and only used when the submitting client sent it.

@@ -45,10 +45,17 @@ No. All core metrics are calculated from a single time range (the previous month
 
 ### Where do top tags come from?
 Top tags are assembled from the top artists in the selected month: MusicBrainz
-genres and tags (for ListenBrainz), or `artist.getTopTags` for the legacy Last.fm
-source. For ListenBrainz, an artist without a MusicBrainz id is looked up by name
-first, and if MusicBrainz is unavailable the word cloud falls back to Deezer
-genres.
+genres, Apple's `primaryGenreName` for every artist MusicBrainz has no genre for,
+and — when neither answers — Deezer genres. The legacy Last.fm source uses
+`artist.getTopTags` instead. Names are merged, so `Hip-Hop/Rap` and `hip hop`
+become one word, and non-genre tags (nationalities, "seen live", "favorites",
+decades) are dropped.
+
+### Why are there only a few words?
+The cloud shows one word per genre, not per artist. The number of distinct genres
+a month covers is what limits it: a listener who plays mostly one style gets a
+short, dominated cloud (for example `hip hop` with `r and b` and `pop`), while a
+mixed month fills more of the area.
 
 ### Why is the word cloud missing from my report?
 Only when no tag data could be found for any of the month's top artists — for
