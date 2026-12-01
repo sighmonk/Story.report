@@ -2,6 +2,12 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
+import {
+  buildInstagramStoryLink,
+  buildShareText,
+  buildXIntentUrl,
+  reportFilename,
+} from '../lib/share';
 
 // Expanded font catalog (grouped). Values are real Windows/system font names
 // passed straight to the generator; Typst falls back to Segoe UI if missing.
@@ -160,6 +166,7 @@ export default function Generator() {
   const [customDateRange, setCustomDateRange] = useState(false);
   const [rememberCreds, setRememberCreds] = useState(true);
   const [copyStatus, setCopyStatus] = useState('');
+  const [canNativeShare, setCanNativeShare] = useState(false);
   const [bg, setBg] = useState('#0f0f0f');
   const [accent, setAccent] = useState('#e8d5a3');
   const [from, setFrom] = useState('');
@@ -408,19 +415,19 @@ export default function Generator() {
     return resp.blob();
   }
 
-  async function downloadReportImage() {
+  async function downloadReportImage(successMessage = '✅ PNG downloaded') {
     if (!imageUrl) return;
     try {
       const blob = await fetchReportBlob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `story-report-${new Date().toISOString().slice(0, 10)}.png`;
+      a.download = reportFilename();
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setCopyStatus('✅ PNG downloaded');
+      setCopyStatus(successMessage);
     } catch (err) {
       setCopyStatus('❌ ' + err.message);
     } finally {
@@ -443,6 +450,86 @@ export default function Generator() {
       setCopyStatus('❌ ' + err.message);
     } finally {
       setTimeout(() => setCopyStatus(''), 4000);
+    }
+  }
+
+  // ---- Share actions ----
+
+  // navigator.share with files is not available everywhere; probe once so the
+  // button only shows up where sharing the PNG actually works.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || typeof navigator.canShare !== 'function' || typeof File === 'undefined') {
+      return;
+    }
+    try {
+      const probe = new File(['0'], 'report.png', { type: 'image/png' });
+      setCanNativeShare(navigator.canShare({ files: [probe] }));
+    } catch {
+      setCanNativeShare(false);
+    }
+  }, []);
+
+  // The rendered PNG is not hosted, so shared links point at the app itself.
+  function appShareUrl() {
+    return typeof window === 'undefined' ? '' : `${window.location.origin}/app`;
+  }
+
+  function flashCopyStatus(message, timeout = 6000) {
+    setCopyStatus(message);
+    setTimeout(() => setCopyStatus(''), timeout);
+  }
+
+  async function shareNative() {
+    if (!imageUrl) return;
+    try {
+      const blob = await fetchReportBlob();
+      const file = new File([blob], reportFilename(), { type: blob.type || 'image/png' });
+      await navigator.share({
+        files: [file],
+        text: buildShareText({ displayName }),
+      });
+      flashCopyStatus('✅ Shared');
+    } catch (err) {
+      // Dismissing the share sheet is not an error.
+      if (err && err.name === 'AbortError') return;
+      flashCopyStatus('❌ ' + (err.message || 'Could not share the image'));
+    }
+  }
+
+  async function shareToInstagram() {
+    if (!imageUrl) return;
+    const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    // Instagram has no public story-posting API: save the PNG, then open the
+    // app's share sheet on mobile and let the user attach it.
+    await downloadReportImage(
+      isMobile
+        ? '✅ PNG saved — attach it in Instagram: Add to story → choose image.'
+        : '✅ PNG saved — in Instagram pick "Add to story" → choose the image.'
+    );
+    if (isMobile) {
+      window.location.href = buildInstagramStoryLink();
+    }
+  }
+
+  function shareToX() {
+    window.open(
+      buildXIntentUrl({ text: buildShareText({ displayName }), url: appShareUrl() }),
+      '_blank',
+      'noopener,noreferrer'
+    );
+    flashCopyStatus('✅ Opened the X share dialog', 3000);
+  }
+
+  async function copyAppLink() {
+    const url = appShareUrl();
+    try {
+      if (!url || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        throw new Error('Clipboard requires HTTPS or localhost — use "Download" instead.');
+      }
+      await navigator.clipboard.writeText(url);
+      flashCopyStatus(`✅ Link copied: ${url}`);
+    } catch (err) {
+      flashCopyStatus('❌ ' + (err.message || 'Could not copy the link'));
     }
   }
 
@@ -1057,6 +1144,50 @@ export default function Generator() {
             </button>
           </div>
         </div>
+        {/* Share row — only with a rendered report */}
+        {imageUrl && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <span style={{ ...labelTextStyle, fontSize: '11px' }}>Share</span>
+            {canNativeShare && (
+              <button
+                type="button"
+                onClick={shareNative}
+                disabled={isLoading}
+                title="Share the PNG with another app"
+                style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+              >
+                📤 Share
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={shareToInstagram}
+              disabled={isLoading}
+              title="Save the PNG and open Instagram to post it as a story"
+              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+            >
+              📸 Instagram Story
+            </button>
+            <button
+              type="button"
+              onClick={shareToX}
+              disabled={isLoading}
+              title="Open the X post dialog"
+              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+            >
+              𝕏 Post on X
+            </button>
+            <button
+              type="button"
+              onClick={copyAppLink}
+              disabled={isLoading}
+              title="Copy a link to the generator"
+              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+            >
+              🔗 Copy link
+            </button>
+          </div>
+        )}
         {copyStatus && (
           <div style={{ fontSize: '13px', fontWeight: '500', color: copyStatus.startsWith('❌') ? '#ff6b6b' : '#a8d5ba' }}>
             {copyStatus}

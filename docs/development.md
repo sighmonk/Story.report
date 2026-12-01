@@ -19,7 +19,8 @@
 │   ├── components/       # Generator UI (client component)
 │   ├── lib/
 │   │   ├── palette.js    # median-cut palette extraction for color presets
-│   │   └── render-queue.js # serializes generator runs
+│   │   ├── render-queue.js # serializes generator runs
+│   │   └── share.js      # share-link helpers (X intent, Instagram deep link)
 │   └── public/           # static assets
 ├── docs/                 # documentation (this folder)
 ├── deploy/               # docker-compose example for self-hosting
@@ -46,6 +47,7 @@ Typst but no API credentials.
 | `npm start` | Generate the report for the previous full month |
 | `npm run start:force` | Ignore the cached `generated/report.json` and refetch |
 | `npm run web` | Start the Next.js UI (landing at `/`, generator at `/app`) |
+| `npm --prefix web test` | Run the `node:test` unit tests for `web/lib` helpers |
 | `npm run fonts` | Download the bundled font catalogue (`-- --force` to refresh) |
 | `npm run example` | Render a sample report from local data |
 
@@ -86,6 +88,7 @@ Optional overrides (the web UI sets them per run):
 ```bash
 node --check index.js
 npm --prefix web run build
+npm --prefix web test    # node:test unit tests for web/lib helpers
 npm run example          # renders generated/report.png without credentials
 ```
 

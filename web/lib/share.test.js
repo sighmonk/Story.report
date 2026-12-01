@@ -1,0 +1,56 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  SHARE_TEXT,
+  buildInstagramStoryLink,
+  buildShareText,
+  buildXIntentUrl,
+  reportFilename,
+} from './share.js';
+
+describe('buildXIntentUrl', () => {
+  it('encodes the share text and app URL', () => {
+    const url = buildXIntentUrl({
+      text: 'My month in music & more',
+      url: 'https://story.report/app',
+    });
+
+    assert.equal(
+      url,
+      'https://twitter.com/intent/tweet?text=My+month+in+music+%26+more&url=https%3A%2F%2Fstory.report%2Fapp'
+    );
+  });
+
+  it('omits the url parameter when no url is given', () => {
+    const url = buildXIntentUrl({ text: 'hello' });
+
+    assert.equal(url, 'https://twitter.com/intent/tweet?text=hello');
+  });
+});
+
+describe('buildInstagramStoryLink', () => {
+  it('uses the instagram-stories scheme', () => {
+    const link = buildInstagramStoryLink();
+
+    assert.ok(link.startsWith('instagram-stories://share'));
+    assert.equal(new URL(link).searchParams.get('source_application'), 'story-report');
+  });
+});
+
+describe('reportFilename', () => {
+  it('is derived from the report date', () => {
+    assert.equal(reportFilename(new Date('2026-02-03T10:20:30Z')), 'story-report-2026-02-03.png');
+  });
+});
+
+describe('buildShareText', () => {
+  it('falls back to the generic text', () => {
+    assert.equal(buildShareText(), SHARE_TEXT);
+    assert.equal(buildShareText({ displayName: '   ' }), SHARE_TEXT);
+  });
+
+  it('prefixes the display name when one is set', () => {
+    assert.equal(buildShareText({ displayName: 'Maja' }), `Maja — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}`);
+  });
+});
