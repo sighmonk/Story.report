@@ -132,12 +132,13 @@ ListenBrainz (`lib/sources/listenbrainz.js`, default) — no key required:
 
 - `GET /1/user/{user}/listens` (1000 per page, paged backwards on `max_ts`; `min_ts` cannot be combined with it)
 - `GET /1/user/{user}/listen-count`
-- MusicBrainz `GET /ws/2/artist/{mbid}?inc=genres+tags` for genres, and
-  `GET /ws/2/artist?query=artist:"NAME"` to resolve an artist that has no MBID
-  (search results already carry tags). 1 req/s, cached; `429`/`5xx` puts the
-  endpoint on cooldown for the rest of the render
+- MusicBrainz `GET /ws/2/artist?query=artist:"A" OR artist:"B"` resolves and tags
+  up to four artists per request (search results carry `tags`). Only tags that
+  appear in the committed genre vocabulary (`lib/sources/musicbrainz-genres.json`)
+  are used. 1 req/s, cached; repeated `429`/`5xx` puts the endpoint on cooldown
 - Apple `GET /search?term=NAME&entity=musicArtist` for `primaryGenreName`, the
-  broad genre that covers artists MusicBrainz has no data for (cached)
+  broad genre that covers artists MusicBrainz has no data for (top 10 artists,
+  cached)
 - Deezer `GET /search/artist`, `GET /genre` and `GET /artist/{id}/albums` for
   pictures and for the genre fallback when the other two have nothing
 - Cover Art Archive `GET /release/{mbid}/front-250` for album artwork

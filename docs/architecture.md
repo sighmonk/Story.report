@@ -50,18 +50,19 @@ The registry ships two providers:
   - artwork: `mbid_mapping.caa_release_mbid` → Cover Art Archive
     (`/release/{mbid}/front-250`), then Deezer album search, then a Deezer artist
     picture for the mosaic;
-  - tags: MusicBrainz `artist/{mbid}?inc=genres+tags` keeps the curated
-    `genres` and drops user tags that are not genres (nationalities, "seen
-    live", "favorites", decades). When a listen carries no artist MBID the
-    adapter resolves it with `artist?query=artist:"NAME"&fmt=json`, which returns
-    tags too, and remembers the id. Requests are limited to one per second and
-    cached on disk for 30 days; a `429`/`5xx` puts MusicBrainz on cooldown for
-    the rest of the render instead of being retried once per artist;
-  - genre breadth: Apple's catalogue (`/search?term=…&entity=musicArtist`)
-    returns a `primaryGenreName` for nearly every artist, which covers the many
-    acts MusicBrainz has no genres for. Both providers are canonicalised
-    (`Hip-Hop/Rap` → `hip hop`, `R&B/Soul` → `r and b`) so one genre is one word,
-    weighted by the playcount of the artists it describes;
+  - tags: MusicBrainz user tags are kept only when they name a real genre. The
+    vocabulary is a committed snapshot of `/ws/2/genre/all`
+    (`lib/sources/musicbrainz-genres.json`), so free-form tags such as "warp" or
+    "the lost generation" never reach the cloud. Artists are resolved in batches
+    of four names per search request (a "A feat. B" credit gets a second pass with
+    "A"), cached per artist for 30 days. Requests are limited to one per second;
+    repeated `429`/`5xx` put MusicBrainz on cooldown for the rest of the render;
+  - genre breadth: up to 24 top artists feed the cloud (the mosaic still uses at
+    most 10) and Apple's catalogue (`/search?term=…&entity=musicArtist`) returns a
+    `primaryGenreName` for the top 10, covering the many acts MusicBrainz has no
+    genres for. Both providers are canonicalised (`Hip-Hop/Rap` → `hip hop`,
+    `R&B/Soul` → `r and b`) so one genre is one word, weighted by the playcount of
+    the artists it describes;
   - tag fallback: when MusicBrainz and Apple both yield nothing, Deezer genres
     fill the word cloud — `/search/artist` → `/artist/{id}/albums` → `genre_id`
     mapped through the cached `/genre` list;
