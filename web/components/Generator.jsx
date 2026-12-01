@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
+import ColorField from './ColorField';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
 import {
@@ -1049,13 +1050,6 @@ export default function Generator() {
     textDecoration: 'underline',
   };
 
-  const colorInputStyle = {
-    ...inputStyle,
-    cursor: 'pointer',
-    height: '40px',
-    padding: '4px',
-  };
-
   const presetButtonStyle = {
     ...buttonSecondaryStyle,
     flex: 1,
@@ -1333,17 +1327,12 @@ export default function Generator() {
             </div>
           </div>
 
-          {/* Background color */}
-          <label style={labelStyle}>
-            <span style={labelTextStyle}>Background Color</span>
-            <input type="color" value={bg} onChange={(e) => setBg(e.target.value)} style={colorInputStyle} />
-          </label>
-
-          {/* Accent color */}
-          <label style={labelStyle}>
-            <span style={labelTextStyle}>Accent Color</span>
-            <input type="color" value={accent} onChange={(e) => setAccent(e.target.value)} style={colorInputStyle} />
-          </label>
+          {/* Background + accent share one row. The picker is a popover, so
+              opening it never shifts the sidebar. */}
+          <div className="colour-grid">
+            <ColorField label="Background Color" value={bg} onChange={setBg} />
+            <ColorField label="Accent Color" value={accent} onChange={setAccent} />
+          </div>
 
           {/* Color presets extracted from generated images */}
           <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>

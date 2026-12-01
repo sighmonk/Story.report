@@ -129,6 +129,98 @@ a {
   border-radius: 4px;
 }
 
+/* Background/accent pair (web/components/ColorField.jsx). Two columns down to
+   320 px; the popover is absolute so it never changes the row height. */
+.colour-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.colour-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.colour-field-label {
+  color: #aaa;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-size: 12px;
+}
+
+.colour-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.colour-swatch {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.colour-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 30;
+  padding: 10px;
+  background: #15151a;
+  border: 1px solid #333;
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.5);
+}
+
+/* Keep the second popover inside the viewport on narrow screens. */
+.colour-field:nth-child(2) .colour-popover {
+  left: auto;
+  right: 0;
+}
+
+.colour-popover .react-colorful {
+  width: min(220px, calc(100vw - 60px));
+  height: 160px;
+}
+
+.colour-popover .react-colorful__saturation {
+  border-radius: 6px;
+}
+
+.colour-popover .react-colorful__hue {
+  height: 14px;
+  margin-top: 8px;
+  border-radius: 7px;
+}
+
+.colour-popover-hint {
+  margin: 8px 0 0;
+  max-width: 220px;
+  color: #9d9daa;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+@media (max-width: 320px) {
+  .colour-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .colour-field:nth-child(2) .colour-popover {
+    left: 0;
+    right: auto;
+  }
+}
+
 /* Render progress panel (web/components/RenderProgress.jsx). Lives above the
    preview canvas so the previous PNG stays visible while a new one renders. */
 .render-progress {
