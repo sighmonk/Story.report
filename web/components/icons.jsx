@@ -83,6 +83,18 @@ export function X(props) {
   );
 }
 
+// Bar chart on L-shaped axes, for the link to the statistics page.
+export function Chart(props) {
+  return (
+    <Icon {...props}>
+      <path d="M4.5 4v15.5H20" />
+      <path d="M8.75 18v-4.5" />
+      <path d="M12.5 18V7.5" />
+      <path d="M16.25 18v-7.5" />
+    </Icon>
+  );
+}
+
 export function Refresh(props) {
   return (
     <Icon {...props}>

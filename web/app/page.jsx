@@ -68,6 +68,10 @@ const TAGS = [
 // (Cloudflare Pages). A relative path keeps the single-origin deployment working.
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || '/app';
 
+// /stats lives next to the generator on the app origin, so the same base URL is
+// reused: "/app" -> "/stats", "https://app.example.com/app" -> ".../stats".
+const STATS_URL = `${APP_URL.replace(/\/+$/, '').replace(/\/app$/, '')}/stats`;
+
 export default function Home() {
   return (
     <main className="landing">
@@ -198,7 +202,14 @@ export default function Home() {
             <h2>
               What actually lands <em>in the image</em>
             </h2>
-            <p>Three building blocks, combined into one story-sized canvas.</p>
+            <p>
+              Three building blocks, combined into one story-sized canvas. The same report also
+              opens as a{' '}
+              <a className="inline-link" href={STATS_URL}>
+                full statistics view
+              </a>{' '}
+              — plays per day, hour and weekday, plus the complete top artists, albums and tracks.
+            </p>
           </div>
           <div className="anatomy-grid">
             <figure className="panel">

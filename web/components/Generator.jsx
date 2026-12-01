@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import {
   buildNativeSharePayload,
@@ -10,6 +11,7 @@ import {
 } from '../lib/share';
 import {
   Alert,
+  Chart,
   Check,
   Close,
   Copy,
@@ -1432,6 +1434,25 @@ export default function Generator() {
               <X />
               Post on X
             </button>
+          </div>
+        )}
+        {/* /stats reads the same cached report, so the link only makes sense
+            once something has been rendered in this browser. */}
+        {imageUrl && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <Link
+              href="/stats"
+              title="Charts and top lists for the report you just generated"
+              style={{
+                ...buttonSecondaryStyle,
+                fontSize: '13px',
+                padding: '8px 12px',
+                textDecoration: 'none',
+              }}
+            >
+              <Chart />
+              Statistics
+            </Link>
           </div>
         )}
         {copyStatus && (

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A **Statistics** link in the generator preview panel (below the share actions,
+  shown once a report has been rendered) and a link in the landing page's
+  "What actually lands in the image" section, so `/stats` is no longer an
+  orphan route. The link uses a new `Chart` glyph from
+  `web/components/icons.jsx`; no navigation shell or router change.
 - Landing page built with the App Router: hero, feature grid, report anatomy,
   how-it-works steps and **Get Started** CTAs, with Open Graph metadata.
 - Generator moved to `/app`; `web/pages/index.js` became
