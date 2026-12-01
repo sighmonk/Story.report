@@ -1,7 +1,7 @@
 /**
  * Example usage and demonstration
  * Run with: node example.js
- * This generates a sample report without requiring Last.fm API credentials
+ * This generates a sample report without requiring any API credentials
  */
 
 import fs from 'fs';
@@ -169,7 +169,7 @@ async function main() {
     console.log('\n✨ Done! Sample report is ready!');
     console.log(`📸 Image saved at: ${outputImagePath}`);
     console.log(
-      '\n📖 To generate your real report with Last.fm data, run: npm start'
+      '\n📖 To generate your real report from your listening history, run: npm start'
     );
     console.log('\n');
   } catch (error) {

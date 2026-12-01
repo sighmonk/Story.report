@@ -46,10 +46,30 @@ npm install
 
 ## 3. Configure .env
 
+ListenBrainz is the default source and needs no API key:
+
 ```env
+LISTENBRAINZ_USERNAME=your_username
+```
+
+Create a ListenBrainz account at <https://listenbrainz.org>. If your history is
+only on Last.fm, import it once from
+<https://listenbrainz.org/settings/import/> — the report is built from
+ListenBrainz listens.
+
+### Legacy: Last.fm
+
+Since **1 December 2026** a Last.fm API key only works while its owner has a
+Last.fm Pro subscription, so the Last.fm source is kept for existing setups:
+
+```env
+REPORT_SOURCE=lastfm
 LASTFM_API_KEY=your_api_key
 LASTFM_USERNAME=your_username
 ```
+
+Without Pro, every Last.fm read returns HTTP 403 with error code 33 and the
+generator tells you to switch to ListenBrainz.
 
 ## 4. (Optional) Bundle extra fonts
 

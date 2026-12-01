@@ -13,7 +13,7 @@ Primary runtime entrypoint:
 - web/app/api/health/route.js (health probe)
 - web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
 - web/app/api/generate/route.js (spawns index.js through the render queue)
-- web/app/api/validate/route.js (validates Last.fm credentials)
+- web/app/api/validate/route.js (validates the selected source's account)
 - web/app/api/fonts/route.js (lists fonts Typst can render)
 - web/app/api/fetch-fonts/route.js (triggers the bundled font download)
 - web/app/api/report-assets/route.js (serves generated/assets/ to the UI)
@@ -61,9 +61,9 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - REPORT_ENABLE_MOSAIC, REPORT_ENABLE_STATISTICS, REPORT_ENABLE_TOP_ITEMS, REPORT_ENABLE_WORDCLOUD.
 
 5. Image policy
-- Prefer top-track-specific image sources first.
+- Prefer the artwork carried by the listens themselves, then provider metadata.
 - Fallback order for track image:
-  1) track image / track album image
+  1) artwork of the top track's listens (Cover Art Archive release / Last.fm track image)
   2) top-track album image
   3) top-track artist image
   4) top-artist image
@@ -126,8 +126,17 @@ When changing the web UI:
 
 ## API notes
 
-Provider calls live behind the adapters in `lib/sources/`. Last.fm methods used by
-`lib/sources/lastfm.js`:
+Provider calls live behind the adapters in `lib/sources/`.
+
+ListenBrainz (`lib/sources/listenbrainz.js`, default) — no key required:
+
+- `GET /1/user/{user}/listens` (1000 per page, paged backwards on `max_ts`; `min_ts` cannot be combined with it)
+- `GET /1/user/{user}/listen-count`
+- MusicBrainz `GET /ws/2/artist/{mbid}?inc=genres+tags` (1 req/s, cached)
+- Deezer `GET /search/artist` and `/search/album` for pictures and covers
+- Cover Art Archive `GET /release/{mbid}/front-250` for album artwork
+
+Last.fm (`lib/sources/lastfm.js`, legacy) — every method below needs a Pro-backed key:
 
 - user.getInfo
 - user.getRecentTracks
@@ -158,11 +167,13 @@ The web UI communicates with the generator through environment variables:
 - REPORT_ENABLE_TOP_ITEMS - Enable top items section
 - REPORT_ENABLE_WORDCLOUD - Enable word cloud
 - REPORT_TEXT_COLOR_MODE - Text color strategy (auto/light/dark)
-- REPORT_SOURCE - Source adapter (`lastfm`)
+- REPORT_SOURCE - Source adapter: `listenbrainz` (default) or `lastfm`
+- LISTENBRAINZ_USERNAME - ListenBrainz username used by the CLI for the default source
 - REPORT_USERNAME - Per-run username override for the configured source
 - REPORT_API_KEY - Per-run API key override (only sources that need a key)
 - REPORT_LASTFM_USERNAME - Deprecated alias of REPORT_USERNAME
 - REPORT_LASTFM_API_KEY - Deprecated alias of REPORT_API_KEY
+- REPORT_CACHE_DIR - Cache for public metadata (Deezer pictures, MusicBrainz tags; default <repo>/.cache)
 - REPORT_FONTS_DIR - Directory with bundled fonts passed to Typst via --font-path (default: <repo>/fonts)
 - REPORT_OUTPUT_DIR - Output directory for one run (default: <repo>/generated); the web UI sets generated/runs/<runId>
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
@@ -170,11 +181,13 @@ The web UI communicates with the generator through environment variables:
 
 All overrides are optional; defaults apply if not specified.
 
-The web UI exposes username + API key inputs (with a link to
-https://www.last.fm/api/account/create). `web/app/api/validate/route.js` checks them
-via the Last.fm `user.getInfo` method before generation. Both fields are always
-required by the API — a public deployment must never fall back to the instance
-`.env` credentials.
+The web UI exposes a source selector (ListenBrainz, the default, and the legacy
+Last.fm), a username field and — only for Last.fm — an API key field with a link
+to https://www.last.fm/api/account/create. `web/app/api/validate/route.js` checks
+the selected account before generation: `GET /1/user/{user}/listens?count=1`
+plus `listen-count` for ListenBrainz, `user.getInfo` for Last.fm. A username is
+always required, but the API never falls back to the instance `.env`
+credentials — a public deployment must not hand the owner's data to visitors.
 
 ## Fonts
 

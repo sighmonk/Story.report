@@ -4,7 +4,8 @@
 
 - Node.js 20 or newer (see `.nvmrc`)
 - [Typst](https://typst.app/) CLI available on `PATH`
-- A Last.fm API key for real runs ([create one](https://www.last.fm/api/account/create))
+- A ListenBrainz username for real runs (no API key needed). The legacy Last.fm
+  source needs a Last.fm Pro API key
 
 ## Repository layout
 
@@ -16,7 +17,7 @@
 ├── lib/
 │   ├── aggregate.js      # provider-agnostic aggregation of a normalised listen list
 │   ├── listens.js        # normalised listen model (artist/album/track keys)
-│   └── sources/          # source adapters (`http.js`, `lastfm.js`, registry)
+│   └── sources/          # source adapters (`http.js`, `listenbrainz.js`, `lastfm.js`, registry)
 ├── scripts/
 │   ├── fetch-fonts.js    # downloads the bundled font catalogue into fonts/
 │   └── export-landing.js # extracts the prerendered landing page for Cloudflare Pages
@@ -39,7 +40,7 @@
 ```bash
 npm install
 npm --prefix web install
-cp .env.example .env    # then fill in LASTFM_API_KEY and LASTFM_USERNAME
+cp .env.example .env    # then set LISTENBRAINZ_USERNAME
 npm start               # writes generated/report.png
 npm run web             # web UI on http://localhost:3000
 ```
@@ -66,9 +67,9 @@ Required for real reports:
 
 | Variable | Description |
 | --- | --- |
-| `REPORT_SOURCE` | `lastfm` (default). ListenBrainz is added next; see `lib/sources/index.js` |
-| `LASTFM_API_KEY` | Last.fm API key (requires Last.fm Pro since 1 December 2026) |
-| `LASTFM_USERNAME` | Last.fm username |
+| `REPORT_SOURCE` | `listenbrainz` (default) or `lastfm` |
+| `LISTENBRAINZ_USERNAME` | ListenBrainz username used when the source is `listenbrainz` |
+| `LASTFM_API_KEY` / `LASTFM_USERNAME` | Legacy source only; the key requires Last.fm Pro |
 
 Optional overrides (the web UI sets them per run):
 
@@ -85,6 +86,7 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials (deprecated: use `REPORT_USERNAME` / `REPORT_API_KEY`) |
 | `REPORT_USERNAME` / `REPORT_API_KEY` | Per-run credentials; the web UI sets them from the form |
 | `REPORT_FONTS_DIR` | Bundled fonts directory passed to Typst (default `fonts/`) |
+| `REPORT_CACHE_DIR` | Cache for public metadata (Deezer artist pictures, MusicBrainz tags; default `.cache/`) |
 
 Web build-time variables (only for the landing page split):
 

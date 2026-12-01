@@ -34,11 +34,11 @@ export const metadata = {
   alternates: siteUrl ? { canonical: '/' } : undefined,
   title: 'Story.report — your month in music',
   description:
-    'Turn a month of Last.fm scrobbles into a 1080×1920 Instagram Story: top artists, albums, tracks and tags, styled the way you want. Free and open source.',
+    'Turn a month of ListenBrainz listens (or Last.fm scrobbles) into a 1080×1920 Instagram Story: top artists, albums, tracks and tags, styled the way you want. Free and open source.',
   openGraph: {
     title: 'Story.report — your month in music',
     description:
-      'Turn a month of Last.fm scrobbles into a shareable Instagram Story, styled the way you want.',
+      'Turn a month of listening into a shareable Instagram Story, styled the way you want.',
     type: 'website',
     url: siteUrl ? '/' : undefined,
   },
@@ -46,7 +46,7 @@ export const metadata = {
     card: 'summary_large_image',
     title: 'Story.report — your month in music',
     description:
-      'Turn a month of Last.fm scrobbles into a shareable Instagram Story, styled the way you want.',
+      'Turn a month of listening into a shareable Instagram Story, styled the way you want.',
   },
 };
 
