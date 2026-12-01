@@ -611,19 +611,6 @@ export default function Generator() {
     flashCopyStatus('✅ Opened the X share dialog', 3000);
   }
 
-  async function copyAppLink() {
-    const url = appShareUrl();
-    try {
-      if (!url || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
-        throw new Error('Clipboard requires HTTPS or localhost — use "Download" instead.');
-      }
-      await navigator.clipboard.writeText(url);
-      flashCopyStatus(`✅ Link copied: ${url}`);
-    } catch (err) {
-      flashCopyStatus('❌ ' + (err.message || 'Could not copy the link'));
-    }
-  }
-
   // ---- Color presets from generated images ----
 
   function loadImage(url) {
@@ -1282,15 +1269,6 @@ export default function Generator() {
               style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
             >
               𝕏 Post on X
-            </button>
-            <button
-              type="button"
-              onClick={copyAppLink}
-              disabled={isLoading}
-              title="Copy a link to the generator"
-              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
-            >
-              🔗 Copy link
             </button>
           </div>
         )}

@@ -275,12 +275,12 @@ matches the preview.
 
 The preview panel offers native sharing (`navigator.share({ files })`, only shown
 where `navigator.canShare` accepts a PNG), an Instagram Story action that saves
-the PNG and opens `instagram-stories://share` on mobile, an X intent link and a
-"copy link" action. The URL builders live in `web/lib/share.js` and are covered
-by `npm --prefix web test`.
+the PNG and opens `instagram-stories://share` on mobile, and an X intent link
+whose `url` is the app itself. The URL builders live in `web/lib/share.js` and
+are covered by `npm --prefix web test`.
 
-The rendered PNG is not hosted, so shares point at the generator (`/app`) and the
-visitor has to download or copy the image. Expiring public report links
+The rendered PNG is not hosted, so there is no "copy link" action: a link that
+actually shows the report needs per-report hosting. Expiring public report links
 (`/r/<id>.png`, 7-day TTL, per-report Open Graph image) need the per-run output
 storage tracked in issue #23.
 
