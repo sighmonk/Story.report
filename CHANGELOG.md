@@ -103,6 +103,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Apple's `primaryGenreName` supplies a genre for the artists MusicBrainz does not
   cover, names are canonicalised so `Hip-Hop/Rap` and `hip hop` merge, and every
   genre is weighted by the playcount of the artists it describes.
+- The cloud draws from the top 24 artists instead of 10 (the mosaic still uses at
+  most 10), so a month produces up to 20 distinct words with several size tiers.
+  MusicBrainz tags are resolved four artists per request and filtered against a
+  committed snapshot of the genre vocabulary; free-form tags ("warp", "japan",
+  "the lost generation") are dropped.
+- An artist arriving both with and without a MusicBrainz id is now counted once
+  in the mosaic, the top items and the word cloud.
 
 ### Security
 

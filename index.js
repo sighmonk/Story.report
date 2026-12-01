@@ -773,7 +773,9 @@ async function fetchAndCacheReport(source) {
     throw new Error('No listens found for the selected period');
   }
 
-  const listeningData = aggregateListeningData(listens);
+  // The mosaic draws at most 10 artists, but the word cloud benefits from a
+  // wider pool: more artists means more than one genre reaches the cloud.
+  const listeningData = aggregateListeningData(listens, { topArtistsLimit: 24 });
   const topArtist = listeningData.topArtists[0];
 
   if (!topArtist || !listeningData.topAlbum || !listeningData.topTrack) {
@@ -844,8 +846,12 @@ async function fetchAndCacheReport(source) {
     'track'
   );
 
+  const mosaicArtists = listeningData.topArtists.slice(
+    0,
+    Math.min(REPORT_OVERRIDES.mosaicArtistCount || 8, 10)
+  );
   const topArtistsImages = await Promise.all(
-    listeningData.topArtists.map(async (artist) => {
+    mosaicArtists.map(async (artist) => {
       const providerArtwork = await safeArtwork(
         source.getArtistArtwork({ name: artist.name, artistMbid: artist.artistMbids?.[0] })
       );
