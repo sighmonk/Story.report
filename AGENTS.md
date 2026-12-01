@@ -20,6 +20,7 @@ Primary runtime entrypoint:
 - web/app/api/report-assets/route.js (serves generated/assets/ to the UI)
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
 - web/components/Generator.jsx (client component, `'use client'`)
+- web/components/icons.jsx (inline SVG icon set; inherits `currentColor`, sized in `em`)
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)

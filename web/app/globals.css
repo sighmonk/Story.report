@@ -49,6 +49,24 @@ a {
   }
 }
 
+/* Spinner glyph from web/components/icons.jsx: the rotation lives here so the
+   component stays a plain <svg>. */
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.icon-spinner {
+  animation: icon-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-spinner {
+    animation: none;
+  }
+}
+
 /* Generator shell (/app). The component is a client component with inline
    styles, so the responsive layout lives here — inline styles cannot express
    media queries. */
