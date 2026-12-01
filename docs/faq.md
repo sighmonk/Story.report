@@ -120,7 +120,7 @@ Both fields are required — the public API does not fall back to the instance's
 `.env`.
 
 ### How do I copy or download the finished image?
-In the **Preview** panel use **📋 Copy** to copy the PNG to the clipboard or **⬇️ Download** to download it. Both buttons become active as soon as a report has been generated. Copying an image requires a secure context (HTTPS or `localhost`) — on plain HTTP over a LAN IP use **Download** instead.
+In the **Preview** panel use **Copy** to copy the PNG to the clipboard or **Download** to download it. Both buttons become active as soon as a report has been generated. Copying an image requires a secure context (HTTPS or `localhost`) — on plain HTTP over a LAN IP use **Download** instead.
 
 ### How do I export a custom date range?
 The report covers the previous full calendar month by default. Tick **Custom date range** to reveal the `Date From` / `Date To` inputs.
@@ -156,7 +156,7 @@ Yes. The **Primary Font** is used for the base text (big numbers, top item names
 
 ### Only a few fonts show up on my server. How do I get more?
 Typst can only use fonts installed on the machine. To make Story.report work everywhere, it can bundle a curated set of Google Fonts into a local `fonts/` directory and pass it to Typst with `--font-path`. Download them with either:
-- the **⬇️ Download Google Fonts** button in the web UI (next to the font dropdown), or
+- the **Download Google Fonts** button in the web UI (next to the font dropdown), or
 - `npm run fonts` on the command line (`npm run fonts -- --force` to re-download).
 
 The catalog includes Roboto, Open Sans, Montserrat, Poppins, Inter, Playfair Display, Lora, JetBrains Mono, Bebas Neue, Lobster and more (all OFL-licensed). In Docker the fonts are baked in during the image build, so no action is needed after deploy. Use `REPORT_FONTS_DIR` to point at a different directory.

@@ -396,7 +396,7 @@ plus the Font Awesome Free desktop fonts (needed by the Typst `fontawesome`
 package for the report icons) into `fonts/` (git-ignored). `index.js` passes that directory to
 `typst compile --font-path`, and `web/app/api/fonts/route.js` passes it to
 `typst fonts` so the UI only offers renderable families. The user can trigger a
-download from the UI (`⬇️ Download Google Fonts` → `/api/fetch-fonts`) or via
+download from the UI (the **Download Google Fonts** button → `/api/fetch-fonts`) or via
 `npm run fonts`. The Docker build bakes the fonts into the runtime image.
 
 ## Contributing
