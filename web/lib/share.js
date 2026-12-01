@@ -45,3 +45,14 @@ export function buildShareText({ displayName } = {}) {
   const name = neutraliseDomains(displayName || '');
   return name ? `${name} — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}` : SHARE_TEXT;
 }
+
+/**
+ * Payload for `navigator.share`. Built from the PNG prefetched after a render so
+ * the call can run before the first `await` and keep the click gesture that iOS
+ * Safari requires. Returns null when nothing has been cached yet, which tells
+ * the caller to fetch the image first.
+ */
+export function buildNativeSharePayload(file, { displayName } = {}) {
+  if (!file) return null;
+  return { files: [file], text: buildShareText({ displayName }) };
+}

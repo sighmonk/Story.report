@@ -133,6 +133,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The **Share** action uses the PNG prefetched after a render, so
+  `navigator.share()` runs before the first `await` and iOS Safari keeps the
+  click gesture that opens the share sheet; the image is no longer refetched on
+  click. When the prefetch has not finished the handler still fetches the PNG,
+  then shares it.
 - The **📸 Instagram Story** action sends the PNG through the system share sheet
   instead of opening `instagram-stories://`, which cannot carry an image from a
   web page, so the app opened without it. Where file sharing is unavailable the

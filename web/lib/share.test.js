@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import {
   SHARE_TEXT,
+  buildNativeSharePayload,
   buildShareText,
   buildXIntentUrl,
   reportFilename,
@@ -60,5 +61,21 @@ describe('buildShareText', () => {
       buildShareText({ displayName: 'Story.report' }),
       `Story report — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}`
     );
+  });
+});
+
+describe('buildNativeSharePayload', () => {
+  it('returns null when the prefetch produced no file', () => {
+    assert.equal(buildNativeSharePayload(null), null);
+    assert.equal(buildNativeSharePayload(undefined, { displayName: 'Maja' }), null);
+  });
+
+  it('attaches the cached file and the share text', () => {
+    const file = { name: 'story-report-2026-12-01.png', type: 'image/png' };
+
+    assert.deepEqual(buildNativeSharePayload(file, { displayName: 'Maja' }), {
+      files: [file],
+      text: buildShareText({ displayName: 'Maja' }),
+    });
   });
 });

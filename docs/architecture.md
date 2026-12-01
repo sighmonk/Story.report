@@ -166,7 +166,7 @@ story-report/
 │     ├── runs.js            # sr_run cookie <-> generated/runs/<runId>/
 │     ├── storage.js         # resolves run artefacts by run id (local driver)
 │     ├── stats.js           # pure statistics view model for /stats
-│     └── share.js           # share links: X intent, Instagram deep link
+│     └── share.js           # share payload/text: native share, X intent
 └── generated/
    ├── report.typ
    ├── report.png
@@ -364,13 +364,16 @@ sheet (Instagram exposes no story-posting API a web page may call), and an X
 intent link whose `url` is the app itself. `web/lib/share.js` builds the share
 text and the intent URL and is covered by `npm --prefix web test`.
 
-The rendered PNG is fetched into a ref right after a successful render so the
-Instagram handler can call `navigator.share()` synchronously inside the click
-gesture — iOS Safari rejects it once an `await` has consumed the gesture. Where
-file sharing is unavailable (desktop, older browsers) the PNG is downloaded and
-the status line asks the visitor to pick *Add to story* → choose the image; the
-app never opens an `instagram-stories://` URL, because that scheme only accepts a
-payload from a native app.
+The rendered PNG is fetched into a ref right after a successful render so both
+file-sharing actions (**Share** and **Instagram Story**) can call
+`navigator.share()` synchronously inside the click gesture — iOS Safari rejects
+it once an `await` has consumed the gesture. `buildNativeSharePayload()` in
+`web/lib/share.js` assembles `{ files, text }` from the cached `File`, and the
+**Share** button falls back to fetching the PNG only when the prefetch has not
+finished (or failed). Where file sharing is unavailable (desktop, older
+browsers) the PNG is downloaded and the status line asks the visitor to pick
+*Add to story* → choose the image; the app never opens an `instagram-stories://`
+URL, because that scheme only accepts a payload from a native app.
 
 The rendered PNG is not hosted, so there is no "copy link" action: a link that
 actually shows the report needs per-report hosting. Expiring public report links
