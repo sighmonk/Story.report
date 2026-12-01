@@ -20,6 +20,8 @@ Primary runtime entrypoint:
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
 - web/components/Generator.jsx (client component, `'use client'`)
 - web/lib/render-queue.js (serialized `index.js` runs)
+- web/lib/share.js (share-link helpers: X intent, Instagram deep link, filenames)
+- web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
 Primary output:
@@ -86,6 +88,7 @@ deployment, cloudflare-tunnel, faq, roadmap).
 4. Validate after code edits
 - node --check on every touched .js file
 - npm --prefix web run build
+- npm --prefix web test (node:test unit tests for web/lib helpers)
 - npm run example (renders generated/report.png from bundled sample data)
 - Ensure generated/report.png is created.
 - Confirm date range in output matches previous full month.

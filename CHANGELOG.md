@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `REPORT_DISPLAY_NAME` (UI: "Display Name") overrides the username printed in
   the report header, so a report can be labelled without changing the Last.fm
   account. The value is escaped before it is inserted into the Typst template.
+- Share row in the preview panel: native share, Instagram Story, X intent and
+  copy-link, with URL construction covered by `npm --prefix web test`.
 - CI pipeline: dependency install, JavaScript syntax checks, Next.js build, sample
   report render and a full-history secret scan.
 - CD pipeline: container image published to GHCR and deployed to the server with

@@ -51,7 +51,8 @@ story-report/
 │  ├── package.json
 │  └── lib/
 │     ├── palette.js         # median-cut color extraction for image presets
-│     └── render-queue.js    # serializes generator runs (one output at a time)
+│     ├── render-queue.js    # serializes generator runs (one output at a time)
+│     └── share.js           # share links: X intent, Instagram deep link
 └── generated/
    ├── report.typ
    ├── report.png
@@ -163,6 +164,19 @@ are serialized inside the API route (and only the most recent queued request is
 kept) so an older, slower run cannot overwrite a newer render. The UI also
 ignores responses from superseded requests, and the Download/Copy buttons fetch
 the PNG with `cache: no-store` so the file always matches the preview.
+
+### Share actions
+
+The preview panel offers native sharing (`navigator.share({ files })`, only shown
+where `navigator.canShare` accepts a PNG), an Instagram Story action that saves
+the PNG and opens `instagram-stories://share` on mobile, an X intent link and a
+"copy link" action. The URL builders live in `web/lib/share.js` and are covered
+by `npm --prefix web test`.
+
+The rendered PNG is not hosted, so shares point at the generator (`/app`) and the
+visitor has to download or copy the image. Expiring public report links
+(`/r/<id>.png`, 7-day TTL, per-report Open Graph image) need the per-run output
+storage tracked in issue #23.
 
 ### Fonts
 Typst renders the report server-side, so it can only use fonts present on the
