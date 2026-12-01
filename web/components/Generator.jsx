@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import {
+  buildNativeSharePayload,
   buildShareText,
   buildXIntentUrl,
   reportFilename,
@@ -656,20 +657,36 @@ export default function Generator() {
     setTimeout(() => setCopyStatus(null), timeout);
   }
 
+  // Dismissing the share sheet is not an error.
+  function handleShareFailure(err) {
+    if (err && err.name === 'AbortError') return;
+    flashCopyStatus('error', (err && err.message) || 'Could not share the image');
+  }
+
   async function shareNative() {
     if (!imageUrl) return;
+    // Same gesture rule as Instagram: navigator.share() has to run before the
+    // first await, so a prefetched PNG is shared straight from the click.
+    const cached = cachedReportFile();
+    if (cached) {
+      try {
+        navigator.share(buildNativeSharePayload(cached, { displayName })).then(
+          () => flashCopyStatus('success', 'Shared'),
+          handleShareFailure
+        );
+      } catch (err) {
+        handleShareFailure(err);
+      }
+      return;
+    }
+    // Prefetch missed or failed: fetch the PNG, then share.
     try {
       const blob = await fetchReportBlob();
       const file = new File([blob], reportFilename(), { type: blob.type || 'image/png' });
-      await navigator.share({
-        files: [file],
-        text: buildShareText({ displayName }),
-      });
+      await navigator.share(buildNativeSharePayload(file, { displayName }));
       flashCopyStatus('success', 'Shared');
     } catch (err) {
-      // Dismissing the share sheet is not an error.
-      if (err && err.name === 'AbortError') return;
-      flashCopyStatus('error', err.message || 'Could not share the image');
+      handleShareFailure(err);
     }
   }
 
@@ -686,14 +703,16 @@ export default function Generator() {
       typeof navigator.canShare === 'function' &&
       navigator.canShare({ files: [file] });
     if (canShareFile) {
-      navigator.share({ files: [file], text: buildShareText({ displayName }) }).then(
-        () => flashCopyStatus('success', 'Shared — pick Instagram in the share sheet'),
-        (err) => {
-          // Dismissing the share sheet is not an error.
-          if (err && err.name === 'AbortError') return;
-          flashCopyStatus('error', err.message || 'Could not open the share sheet');
-        }
-      );
+      navigator
+        .share(buildNativeSharePayload(file, { displayName }))
+        .then(
+          () => flashCopyStatus('success', 'Shared — pick Instagram in the share sheet'),
+          (err) => {
+            // Dismissing the share sheet is not an error.
+            if (err && err.name === 'AbortError') return;
+            flashCopyStatus('error', err.message || 'Could not open the share sheet');
+          }
+        );
       return;
     }
     // Desktop and browsers without file sharing: save the PNG instead.
