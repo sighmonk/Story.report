@@ -13,6 +13,8 @@ generated/
 .cache/
 web/.next/
 web-landing/dist/
+# Next.js generates this agent-rules file in dev mode
+web/AGENTS.md
 report.typ
 report-example.typ
 report.png

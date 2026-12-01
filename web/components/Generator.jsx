@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
+import { interpretGenerateResponse } from '../lib/generate-response';
+import { waitForReportImage } from '../lib/report-image';
 import {
   buildNativeSharePayload,
   buildShareText,
@@ -258,6 +260,11 @@ export default function Generator() {
   // Monotonic id of the newest generate request; older responses are ignored so
   // the preview never points at an outdated render.
   const generateRequestRef = useRef(0);
+  // True while the newest request is in flight, so the debounced auto-generate
+  // can never start a second render next to an explicit Check & Generate.
+  const isGeneratingRef = useRef(false);
+  // A config change that arrived during a render is replayed once it finishes.
+  const pendingAutoGenerateRef = useRef(false);
   // True only after the current credentials were validated in this session.
   const credsReadyRef = useRef(false);
   // The PNG behind the preview, fetched right after a render so the share sheet
@@ -285,6 +292,12 @@ export default function Generator() {
       // Nothing is rendered until the visitor's own credentials are verified:
       // a public server must never fall back to a shared account.
       if (!credsReadyRef.current) return;
+      // Never race an explicit Check & Generate / Force Fetch: a second request
+      // for the same run can supersede the first and leave a blank preview.
+      if (isGeneratingRef.current) {
+        pendingAutoGenerateRef.current = true;
+        return;
+      }
       generateReport(false);
     }, 500);
 
@@ -491,6 +504,20 @@ export default function Generator() {
     }
   }
 
+  // The queue can answer "superseded" when a newer request for this run replaced
+  // ours. The newer render is still running, so wait for its PNG instead of
+  // pointing the preview at a file that does not exist yet.
+  async function pollForReportImage(requestId, { deadlineMs = 150000 } = {}) {
+    const deadline = Date.now() + deadlineMs;
+    while (Date.now() < deadline) {
+      if (requestId !== generateRequestRef.current) return false;
+      const url = '/api/report-image?ts=' + Date.now();
+      if (await waitForReportImage(url, { timeoutMs: 10000 })) return true;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    return false;
+  }
+
   async function generateReport(forceFetch = false) {
     if (!credsReadyRef.current) {
       setStatus(
@@ -504,10 +531,12 @@ export default function Generator() {
       return;
     }
     const requestId = ++generateRequestRef.current;
+    isGeneratingRef.current = true;
     setStatus(
       statusMessage('progress', forceFetch ? 'Force fetching...' : 'Generating...')
     );
-    setImageUrl(null);
+    // Keep the previous preview visible until the new PNG has loaded; a failed
+    // render must not replace a working report with an empty panel.
     reportBlobRef.current = null;
     setIsLoading(true);
     try {
@@ -539,22 +568,57 @@ export default function Generator() {
       });
       const data = await resp.json();
       if (requestId !== generateRequestRef.current) return; // superseded by a newer run
-      if (data.ok) {
-        setStatus(statusMessage('success', 'Done!'));
-        const version = Date.now();
-        setImageVersion(version);
-        setImageUrl('/api/report-image?ts=' + version);
-        prefetchReportBlob(requestId);
-        // Clear status after 2 seconds
-        setTimeout(() => setStatus(null), 2000);
-      } else {
-        setStatus(statusMessage('error', 'Error: ' + (data.error || 'unknown')));
+
+      const outcome = interpretGenerateResponse(data);
+      if (outcome.state === 'error') {
+        const retryHint = resp.status === 429 ? ' The queue is full — try again shortly.' : '';
+        setStatus(statusMessage('error', 'Error: ' + outcome.error + retryHint));
+        return;
       }
+
+      let ready;
+      if (outcome.state === 'inflight') {
+        setStatus(
+          statusMessage('progress', 'Another render is in progress — waiting for it…')
+        );
+        ready = await pollForReportImage(requestId);
+      } else {
+        ready = await waitForReportImage('/api/report-image?ts=' + Date.now());
+      }
+      if (requestId !== generateRequestRef.current) return;
+      if (!ready) {
+        setStatus(
+          statusMessage(
+            'error',
+            'The render finished, but the preview did not load. Please retry.'
+          )
+        );
+        return;
+      }
+
+      const version = Date.now();
+      setStatus(statusMessage('success', 'Done!'));
+      setImageVersion(version);
+      setImageUrl('/api/report-image?ts=' + version);
+      prefetchReportBlob(requestId);
+      // Clear status after 2 seconds, unless a newer request replaced this one.
+      setTimeout(() => {
+        if (requestId === generateRequestRef.current) setStatus(null);
+      }, 2000);
     } catch (err) {
       if (requestId !== generateRequestRef.current) return;
       setStatus(statusMessage('error', 'Error: ' + err.message));
     } finally {
-      if (requestId === generateRequestRef.current) setIsLoading(false);
+      if (requestId === generateRequestRef.current) {
+        isGeneratingRef.current = false;
+        setIsLoading(false);
+        if (pendingAutoGenerateRef.current) {
+          pendingAutoGenerateRef.current = false;
+          autoGenerateTimeoutRef.current = setTimeout(() => {
+            if (credsReadyRef.current && !isGeneratingRef.current) generateReport(false);
+          }, 500);
+        }
+      }
     }
   }
 
@@ -1354,6 +1418,18 @@ export default function Generator() {
 
           {/* Status */}
           <StatusLine message={status} style={statusStyle} />
+          {status?.tone === 'error' && (
+            <button
+              type="button"
+              onClick={() => generateReport(true)}
+              disabled={isLoading}
+              title="Render the report again"
+              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+            >
+              <Refresh />
+              Retry
+            </button>
+          )}
         </div>
       </div>
 
