@@ -2,6 +2,8 @@ import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 
+export const dynamic = 'force-dynamic';
+
 /**
  * Returns the font faces Typst can actually render on this machine
  * (output of `typst fonts`). The web UI uses this to hide catalog fonts
@@ -27,12 +29,12 @@ function resolveFontsDir() {
   return path.join(root, 'fonts');
 }
 
-export default function handler(req, res) {
-  const refresh = req.query && (req.query.refresh === '1' || req.query.refresh === 'true');
+export async function GET(request) {
+  const refreshParam = request.nextUrl.searchParams.get('refresh');
+  const refresh = refreshParam === '1' || refreshParam === 'true';
   const now = Date.now();
   if (!refresh && cached && now - cachedAt < CACHE_TTL_MS) {
-    res.status(200).json(cached);
-    return;
+    return Response.json(cached);
   }
 
   const fontsDir = resolveFontsDir();
@@ -52,9 +54,9 @@ export default function handler(req, res) {
 
     cached = { ok: true, fonts, fontsDir: hasBundledFonts ? fontsDir : null };
     cachedAt = Date.now();
-    res.status(200).json(cached);
+    return Response.json(cached);
   } catch (error) {
-    res.status(200).json({
+    return Response.json({
       ok: false,
       error: `Could not list Typst fonts: ${error.message}`,
     });

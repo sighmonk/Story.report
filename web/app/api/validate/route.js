@@ -1,6 +1,8 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
+export const dynamic = 'force-dynamic';
+
 // Load the repo-root .env so the server-side fallback credentials match
 // what the generator (index.js) uses. Next.js only loads web/.env* by itself.
 dotenv.config({ path: path.resolve(process.cwd(), '..', '.env') });
@@ -14,25 +16,26 @@ const API_BASE_URL = 'https://ws.audioscrobbler.com/2.0';
  * If a value is omitted, the server-side .env value is used instead
  * (so the user can check whatever is currently configured).
  *
- * Returns: { ok: true, user: { username, realname, playcount, image } }
- *       or { ok: false, error: '...' }
+ * Returns: { ok: true, user: { username, realname, playcount, country } }
+ *       or: { ok: false, error: '...' }
  */
-export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    res.status(405).json({ ok: false, error: 'Method not allowed' });
-    return;
+export async function POST(request) {
+  let body = {};
+  try {
+    body = (await request.json()) || {};
+  } catch {
+    body = {};
   }
 
-  const { username, apiKey } = req.body || {};
+  const { username, apiKey } = body;
   const user = (username || process.env.LASTFM_USERNAME || '').trim();
   const key = (apiKey || process.env.LASTFM_API_KEY || '').trim();
 
   if (!user || !key) {
-    res.status(400).json({
-      ok: false,
-      error: 'Both username and API key are required.',
-    });
-    return;
+    return Response.json(
+      { ok: false, error: 'Both username and API key are required.' },
+      { status: 400 }
+    );
   }
 
   const url =
@@ -56,15 +59,14 @@ export default async function handler(req, res) {
 
     // Last.fm returns HTTP 200 with an `error` field on failure.
     if (data && data.error) {
-      res.status(200).json({
+      return Response.json({
         ok: false,
         error: `${data.message || 'Last.fm API error'} (code ${data.error})`,
       });
-      return;
     }
 
     const info = (data && data.user) || {};
-    res.status(200).json({
+    return Response.json({
       ok: true,
       user: {
         username: info.name || user,
@@ -75,7 +77,7 @@ export default async function handler(req, res) {
     });
   } catch (error) {
     const aborted = error.name === 'AbortError';
-    res.status(200).json({
+    return Response.json({
       ok: false,
       error: aborted
         ? 'Last.fm API request timed out.'

@@ -27,7 +27,7 @@ export const config = {
 
   // Typography
   typography: {
-    // Font catalog is managed in the web UI (web/pages/index.js). Common options:
+    // Font catalog is managed in the web UI (web/components/Generator.jsx). Common options:
     // Sans-serif: Segoe UI, Arial, Calibri, Tahoma, Verdana, Trebuchet MS, Bahnschrift
     // Serif:      Georgia, Times New Roman, Cambria, Garamond, Palatino Linotype
     // Mono:       Consolas, Courier New, Lucida Console, Cascadia Mono
