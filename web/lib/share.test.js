@@ -53,4 +53,22 @@ describe('buildShareText', () => {
   it('prefixes the display name when one is set', () => {
     assert.equal(buildShareText({ displayName: 'Maja' }), `Maja — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}`);
   });
+
+  // X autolinks a bare "word.tld" token and attaches a card for that domain,
+  // so the post must carry no link other than the intent URL.
+  const domainShaped = /(^|\s)[a-z0-9-]+\.(com|report|fm|app|io|dev|net)(\s|$)/i;
+
+  it('contains no domain-shaped token', () => {
+    assert.doesNotMatch(buildShareText(), domainShaped);
+    assert.doesNotMatch(buildShareText({ displayName: 'Maja' }), domainShaped);
+  });
+
+  it('neutralises a domain-shaped display name', () => {
+    assert.doesNotMatch(buildShareText({ displayName: 'Story.report' }), domainShaped);
+    assert.doesNotMatch(buildShareText({ displayName: 'Maja from story.report' }), domainShaped);
+    assert.equal(
+      buildShareText({ displayName: 'Story.report' }),
+      `Story report — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}`
+    );
+  });
 });
