@@ -14,9 +14,12 @@
 ├── config.js             # default layout, colors and typography
 ├── example.js            # offline sample render (no Last.fm credentials needed)
 ├── scripts/fetch-fonts.js# downloads the bundled font catalogue into fonts/
-├── web/                  # Next.js Pages Router app (form + preview + API routes)
+├── web/                  # Next.js app (App Router landing + Pages Router UI)
+│   ├── app/              # landing page (/, App Router)
+│   ├── components/       # Generator UI
 │   ├── lib/palette.js    # median-cut palette extraction for color presets
-│   └── pages/api/        # generate, validate, fonts, report image/assets
+│   └── pages/            # /app generator route + API routes
+│       └── api/          # generate, validate, fonts, report image/assets, health
 ├── docs/                 # documentation (this folder)
 ├── deploy/               # docker-compose example for self-hosting
 └── generated/            # runtime output (git-ignored)
@@ -41,7 +44,7 @@ Typst but no API credentials.
 | --- | --- |
 | `npm start` | Generate the report for the previous full month |
 | `npm run start:force` | Ignore the cached `generated/report.json` and refetch |
-| `npm run web` | Start the Next.js UI (port 3000) |
+| `npm run web` | Start the Next.js UI (landing at `/`, generator at `/app`) |
 | `npm run fonts` | Download the bundled font catalogue (`-- --force` to refresh) |
 | `npm run example` | Render a sample report from local data |
 

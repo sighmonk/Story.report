@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Landing page built with the App Router: hero, feature grid, report anatomy,
+  how-it-works steps and **Get Started** CTAs, with Open Graph metadata.
+- Generator moved to `/app`; `web/pages/index.js` became
+  `web/components/Generator.jsx`.
 - CI pipeline: dependency install, JavaScript syntax checks, Next.js build, sample
   report render and a full-history secret scan.
 - CD pipeline: container image published to GHCR and deployed to the server with

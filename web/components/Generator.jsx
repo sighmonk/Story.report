@@ -152,7 +152,7 @@ function pickDefaultFont(typstFaces) {
   return firstCatalogFont ? firstCatalogFont.value : 'Segoe UI';
 }
 
-export default function Home() {
+export default function Generator() {
   const [font, setFont] = useState('Segoe UI');
   const [fontSecondary, setFontSecondary] = useState('Segoe UI');
   const [useSecondaryFont, setUseSecondaryFont] = useState(false);
@@ -659,13 +659,17 @@ export default function Home() {
   return (
     <div style={containerStyle}>
       <Head>
-        <title>Story.report</title>
+        <title>Story.report — generator</title>
+        <meta name="description" content="Build a 1080×1920 Instagram Story report from your Last.fm listening data." />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
       </Head>
       <div style={formContainerStyle}>
-        <h1 style={{ marginTop: 0, marginBottom: '16px', fontSize: '28px', fontWeight: '600' }}>
+        <a href="/" style={{ fontSize: '13px', color: '#8a8a8a', textDecoration: 'none' }}>
+          ← Back to overview
+        </a>
+        <h1 style={{ marginTop: '8px', marginBottom: '16px', fontSize: '28px', fontWeight: '600' }}>
           📊 Story.report
         </h1>
 

@@ -25,11 +25,14 @@ story-report/
 │  └── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
 ├── fonts/                   # bundled TTFs (git-ignored)
 ├── web/
+│  ├── app/                  # App Router: landing page at /
+│  ├── components/           # shared UI (Generator)
+│  ├── public/               # static assets
 │  ├── package.json
 │  ├── lib/
 │  │  └── palette.js         # median-cut color extraction for image presets
-│  └── pages/
-│     ├── index.js
+│  └── pages/                # Pages Router: generator page + API routes
+│     ├── app.js             # /app -> <Generator />
 │     └── api/
 │        ├── generate.js
 │        ├── validate.js     # validates Last.fm credentials

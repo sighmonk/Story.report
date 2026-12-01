@@ -7,8 +7,10 @@ This repository generates a monthly Last.fm Instagram Story report.
 Primary runtime entrypoint:
 - index.js
 
-Primary web interface:
-- web/pages/index.js
+**Primary web interface:**
+- web/app/page.jsx (landing page, App Router)
+- web/pages/app.js (generator route, Pages Router)
+- web/components/Generator.jsx
 - web/pages/api/generate.js
 - web/pages/api/report-image.js
 - web/pages/api/report-assets.js (serves generated/assets/ to the UI)

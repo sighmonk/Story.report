@@ -28,7 +28,7 @@ npm install
 npm --prefix web install
 cp .env.example .env      # add LASTFM_API_KEY and LASTFM_USERNAME
 npm start                 # -> generated/report.png
-npm run web               # web UI on http://localhost:3000
+npm run web               # landing at http://localhost:3000, generator at /app
 ```
 
 [Typst](https://typst.app/) must be available on `PATH`. Full instructions are in
@@ -53,7 +53,7 @@ npm run web               # web UI on http://localhost:3000
 .
 ├── index.js          # generator: Last.fm -> Typst -> PNG
 ├── config.js         # layout, colors and typography defaults
-├── web/              # Next.js UI and API routes
+├── web/              # Next.js app: landing (App Router), generator UI, API routes
 ├── scripts/          # font downloader
 ├── docs/             # documentation
 ├── deploy/           # docker-compose example

@@ -76,6 +76,9 @@ Or run the web UI:
 npm run web
 ```
 
+The landing page lives at `/` and the generator at `/app`
+(http://localhost:3000/app).
+
 ## 6. Find the output
 
 - image: generated/report.png
