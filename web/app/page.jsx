@@ -74,8 +74,13 @@ export default function Home() {
       <header className="nav">
         <div className="wrap nav-inner">
           <a href="/" className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            Story.report
+            <img
+              src="/brand/wordmark.svg"
+              alt="Story.report"
+              width="300"
+              height="44"
+              className="brand-wordmark"
+            />
           </a>
           <nav className="nav-links" aria-label="Sections">
             <a href="#features">Features</a>
@@ -288,9 +293,14 @@ export default function Home() {
 
       <footer className="footer">
         <div className="wrap footer-inner">
-          <span className="brand brand-small">
-            <span className="brand-mark" aria-hidden="true" />
-            Story.report
+          <span className="brand">
+            <img
+              src="/brand/wordmark.svg"
+              alt="Story.report"
+              width="300"
+              height="44"
+              className="brand-wordmark brand-wordmark-small"
+            />
           </span>
           <nav aria-label="Footer">
             <a href="https://github.com/sighmonk/Story.report">GitHub</a>

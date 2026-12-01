@@ -27,6 +27,8 @@ Primary runtime entrypoint:
 - web/lib/share.js (share text, X intent, download filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
+- web/public/brand/ (hand-written logo SVGs: mark.svg, mark-mono.svg, wordmark.svg)
+- web/app/icon.svg (App Router favicon; same mark as brand/mark.svg)
 
 Primary output:
 - generated/report.png (CLI)
@@ -128,6 +130,9 @@ When changing visual layout:
 
 When changing the web UI:
 - Edit files under web/app (routes) and web/components (UI).
+- Keep the brand SVGs hand-written (paths only, no `<text>`, no `<image>`, no
+  font references) and reuse web/public/brand/wordmark.svg for the logo lock-up
+  instead of re-drawing it in JSX or CSS.
 - Keep the preview endpoint serving the caller's generated/runs/<runId>/report.png with no-store caching, and keep returning 404 when the run cookie is missing.
 - Keep new routes and API handlers in the App Router (web/app); do not add a pages/ directory.
 

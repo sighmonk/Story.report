@@ -1,5 +1,7 @@
 # Story.report
 
+<img src="web/public/brand/mark.svg" alt="Story.report logo" width="64" height="64" />
+
 <img height="520" alt="Example Story.report output" src="https://github.com/user-attachments/assets/2b8c4a02-f685-4cb4-a1b1-f221875311c0" />
 
 [![CI](https://github.com/sighmonk/Story.report/actions/workflows/ci.yml/badge.svg)](https://github.com/sighmonk/Story.report/actions/workflows/ci.yml)
