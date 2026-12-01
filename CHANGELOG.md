@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pressing **Enter** in the username field starts the same flow as
+  **Check & Generate**, and the Last.fm API-key field does the same while that
+  source is selected. The shared predicate (`web/lib/generator-form.js`) mirrors
+  the button's disabled state, so Enter is a no-op while a check or render is
+  already running and keyboard focus stays in the field.
 - A **Statistics** link in the generator preview panel (below the share actions,
   shown once a report has been rendered) and a link in the landing page's
   "What actually lands in the image" section, so `/stats` is no longer an
