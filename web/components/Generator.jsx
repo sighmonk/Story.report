@@ -1009,6 +1009,31 @@ export default function Generator() {
     minHeight: '20px',
   };
 
+  // Persistent helper note above the source selector. Same visual weight as the
+  // helper text (role="note", not an alert) and AA contrast on the dark panel.
+  const noteStyle = {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '8px',
+    padding: '10px 12px',
+    border: '1px solid #2a2a2a',
+    borderLeft: '3px solid #e8d5a3',
+    borderRadius: '8px',
+    background: '#161616',
+    color: '#c9c9c9',
+    fontSize: '12px',
+    fontWeight: '400',
+    lineHeight: 1.5,
+    textTransform: 'none',
+    letterSpacing: 0,
+  };
+
+  const noteLinkStyle = {
+    color: '#00d9ff',
+    textDecoration: 'underline',
+    textUnderlineOffset: '2px',
+  };
+
   const credStatusStyle = {
     fontSize: '13px',
     fontWeight: '500',
@@ -1061,6 +1086,37 @@ export default function Generator() {
           {/* Data source and account */}
           <div style={{ borderBottom: '1px solid #333', paddingBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <span style={labelTextStyle}>Listening History</span>
+
+            {/* Read before a source is chosen: ListenBrainz is free, Last.fm
+                needs a Pro-backed API key since 1 December 2026. */}
+            <div role="note" style={noteStyle}>
+              <Alert size="1.1em" style={{ marginTop: '0.15em', color: '#e8d5a3' }} />
+              <div>
+                <strong style={{ color: '#ececec' }}>ListenBrainz needs only a username</strong> —
+                no API key. Since 1 December 2026 a Last.fm API key requires a{' '}
+                <strong style={{ color: '#ececec' }}>Last.fm Pro</strong> subscription, so the
+                legacy Last.fm path only works with a Pro account.{' '}
+                <a
+                  href="https://www.last.fm/api/account/create"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={noteLinkStyle}
+                >
+                  Create a Last.fm API key
+                  <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
+                </a>{' '}
+                ·{' '}
+                <a
+                  href="https://listenbrainz.org/settings/import/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={noteLinkStyle}
+                >
+                  Import your Last.fm history into ListenBrainz
+                  <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
+                </a>
+              </div>
+            </div>
 
             <div style={{ display: 'flex', gap: '8px' }}>
               {SOURCE_OPTIONS.map((option) => {
@@ -1193,28 +1249,10 @@ export default function Generator() {
               </span>
             </label>
 
-            <span style={{ color: '#777', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
-              {source === 'lastfm' ? (
-                <>
-                  Legacy source — a Last.fm API key now requires a Last.fm Pro
-                  subscription. The report is rendered with your own account; the
-                  server has no shared credentials.
-                </>
-              ) : (
-                <>
-                  No API key needed. Your history must be on ListenBrainz —{' '}
-                  <a
-                    href="https://listenbrainz.org/settings/import/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ ...linkStyle, display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-                  >
-                    import it from Last.fm
-                    <ExternalLink size="1em" />
-                  </a>{' '}
-                  if you only scrobbled there.
-                </>
-              )}
+            <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
+              {source === 'lastfm'
+                ? 'Last.fm needs a Pro API key — see the note above.'
+                : 'No API key needed — see the note above.'}
             </span>
           </div>
 
