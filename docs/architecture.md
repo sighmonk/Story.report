@@ -40,9 +40,27 @@ means adding one file to `lib/sources/` and registering it in
 `User-Agent`, applies a timeout and retries `429`/`5xx` responses using
 `Retry-After` or `X-RateLimit-Reset-In`.
 
-The only provider today is Last.fm (`lib/sources/lastfm.js`). Since 1 December
-2026 its read methods reply with HTTP 403 and error code 33 unless the API key
-owner has a Last.fm Pro subscription.
+The registry ships two providers:
+
+- **ListenBrainz (`listenbrainz`, default)** — public reads need no key and no
+  account beyond the username. A month is paged from
+  `/1/user/{user}/listens` (1000 per request, backwards on `max_ts`, which cannot
+  be combined with `min_ts`); `/1/user/{user}/listen-count` supplies the lifetime
+  total. Every aggregate is computed from the listens in `[from, to]`.
+  - artwork: `mbid_mapping.caa_release_mbid` → Cover Art Archive
+    (`/release/{mbid}/front-250`), then Deezer album search, then a Deezer artist
+    picture for the mosaic;
+  - tags: MusicBrainz `artist/{mbid}?inc=genres+tags`, one request per second,
+    cached on disk for 30 days;
+  - `duration_ms` is optional and only used when the submitting client sent it.
+- **Last.fm (`lastfm`, legacy)** — reads require an API key owned by a Last.fm
+  Pro subscriber. Since 1 December 2026 a blocked read answers HTTP 403 with
+  error code 33, which the adapter turns into an actionable message.
+
+Rate limits are respected through `lib/sources/http.js` (retries on `429`/`5xx`
+using `Retry-After` or `X-RateLimit-Reset-In`) and the MusicBrainz 1 req/s
+throttle. Cache files hold public metadata only and live under
+`REPORT_CACHE_DIR` (default `.cache/`), never in an HTTP-served directory.
 
 ## Web layer
 
@@ -73,7 +91,9 @@ story-report/
 │  └── sources/
 │     ├── index.js           # createSource() registry
 │     ├── http.js            # shared retrying HTTP helper
-│     └── lastfm.js          # Last.fm adapter
+│     ├── cache.js           # on-disk cache for public metadata
+│     ├── listenbrainz.js    # ListenBrainz adapter (default)
+│     └── lastfm.js          # Last.fm adapter (legacy)
 ├── Dockerfile
 ├── README.md
 ├── AGENTS.md
@@ -156,9 +176,8 @@ then from provider metadata:
 ## Future Enhancement Ideas
 
 The product roadmap lives in [roadmap.md](./roadmap.md) and in the repository
-issues labelled `roadmap`. Highlights: a public landing page, Last.fm OAuth
-login, additional scrobblers, Spotify integration, a statistics tab, a yearly
-wrapped report and social sharing actions.
+issues labelled `roadmap`. Highlights: additional providers (Libre.fm, Maloja),
+a statistics tab, a yearly wrapped report and social sharing actions.
 
 ## Debugging
 
@@ -170,7 +189,10 @@ console.log('DEBUG: API Response', response.data);
 
 ### Test API Connection
 ```bash
-# Test Last.fm API manually
+# ListenBrainz needs no key
+curl "https://api.listenbrainz.org/1/user/USERNAME/listens?count=1"
+
+# Legacy Last.fm (requires a Last.fm Pro API key)
 curl "https://ws.audioscrobbler.com/2.0/?method=user.getInfo&user=USERNAME&api_key=API_KEY&format=json"
 ```
 
@@ -183,9 +205,10 @@ typst compile template.typ.example out.png
 ## Environment Variables
 
 ### Core
-- `REPORT_SOURCE` - Data source adapter (`lastfm`)
-- `LASTFM_API_KEY` - Last.fm API key (requires Last.fm Pro)
-- `LASTFM_USERNAME` - Last.fm username
+- `REPORT_SOURCE` - Data source adapter: `listenbrainz` (default) or `lastfm`
+- `LISTENBRAINZ_USERNAME` - ListenBrainz username (default source)
+- `LASTFM_API_KEY` - Last.fm API key (legacy source, requires Last.fm Pro)
+- `LASTFM_USERNAME` - Last.fm username (legacy source)
 
 ### Report Overrides (used by web UI)
 - `REPORT_FONT` - Primary font family (e.g., 'Segoe UI', 'mono', 'serif')
@@ -207,16 +230,21 @@ typst compile template.typ.example out.png
 - `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` - Deprecated aliases of the
   two variables above.
 - `REPORT_FONTS_DIR` - Bundled fonts directory passed to Typst via `--font-path` (default: `<repo>/fonts`)
+- `REPORT_CACHE_DIR` - Cache for public metadata (Deezer pictures, MusicBrainz tags; default: `<repo>/.cache`)
 - `REPORT_OUTPUT_DIR` - Where a run writes `report.png`, `report.json`,
   `report.typ` and `assets/` (default: `<repo>/generated`). The web UI points it
   at `generated/runs/<runId>`.
 
-The web UI's `/api/validate` endpoint checks username + API key pairs via the
-Last.fm `user.getInfo` method before generating a report. Both fields are
-required: the API has **no fallback to the server `.env`**, because the endpoint
-is public and a shared account would leak the owner's data to every visitor.
+The web UI's `/api/validate` endpoint checks the account of the selected source
+before generating a report: `GET /1/user/{user}/listens?count=1` plus
+`listen-count` for ListenBrainz, `user.getInfo` for the legacy Last.fm source.
+A username is always required and the API has **no fallback to the server
+`.env`**, because the endpoint is public and a shared account would leak the
+owner's data to every visitor. A Last.fm API key is only requested when the
+legacy source is selected.
 
-`/api/generate` spawns `index.js` with `REPORT_OUTPUT_DIR` set to a per-browser
+`/api/generate` spawns `index.js` with `REPORT_SOURCE`, `REPORT_USERNAME` (and
+`REPORT_API_KEY` for Last.fm) plus `REPORT_OUTPUT_DIR` set to a per-browser
 run directory, `generated/runs/<runId>/`. The run id is an opaque 128-bit value
 stored in an `httpOnly` cookie (`sr_run`), so `/api/report-image`,
 `/api/report-images` and `/api/report-assets` can only ever return the caller's

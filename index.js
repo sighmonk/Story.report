@@ -4,25 +4,36 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
-import { createSource } from './lib/sources/index.js';
+import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 
 // Load environment variables
 dotenv.config();
 
-// Per-run credentials come from the web UI (REPORT_USERNAME / REPORT_API_KEY);
-// the CLI falls back to .env. REPORT_LASTFM_USERNAME / REPORT_LASTFM_API_KEY
-// stay accepted so existing deployments keep working.
-const USERNAME =
-  process.env.REPORT_USERNAME ||
-  process.env.REPORT_LASTFM_USERNAME ||
-  process.env.LASTFM_USERNAME ||
-  '';
-const API_KEY =
-  process.env.REPORT_API_KEY ||
-  process.env.REPORT_LASTFM_API_KEY ||
-  process.env.LASTFM_API_KEY ||
-  '';
+// Per-run credentials come from the web UI (REPORT_USERNAME / REPORT_API_KEY).
+// The CLI reads them from .env, per source:
+//   listenbrainz -> LISTENBRAINZ_USERNAME (no key needed)
+//   lastfm       -> LASTFM_USERNAME + LASTFM_API_KEY (API key requires Pro)
+// REPORT_LASTFM_* stay accepted so existing deployments keep working.
+function resolveCredentials(sourceId) {
+  const perRunUser = process.env.REPORT_USERNAME || process.env.REPORT_LASTFM_USERNAME || '';
+
+  if (sourceId === 'listenbrainz') {
+    return {
+      username: perRunUser || process.env.LISTENBRAINZ_USERNAME || '',
+      apiKey: '',
+    };
+  }
+
+  return {
+    username: perRunUser || process.env.LASTFM_USERNAME || '',
+    apiKey:
+      process.env.REPORT_API_KEY ||
+      process.env.REPORT_LASTFM_API_KEY ||
+      process.env.LASTFM_API_KEY ||
+      '',
+  };
+}
 // The web UI runs one render per browser and points this at a private directory
 // (generated/runs/<runId>) so visitors never overwrite or read each other's
 // report. The CLI keeps writing to ./generated.
@@ -759,7 +770,7 @@ async function fetchAndCacheReport(source) {
   const listens = await source.getListens({ from: monthRange.from, to: monthRange.to });
 
   if (!listens.length) {
-    throw new Error('No scrobbles found for the previous month');
+    throw new Error('No listens found for the selected period');
   }
 
   const listeningData = aggregateListeningData(listens);
@@ -782,6 +793,7 @@ async function fetchAndCacheReport(source) {
         source.getAlbumArtwork({
           artist: listeningData.topAlbum.artist,
           name: listeningData.topAlbum.name,
+          albumMbid: listeningData.topAlbum.albumMbid,
         })
       ),
       safeArtwork(
@@ -909,9 +921,10 @@ async function main() {
     console.log('\n🚀 Starting Story.report Generator...\n');
     ensureGeneratedDirectories();
 
-    const source = createSource(process.env.REPORT_SOURCE, {
-      username: USERNAME,
-      apiKey: API_KEY,
+    const sourceId = resolveSourceName(process.env.REPORT_SOURCE);
+    const source = createSource(sourceId, {
+      ...resolveCredentials(sourceId),
+      cacheDir: process.env.REPORT_CACHE_DIR || path.join(process.cwd(), '.cache'),
     });
     console.log(`🔌 Data source: ${source.id}\n`);
 
@@ -975,7 +988,9 @@ async function main() {
   } catch (error) {
     console.error('\n❌ Fatal error:', error.message);
     if (error.code === 'missing_credentials') {
-      console.error('   Last.fm still needs LASTFM_API_KEY and LASTFM_USERNAME in .env.');
+      console.error(
+        '   Set LISTENBRAINZ_USERNAME (default source) or REPORT_SOURCE=lastfm with LASTFM_API_KEY and LASTFM_USERNAME.'
+      );
     }
     process.exit(1);
   }

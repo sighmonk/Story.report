@@ -125,11 +125,19 @@ const GOOGLE_FONTS_HREF =
   GOOGLE_FONT_FAMILIES.map((family) => `family=${family.replace(/ /g, '+')}`).join('&') +
   '&display=swap';
 
-// localStorage keys for remembered Last.fm credentials (browser-only).
-// Credentials are stored only after an explicit opt-in. Older versions saved the
-// API key unconditionally, so that legacy entry is removed on load.
+// localStorage keys for the selected source and remembered credentials
+// (browser-only). Credentials are stored only after an explicit opt-in. Older
+// versions saved the API key unconditionally, so that legacy entry is removed.
+const SOURCE_STORAGE_KEY = 'storyreport.source';
+const LISTENBRAINZ_USERNAME_STORAGE_KEY = 'storyreport.listenbrainz-username';
 const CREDS_STORAGE_KEY = 'storyreport.lastfm-creds.v2';
 const LEGACY_CREDS_STORAGE_KEY = 'storyreport.lastfm-creds';
+
+// ListenBrainz is the default: it is free and needs no API key.
+const SOURCE_OPTIONS = [
+  { id: 'listenbrainz', label: 'ListenBrainz', hint: 'Free, no API key needed' },
+  { id: 'lastfm', label: 'Last.fm (legacy)', hint: 'Requires a Last.fm Pro API key' },
+];
 
 // CSS fallback stack used only to preview a font in the <select>.
 function fontPreviewFamily(fontName) {
@@ -182,9 +190,10 @@ export default function Generator() {
   const [enableTopItems, setEnableTopItems] = useState(true);
   const [enableWordCloud, setEnableWordCloud] = useState(true);
   const [textColorMode, setTextColorMode] = useState('auto');
-  // Last.fm credentials — required; every report is generated with the
-  // visitor's own account (the server has no shared credentials).
-  const [username, setUsername] = useState('');
+  // Data source and per-source account. ListenBrainz needs a username only;
+  // Last.fm needs a username plus a Pro-backed API key.
+  const [source, setSource] = useState('listenbrainz');
+  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '' });
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
   const [credState, setCredState] = useState('idle'); // idle | checking | ok | error
@@ -202,6 +211,14 @@ export default function Generator() {
   const generateRequestRef = useRef(0);
   // True only after the current credentials were validated in this session.
   const credsReadyRef = useRef(false);
+
+  // Username of the selected source; each source keeps its own value so
+  // switching back and forth does not mix identities.
+  const username = usernames[source];
+
+  function updateUsername(value) {
+    setUsernames((current) => ({ ...current, [source]: value }));
+  }
 
   // Auto-generate on config changes (debounced)
   useEffect(() => {
@@ -225,43 +242,73 @@ export default function Generator() {
     };
   }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode]);
 
-  // Restore credentials only when the visitor opted in on a previous visit, and
-  // drop the legacy always-on entry so an API key saved by an older version is
-  // not prefilled into the form again.
+  // Restore the selected source and remembered accounts only when the visitor
+  // opted in on a previous visit, and drop the legacy always-on entry so an API
+  // key saved by an older version is not prefilled into the form again.
   useEffect(() => {
     try {
       window.localStorage.removeItem(LEGACY_CREDS_STORAGE_KEY);
+
+      const savedSource = window.localStorage.getItem(SOURCE_STORAGE_KEY);
+      if (savedSource === 'lastfm' || savedSource === 'listenbrainz') setSource(savedSource);
+
+      const listenbrainzUsername =
+        window.localStorage.getItem(LISTENBRAINZ_USERNAME_STORAGE_KEY) || '';
+
       const raw = window.localStorage.getItem(CREDS_STORAGE_KEY);
-      if (!raw) return;
-      const saved = JSON.parse(raw);
-      if (saved && typeof saved.username === 'string') setUsername(saved.username);
-      if (saved && typeof saved.apiKey === 'string') setApiKey(saved.apiKey);
-      setRememberCreds(true);
+      const savedLastfm = raw ? JSON.parse(raw) : null;
+      const lastfmUsername =
+        savedLastfm && typeof savedLastfm.username === 'string' ? savedLastfm.username : '';
+
+      setUsernames({ listenbrainz: listenbrainzUsername, lastfm: lastfmUsername });
+      if (savedLastfm && typeof savedLastfm.apiKey === 'string') setApiKey(savedLastfm.apiKey);
+      setRememberCreds(Boolean(listenbrainzUsername || lastfmUsername || savedLastfm));
     } catch {
       // ignore malformed / unavailable storage
     }
   }, []);
 
-  // Editing either field invalidates the previous check and hides the preview.
+  // Changing the source or either field invalidates the previous check and
+  // hides the preview.
   useEffect(() => {
     credsReadyRef.current = false;
     setCredState('idle');
     setCredStatus('');
     setImageUrl(null);
-  }, [username, apiKey]);
+  }, [source, username, apiKey]);
 
-  // Persist credentials while "remember" is on; clear them when it is turned off.
+  // Persist the selected source and accounts while "remember" is on; clear them
+  // when it is turned off.
   useEffect(() => {
     try {
       if (!rememberCreds) {
         window.localStorage.removeItem(CREDS_STORAGE_KEY);
-      } else if (username || apiKey) {
-        window.localStorage.setItem(CREDS_STORAGE_KEY, JSON.stringify({ username, apiKey }));
+        window.localStorage.removeItem(LISTENBRAINZ_USERNAME_STORAGE_KEY);
+        window.localStorage.removeItem(SOURCE_STORAGE_KEY);
+        return;
+      }
+
+      window.localStorage.setItem(SOURCE_STORAGE_KEY, source);
+
+      const listenbrainzUsername = usernames.listenbrainz.trim();
+      if (listenbrainzUsername) {
+        window.localStorage.setItem(LISTENBRAINZ_USERNAME_STORAGE_KEY, listenbrainzUsername);
+      } else {
+        window.localStorage.removeItem(LISTENBRAINZ_USERNAME_STORAGE_KEY);
+      }
+
+      if (usernames.lastfm || apiKey) {
+        window.localStorage.setItem(
+          CREDS_STORAGE_KEY,
+          JSON.stringify({ username: usernames.lastfm, apiKey })
+        );
+      } else {
+        window.localStorage.removeItem(CREDS_STORAGE_KEY);
       }
     } catch {
       // storage may be unavailable (e.g. private mode)
     }
-  }, [username, apiKey, rememberCreds]);
+  }, [source, usernames, apiKey, rememberCreds]);
 
   // Secondary font falls back to the primary one when the option is off.
   const effectiveSecondaryFont = useSecondaryFont ? fontSecondary : font;
@@ -348,26 +395,34 @@ export default function Generator() {
   async function checkCredentials() {
     const user = username.trim();
     const key = apiKey.trim();
-    if (!user || !key) {
+    const needsKey = source === 'lastfm';
+
+    if (!user || (needsKey && !key)) {
       credsReadyRef.current = false;
       setCredState('error');
-      setCredStatus('❌ Both username and API key are required.');
+      setCredStatus(
+        needsKey
+          ? '❌ A Last.fm username and API key are required.'
+          : '❌ A ListenBrainz username is required.'
+      );
       return;
     }
+
     setCredState('checking');
-    setCredStatus('⏳ Checking credentials…');
+    setCredStatus('⏳ Checking the account…');
     try {
       const resp = await fetch('/api/validate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user, apiKey: key }),
+        body: JSON.stringify({ source, username: user, apiKey: needsKey ? key : '' }),
       });
       const data = await resp.json();
       if (data.ok) {
+        const unit = source === 'lastfm' ? 'scrobbles' : 'listens';
         credsReadyRef.current = true;
         setCredState('ok');
         setCredStatus(
-          `✅ Valid: ${data.user.username} — ${data.user.playcount.toLocaleString('en-US')} scrobbles`
+          `✅ Valid: ${data.user.username} — ${data.user.totalListens.toLocaleString('en-US')} ${unit}`
         );
         // Credentials verified — regenerate using them right away.
         generateReport(true);
@@ -383,7 +438,11 @@ export default function Generator() {
 
   async function generateReport(forceFetch = false) {
     if (!credsReadyRef.current) {
-      setStatus('❌ Verify your Last.fm username and API key first.');
+      setStatus(
+        source === 'lastfm'
+          ? '❌ Verify your Last.fm username and API key first.'
+          : '❌ Verify your ListenBrainz username first.'
+      );
       return;
     }
     const requestId = ++generateRequestRef.current;
@@ -412,8 +471,9 @@ export default function Generator() {
           enableTopItems,
           enableWordCloud,
           textColorMode,
+          source,
           username: username.trim(),
-          apiKey: apiKey.trim(),
+          apiKey: source === 'lastfm' ? apiKey.trim() : '',
         }),
       });
       const data = await resp.json();
@@ -757,16 +817,40 @@ export default function Generator() {
         </h1>
 
         <div style={formStyle}>
-          {/* Last.fm credentials */}
+          {/* Data source and account */}
           <div style={{ borderBottom: '1px solid #333', paddingBottom: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <span style={labelTextStyle}>Last.fm Account</span>
+            <span style={labelTextStyle}>Listening History</span>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              {SOURCE_OPTIONS.map((option) => {
+                const active = source === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    onClick={() => setSource(option.id)}
+                    style={{
+                      ...presetButtonStyle,
+                      background: active ? '#e8d5a3' : '#2a2a2a',
+                      color: active ? '#0a0a0a' : '#ddd',
+                      border: `1px solid ${active ? '#e8d5a3' : '#333'}`,
+                    }}
+                    title={option.hint}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <label style={labelStyle}>
-              <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Username</span>
+              <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
+                {source === 'lastfm' ? 'Last.fm Username' : 'ListenBrainz Username'}
+              </span>
               <input
                 type="text"
                 value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                onChange={(e) => updateUsername(e.target.value)}
                 style={inputStyle}
                 placeholder="e.g. your_username"
                 autoComplete="off"
@@ -774,53 +858,60 @@ export default function Generator() {
               />
             </label>
 
-            <label style={labelStyle}>
-              <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
-                API Key{' '}
-                <a
-                  href="https://www.last.fm/api/account/create"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={linkStyle}
-                >
-                  Get an API key ↗
-                </a>
-              </span>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type={showApiKey ? 'text' : 'password'}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                  style={{ ...inputStyle, flex: 1, fontFamily: showApiKey ? "'Consolas', monospace" : 'inherit' }}
-                  placeholder="32-character key from last.fm/api"
-                  autoComplete="off"
-                  spellCheck={false}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowApiKey((v) => !v)}
-                  style={{
-                    padding: '10px 12px',
-                    borderRadius: '6px',
-                    border: '1px solid #333',
-                    background: '#2a2a2a',
-                    color: '#aaa',
-                    cursor: 'pointer',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                  }}
-                  title={showApiKey ? 'Hide key' : 'Show key'}
-                >
-                  {showApiKey ? '🙈' : '👁'}
-                </button>
-              </div>
-            </label>
+            {source === 'lastfm' && (
+              <label style={labelStyle}>
+                <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
+                  API Key{' '}
+                  <a
+                    href="https://www.last.fm/api/account/create"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={linkStyle}
+                  >
+                    Get an API key ↗
+                  </a>
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <input
+                    type={showApiKey ? 'text' : 'password'}
+                    value={apiKey}
+                    onChange={(e) => setApiKey(e.target.value)}
+                    style={{ ...inputStyle, flex: 1, fontFamily: showApiKey ? "'Consolas', monospace" : 'inherit' }}
+                    placeholder="32-character key from last.fm/api"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKey((v) => !v)}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '6px',
+                      border: '1px solid #333',
+                      background: '#2a2a2a',
+                      color: '#aaa',
+                      cursor: 'pointer',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                    }}
+                    title={showApiKey ? 'Hide key' : 'Show key'}
+                  >
+                    {showApiKey ? '🙈' : '👁'}
+                  </button>
+                </div>
+              </label>
+            )}
 
             <button
               type="button"
               onClick={checkCredentials}
               style={buttonStyle}
-              disabled={credState === 'checking' || isLoading || !username.trim() || !apiKey.trim()}
+              disabled={
+                credState === 'checking' ||
+                isLoading ||
+                !username.trim() ||
+                (source === 'lastfm' && !apiKey.trim())
+              }
             >
               🔍 Check & Generate
             </button>
@@ -840,7 +931,26 @@ export default function Generator() {
             </label>
 
             <span style={{ color: '#777', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
-              Required — the report is rendered with your own Last.fm account. The server has no shared credentials.
+              {source === 'lastfm' ? (
+                <>
+                  Legacy source — a Last.fm API key now requires a Last.fm Pro
+                  subscription. The report is rendered with your own account; the
+                  server has no shared credentials.
+                </>
+              ) : (
+                <>
+                  No API key needed. Your history must be on ListenBrainz —{' '}
+                  <a
+                    href="https://listenbrainz.org/settings/import/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={linkStyle}
+                  >
+                    import it from Last.fm ↗
+                  </a>{' '}
+                  if you only scrobbled there.
+                </>
+              )}
             </span>
           </div>
 
@@ -983,7 +1093,7 @@ export default function Generator() {
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
               style={inputStyle}
-              placeholder="Leave empty to use your Last.fm username"
+              placeholder="Leave empty to use your username"
               maxLength={60}
               autoComplete="off"
               spellCheck={false}
@@ -1091,7 +1201,7 @@ export default function Generator() {
             disabled={isLoading}
             onMouseOver={(e) => !isLoading && (e.target.style.background = '#404040')}
             onMouseOut={(e) => (e.target.style.background = '#333')}
-            title="Force refetch data from Last.fm API"
+            title={`Force refetch data from ${source === 'lastfm' ? 'Last.fm' : 'ListenBrainz'}`}
           >
             🔄 Force Fetch
           </button>
@@ -1194,7 +1304,11 @@ export default function Generator() {
             <img key={imageVersion} src={imageUrl} alt="Generated report preview" />
           ) : (
             <span style={{ color: '#555', fontSize: '14px' }}>
-              {credState === 'ok' ? 'No preview yet' : 'Add your Last.fm username and API key to see your report'}
+              {credState === 'ok'
+                ? 'No preview yet'
+                : source === 'lastfm'
+                  ? 'Add your Last.fm username and API key to see your report'
+                  : 'Add your ListenBrainz username to see your report'}
             </span>
           )}
         </div>

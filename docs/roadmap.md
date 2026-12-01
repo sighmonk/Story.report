@@ -8,10 +8,12 @@ records why the current stack was kept.
 | Theme | Issue label | Summary |
 | --- | --- | --- |
 | Landing page | `area: website` | Product showcase with example reports, short GIFs of the flow and a single **Get Started** call to action that opens the generator |
-| Accounts | `area: auth` | Sign in with Last.fm via OAuth instead of pasting an API key |
-| Data sources | `area: integrations` | Additional scrobblers (ListenBrainz/MusicBrainz, Libre.fm, Maloja) behind one adapter interface, plus Spotify |
+| Data sources | `area: integrations` | ListenBrainz as the primary source with no API key and Last.fm kept as a legacy option (#44); additional providers (Libre.fm, Maloja) behind the same adapter interface |
 | Analytics | `area: analytics` | A statistics tab with genre clouds, trends and heatmaps; a yearly wrapped report |
 | Sharing | `area: sharing` | Native share actions for Instagram Stories, X and copy-link |
+
+Last.fm OAuth sign-in is no longer planned: `auth.*` stays free, but every read
+method needs a Pro-backed key, so signing in would not make a report possible.
 
 ## Stack assessment
 

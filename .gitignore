@@ -10,6 +10,7 @@ web/node_modules/
 
 # Generated runtime artifacts
 generated/
+.cache/
 web/.next/
 web-landing/dist/
 report.typ

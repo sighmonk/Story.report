@@ -38,13 +38,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adapter behind `createSource()`.
 - `lib/aggregate.js` derives every statistic from a normalised listen list;
   `lib/listens.js` defines that model and its artist/album/track keys.
+- `lib/sources/listenbrainz.js`: ListenBrainz as the primary data source —
+  `listens` paged on `max_ts`, `listen-count`, Cover Art Archive artwork, Deezer
+  artist pictures and MusicBrainz genres/tags (throttled and cached).
+- `lib/sources/cache.js` caches public metadata (Deezer, MusicBrainz) under
+  `REPORT_CACHE_DIR` (default `.cache/`).
 - `npm test` runs `node:test` unit tests for the generator helpers (also part of
   CI as the **Unit tests** step).
 
 ### Changed
 
+- **ListenBrainz is now the default source** (`REPORT_SOURCE=listenbrainz`) and
+  needs only `LISTENBRAINZ_USERNAME` — no API key. Last.fm stays selectable as a
+  legacy source (`REPORT_SOURCE=lastfm`) and is marked as such in the web UI.
+- Since 1 December 2026 a Last.fm API key requires a Last.fm Pro subscription;
+  blocked reads answer HTTP 403 with error code 33 and the generator now explains
+  that instead of failing with a generic HTTP error.
 - The generator no longer talks to Last.fm directly: `index.js` resolves a source
-  through `lib/sources/index.js`, controlled by `REPORT_SOURCE`.
+  through `lib/sources/index.js`.
+- The generator screen has a source selector (ListenBrainz default, Last.fm
+  legacy). The API key field only appears for Last.fm, and remembered accounts
+  are stored per source.
+- `/api/validate` and `/api/generate` accept `source` and only require an API key
+  for Last.fm; a cached report is invalidated when the source or username
+  changes.
 - Per-run credentials are now `REPORT_USERNAME` / `REPORT_API_KEY`; the
   `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` variables are still accepted
   but deprecated.

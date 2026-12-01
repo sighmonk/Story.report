@@ -21,16 +21,24 @@ export async function POST(request) {
     body = {};
   }
 
-  const { font, fontSecondary, bg, accent, from, to, footer, forceFetch, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, displayName, username, apiKey } = body;
+  const { source, font, fontSecondary, bg, accent, from, to, footer, forceFetch, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, displayName, username, apiKey } = body;
 
-  // This endpoint is public, so a render always uses the visitor's own Last.fm
-  // account. Falling back to the server .env would hand the owner's data (and
-  // API quota) to anyone who opens the page.
+  const sourceId = String(source || '').trim().toLowerCase() === 'lastfm' ? 'lastfm' : 'listenbrainz';
+
+  // This endpoint is public, so a render always uses the visitor's own account.
+  // Falling back to the server .env would hand the owner's data to anyone.
+  // ListenBrainz needs only a username; Last.fm needs a Pro-backed API key.
   const user = (username || '').trim();
   const key = (apiKey || '').trim();
-  if (!user || !key) {
+  if (!user) {
     return NextResponse.json(
-      { ok: false, error: 'Both username and API key are required.' },
+      { ok: false, error: 'A username is required.' },
+      { status: 400 }
+    );
+  }
+  if (sourceId === 'lastfm' && !key) {
+    return NextResponse.json(
+      { ok: false, error: 'A Last.fm API key is required (it needs Last.fm Pro).' },
       { status: 400 }
     );
   }
@@ -48,15 +56,17 @@ export async function POST(request) {
     meta = null;
   }
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;
+  const previousSource = meta && typeof meta.source === 'string' ? meta.source : null;
 
-  // Reuse the cached report.json only for the same account: switching usernames
-  // inside one browser must not show the previous account's cached data.
+  // Reuse the cached report.json only for the same account and source: switching
+  // either inside one browser must not show data fetched for the previous one.
   const shouldForce =
     Boolean(forceFetch) ||
     !fs.existsSync(reportJsonPath) ||
     Boolean(from) ||
     Boolean(to) ||
-    previousUsername !== user;
+    previousUsername !== user ||
+    previousSource !== sourceId;
 
   const env = Object.assign({}, process.env);
   env.REPORT_OUTPUT_DIR = outputDir;
@@ -74,10 +84,18 @@ export async function POST(request) {
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);
   if (enableWordCloud !== undefined) env.REPORT_ENABLE_WORDCLOUD = String(enableWordCloud);
   if (textColorMode) env.REPORT_TEXT_COLOR_MODE = textColorMode;
-  // Label shown in the report header instead of the Last.fm username.
+  // Label shown in the report header instead of the username.
   if (displayName) env.REPORT_DISPLAY_NAME = displayName;
-  env.REPORT_LASTFM_USERNAME = user;
-  env.REPORT_LASTFM_API_KEY = key;
+  env.REPORT_SOURCE = sourceId;
+  env.REPORT_USERNAME = user;
+  // Only the legacy Last.fm path needs a key; never forward a stale one.
+  if (sourceId === 'lastfm') {
+    env.REPORT_API_KEY = key;
+  } else {
+    delete env.REPORT_API_KEY;
+  }
+  delete env.REPORT_LASTFM_USERNAME;
+  delete env.REPORT_LASTFM_API_KEY;
 
   const result = await enqueueRender({ cwd, env, force: shouldForce });
 
@@ -85,7 +103,7 @@ export async function POST(request) {
     try {
       fs.writeFileSync(
         metaPath,
-        `${JSON.stringify({ username: user, from: from || '', to: to || '', updatedAt: new Date().toISOString() }, null, 2)}\n`
+        `${JSON.stringify({ source: sourceId, username: user, from: from || '', to: to || '', updatedAt: new Date().toISOString() }, null, 2)}\n`
       );
     } catch {
       // meta is only a cache hint; a failure here must not fail the render

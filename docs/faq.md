@@ -3,6 +3,33 @@
 Answers to the most common questions about reports, images, the web UI and
 running Story.report. See the [documentation index](./README.md) for the rest.
 
+## Data sources
+
+### Which data source does the report use?
+**ListenBrainz** by default. It is free, needs only your username and requires no
+API key. Last.fm is still available as a legacy source
+(`REPORT_SOURCE=lastfm` or the source selector in the web UI), but since
+**1 December 2026** a Last.fm API key only works while its owner holds a Last.fm
+Pro subscription. Without Pro every read returns HTTP 403 with error code 33.
+
+### I only scrobble to Last.fm. Can I still use Story.report?
+Yes. Import your history into ListenBrainz once at
+<https://listenbrainz.org/settings/import/> and keep scrobbling there (or to
+both). The report is built from ListenBrainz listens, so nothing is read from
+Last.fm.
+
+### Where does each part of the report come from?
+- listens, top artists/albums/tracks: ListenBrainz `/1/user/{user}/listens`
+- lifetime listen count: `/1/user/{user}/listen-count`
+- album artwork: Cover Art Archive (via the release MBID), then Deezer album search
+- artist pictures for the mosaic: Deezer artist search
+- tags for the word cloud: MusicBrainz genres and tags
+
+### Is anything stored on the server?
+No. The ListenBrainz path passes only your username to a render. A Last.fm API
+key stays in your browser, is sent to the server only for that render and is
+never logged or stored.
+
 ## Report data and time range
 
 ### How is the period calculated?
@@ -14,20 +41,26 @@ By default, the report covers the previous full calendar month:
 Yes! In the web UI, use the "Date From" and "Date To" fields to specify a custom date range (ISO format: YYYY-MM-DD).
 
 ### Is the data all-time?
-No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on scrobbles.
+No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on listens inside that window.
 
 ### Where do top tags come from?
-Top tags are assembled from the tags of the top artists in the selected month.
+Top tags are assembled from the tags of the top artists in the selected month:
+MusicBrainz genres and tags for ListenBrainz (cached, one request per second),
+`artist.getTopTags` for the legacy Last.fm source.
 
 ## Images
 
 ### Why are some images missing?
-Last.fm often does not return a complete image field for every entity. The project has fallbacks, but not every entity has artwork in the API.
+Not every provider returns artwork for every entity, and a listen without a
+release MBID has no Cover Art Archive entry. The project has fallbacks, but some
+entities still end up with the placeholder.
 
 ### How does the fallback work?
-- artist: artist -> album -> track
-- album: album -> artist -> track
-- track: track/track album -> track album -> track artist -> top artist
+The artwork carried by the listens themselves is tried first, then the provider
+metadata:
+- artist: listen artwork -> artist image -> album image -> track image
+- album: listen artwork -> album image -> artist image -> track image
+- track: listen artwork -> track image -> track album -> track artist -> artist image
 
 ## Output files
 

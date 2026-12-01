@@ -36,8 +36,8 @@ const FEATURES = [
 const STEPS = [
   {
     n: '1',
-    title: 'Connect Last.fm',
-    body: 'Paste your username and API key — they are used only for your render and the key is never stored on the server.',
+    title: 'Connect ListenBrainz',
+    body: 'Type your ListenBrainz username — no API key, nothing stored on the server. Coming from Last.fm? Import your history in ListenBrainz settings first. A Last.fm account with a Pro API key still works as a legacy source.',
   },
   {
     n: '2',
@@ -99,7 +99,7 @@ export default function Home() {
               ready for your <em>story</em>.
             </h1>
             <p className="lede">
-              Story.report turns a month of Last.fm scrobbles into a 1080×1920 image — top
+              Story.report turns a month of ListenBrainz listens into a 1080×1920 image — top
               artists, albums, tracks and tags, styled the way you want.
             </p>
             <div className="hero-actions">
@@ -114,8 +114,8 @@ export default function Home() {
               </a>
             </div>
             <p className="hero-note">
-              No account needed. Bring your Last.fm username and API key — they stay in your
-              browser.
+              No account needed. ListenBrainz needs only your username — nothing is stored on
+              the server.
             </p>
           </div>
 
@@ -298,7 +298,8 @@ export default function Home() {
             <a href="https://github.com/sighmonk/Story.report/blob/main/LICENSE">MIT License</a>
           </nav>
           <p className="footer-note">
-            Data comes from the Last.fm API. Not affiliated with Last.fm or Instagram.
+            Data comes from ListenBrainz and MusicBrainz, or from the Last.fm API when the
+            legacy source is selected. Not affiliated with MetaBrainz, Last.fm or Instagram.
           </p>
         </div>
       </footer>
