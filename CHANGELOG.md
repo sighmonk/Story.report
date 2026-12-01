@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A persistent **role="note"** block above the source selector states the
+  onboarding trade-off before a source is chosen: ListenBrainz needs only a
+  username, while since 1 December 2026 a Last.fm API key requires a Last.fm Pro
+  subscription. It links to the Last.fm key page and the ListenBrainz import page;
+  the paragraphs below the fields are now one-liners so the warning is not
+  repeated twice on the same screen.
 - A real **progress panel** while a report renders: animated indicator with an
   elapsed timer, rotating honest hints (the server returns one response per
   render, so no fake stages), a "still working" line after 30 s with **Retry**
