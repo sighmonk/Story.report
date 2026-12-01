@@ -163,11 +163,16 @@ story-report/
 │  │     ├── report-image/route.js
 │  │     ├── report-assets/route.js
 │  │     └── report-images/route.js
-│  ├── components/           # shared UI (Generator client component, icons.jsx)
+│  ├── components/           # shared UI (Generator, ColorField picker, progress panel, icons.jsx)
 │  ├── public/               # static assets
 │  ├── package.json
 │  └── lib/
 │     ├── palette.js         # median-cut color extraction for image presets
+│     ├── generate.js        # cache-vs-force decision for /api/generate
+│     ├── generate-response.js # interprets ok / superseded / error responses
+│     ├── generator-form.js  # Enter-to-check predicate for the account fields
+│     ├── render-phase.js    # render phase machine, elapsed time, queue hints
+│     ├── report-image.js    # resolves only when the rendered PNG loads
 │     ├── render-queue.js    # FIFO render queue with concurrency and timeout
 │     ├── retention.js       # sweeps expired generated/runs/<runId>/ dirs
 │     ├── runs.js            # sr_run cookie <-> generated/runs/<runId>/

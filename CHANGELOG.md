@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The **Background Color** and **Accent Color** controls share one row at every
+  width down to 320 px. Each is a swatch that opens a `react-colorful` popover
+  (saturation/value area + hue slider) and a hex field that can be typed into;
+  the popover closes on Escape or an outside click, returns focus to the swatch
+  and is absolutely positioned, so opening it never shifts the sidebar. The
+  measured bundle delta is ~10.0 kB raw / ~3.6 kB gzip. Image presets still set
+  both colours.
 - A persistent **role="note"** block above the source selector states the
   onboarding trade-off before a source is chosen: ListenBrainz needs only a
   username, while since 1 December 2026 a Last.fm API key requires a Last.fm Pro
