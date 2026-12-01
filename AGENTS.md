@@ -41,7 +41,8 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - Can be overridden via REPORT_DATE_FROM and REPORT_DATE_TO environment variables (ISO format: YYYY-MM-DD).
 
 2. Data consistency
-- Core metrics must come from the same scrobble dataset fetched from user.getRecentTracks with from/to.
+- Core metrics must come from the same listen dataset returned by the configured
+  source adapter (`REPORT_SOURCE`, see lib/sources) for the same `[from, to]` window.
 - Do not mix all-time data with monthly report metrics.
 
 3. Output structure
@@ -92,6 +93,7 @@ deployment, cloudflare-tunnel, faq, roadmap).
 
 4. Validate after code edits
 - node --check on every touched .js file
+- npm test
 - npm --prefix web run build
 - npm --prefix web test (node:test unit tests for web/lib helpers)
 - npm run example (renders generated/report.png from bundled sample data)
@@ -124,13 +126,18 @@ When changing the web UI:
 
 ## API notes
 
-Currently used Last.fm methods:
+Provider calls live behind the adapters in `lib/sources/`. Last.fm methods used by
+`lib/sources/lastfm.js`:
+
 - user.getInfo
 - user.getRecentTracks
 - artist.getInfo
 - album.getInfo
 - track.getInfo
 - artist.getTopTags
+
+Since 1 December 2026 every Last.fm read method requires an API key owned by a
+Last.fm Pro subscriber and answers HTTP 403 with error code 33 otherwise.
 
 If adding methods, keep rate-limit-friendly usage and clear fallback handling.
 
@@ -151,8 +158,11 @@ The web UI communicates with the generator through environment variables:
 - REPORT_ENABLE_TOP_ITEMS - Enable top items section
 - REPORT_ENABLE_WORDCLOUD - Enable word cloud
 - REPORT_TEXT_COLOR_MODE - Text color strategy (auto/light/dark)
-- REPORT_LASTFM_USERNAME - Per-run Last.fm username override (falls back to LASTFM_USERNAME)
-- REPORT_LASTFM_API_KEY - Per-run Last.fm API key override (CLI falls back to LASTFM_API_KEY; the web API always passes the visitor's own key)
+- REPORT_SOURCE - Source adapter (`lastfm`)
+- REPORT_USERNAME - Per-run username override for the configured source
+- REPORT_API_KEY - Per-run API key override (only sources that need a key)
+- REPORT_LASTFM_USERNAME - Deprecated alias of REPORT_USERNAME
+- REPORT_LASTFM_API_KEY - Deprecated alias of REPORT_API_KEY
 - REPORT_FONTS_DIR - Directory with bundled fonts passed to Typst via --font-path (default: <repo>/fonts)
 - REPORT_OUTPUT_DIR - Output directory for one run (default: <repo>/generated); the web UI sets generated/runs/<runId>
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)

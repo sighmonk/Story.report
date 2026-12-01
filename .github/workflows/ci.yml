@@ -43,6 +43,9 @@ jobs:
             -not -path './web/.next/*' \
             -print0 | xargs -0 -n1 node --check
 
+      - name: Unit tests
+        run: npm test
+
       - name: Build web app
         run: npm --prefix web run build
 

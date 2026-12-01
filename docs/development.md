@@ -13,6 +13,10 @@
 ├── index.js              # generator entrypoint (fetch → aggregate → Typst → PNG)
 ├── config.js             # default layout, colors and typography
 ├── example.js            # offline sample render (no Last.fm credentials needed)
+├── lib/
+│   ├── aggregate.js      # provider-agnostic aggregation of a normalised listen list
+│   ├── listens.js        # normalised listen model (artist/album/track keys)
+│   └── sources/          # source adapters (`http.js`, `lastfm.js`, registry)
 ├── scripts/
 │   ├── fetch-fonts.js    # downloads the bundled font catalogue into fonts/
 │   └── export-landing.js # extracts the prerendered landing page for Cloudflare Pages
@@ -50,6 +54,7 @@ Typst but no API credentials.
 | `npm start` | Generate the report for the previous full month |
 | `npm run start:force` | Ignore the cached `generated/report.json` and refetch |
 | `npm run web` | Start the Next.js UI (landing at `/`, generator at `/app`) |
+| `npm test` | Run the `node:test` unit tests for the generator helpers and `web/lib` |
 | `npm --prefix web test` | Run the `node:test` unit tests for `web/lib` helpers |
 | `npm run fonts` | Download the bundled font catalogue (`-- --force` to refresh) |
 | `npm run landing:export` | Build the static landing bundle in `web-landing/dist` (Cloudflare Pages) |
@@ -61,7 +66,8 @@ Required for real reports:
 
 | Variable | Description |
 | --- | --- |
-| `LASTFM_API_KEY` | Last.fm API key |
+| `REPORT_SOURCE` | `lastfm` (default). ListenBrainz is added next; see `lib/sources/index.js` |
+| `LASTFM_API_KEY` | Last.fm API key (requires Last.fm Pro since 1 December 2026) |
 | `LASTFM_USERNAME` | Last.fm username |
 
 Optional overrides (the web UI sets them per run):
@@ -76,7 +82,8 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_DISPLAY_NAME` | Label in the report header instead of the Last.fm username |
 | `REPORT_MOSAIC_ARTIST_COUNT` | Artists in the mosaic (2–10) |
 | `REPORT_ENABLE_MOSAIC` / `REPORT_ENABLE_STATISTICS` / `REPORT_ENABLE_TOP_ITEMS` / `REPORT_ENABLE_WORDCLOUD` | Module toggles (`false` disables) |
-| `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials |
+| `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials (deprecated: use `REPORT_USERNAME` / `REPORT_API_KEY`) |
+| `REPORT_USERNAME` / `REPORT_API_KEY` | Per-run credentials; the web UI sets them from the form |
 | `REPORT_FONTS_DIR` | Bundled fonts directory passed to Typst (default `fonts/`) |
 
 Web build-time variables (only for the landing page split):
@@ -98,6 +105,7 @@ Web build-time variables (only for the landing page split):
 
 ```bash
 node --check index.js
+npm test                 # node:test unit tests for lib/ and web/lib helpers
 npm --prefix web run build
 npm --prefix web test    # node:test unit tests for web/lib helpers
 npm run example          # renders generated/report.png without credentials
