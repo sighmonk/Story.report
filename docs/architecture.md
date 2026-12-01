@@ -137,7 +137,10 @@ story-report/
 │  ├── package.json
 │  └── lib/
 │     ├── palette.js         # median-cut color extraction for image presets
-│     ├── render-queue.js    # serializes generator runs (one output at a time)
+│     ├── render-queue.js    # FIFO render queue with concurrency and timeout
+│     ├── retention.js       # sweeps expired generated/runs/<runId>/ dirs
+│     ├── runs.js            # sr_run cookie <-> generated/runs/<runId>/
+│     ├── storage.js         # resolves run artefacts by run id (local driver)
 │     └── share.js           # share links: X intent, Instagram deep link
 └── generated/
    ├── report.typ
@@ -251,6 +254,15 @@ typst compile template.typ.example out.png
   `report.typ` and `assets/` (default: `<repo>/generated`). The web UI points it
   at `generated/runs/<runId>`.
 
+### Render queue and retention (web UI)
+- `RENDER_MAX_CONCURRENCY` - Renders allowed to run in parallel (default: 1)
+- `RENDER_MAX_QUEUE` - Pending renders per process before `/api/generate` answers
+  `429` with `Retry-After` (default: 4)
+- `RENDER_TIMEOUT_MS` - Hard limit for one render; the child process is killed
+  when it elapses (default: 120000)
+- `REPORT_RUN_TTL_HOURS` - Age at which `generated/runs/<runId>/` is swept
+  (default: 24, `0` disables the sweep)
+
 The web UI's `/api/validate` endpoint checks the account of the selected source
 before generating a report: `GET /1/user/{user}/listens?count=1` plus
 `listen-count` for ListenBrainz, `user.getInfo` for the legacy Last.fm source.
@@ -264,12 +276,59 @@ legacy source is selected.
 run directory, `generated/runs/<runId>/`. The run id is an opaque 128-bit value
 stored in an `httpOnly` cookie (`sr_run`), so `/api/report-image`,
 `/api/report-images` and `/api/report-assets` can only ever return the caller's
-own render — without the cookie they answer 404. Because the UI regenerates on
-every settings change, runs are serialized inside the API route (and only the
-most recent queued request is kept) so an older, slower run cannot overwrite a
-newer render. The UI also ignores responses from superseded requests, and the
-Download/Copy buttons fetch the PNG with `cache: no-store` so the file always
-matches the preview.
+own render — without the cookie they answer 404. The UI ignores responses from
+superseded requests, and the Download/Copy buttons fetch the PNG with
+`cache: no-store` so the file always matches the preview.
+
+### Render pipeline
+
+A render is three steps, all inside the web process:
+
+1. `/api/generate` validates the body, resolves the run id from the `sr_run`
+   cookie (or mints a new one), creates `generated/runs/<runId>/` and builds the
+   environment overrides for `index.js`.
+2. `web/lib/render-queue.js` runs `node index.js` through a FIFO queue with a
+   concurrency limit. The queue resolves `{ status, body, headers }`, which lets
+   the route keep answering `429` with `Retry-After` when it is full.
+3. `/api/report-image` streams `report.png` from the caller's run directory.
+
+Because every run writes into its own directory, renders of different visitors
+cannot overwrite each other; the queue only bounds CPU usage. A request for a
+run that already has a *pending* job replaces that job (the same browser changed
+a setting and only the newest render matters) and answers
+`{ ok: true, superseded: true }`. A queued job of another run is never dropped
+and never reported as done. A render that exceeds `RENDER_TIMEOUT_MS` has its
+child process killed and the job fails with `Render timed out after Ns`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `RENDER_MAX_CONCURRENCY` | `1` | Renders that may run at the same time |
+| `RENDER_MAX_QUEUE` | `4` | Pending jobs before requests are rejected with `429` |
+| `RENDER_TIMEOUT_MS` | `120000` | Hard limit per render; the child is killed |
+
+`web/lib/render-queue.js` exports `RenderQueue` (its `run` function is
+injectable, so the unit tests drive the queue without spawning `index.js`), the
+module-level `enqueueRender()` used by the route and `queueStats()` for
+`/api/health`.
+
+### Run retention
+
+`web/lib/retention.js` deletes `generated/runs/<runId>/` directories whose mtime
+is older than `REPORT_RUN_TTL_HOURS` (default `24`; `0` disables the sweep).
+`/api/generate` and `/api/report-image` call the sweep through
+`maybeSweepRuns()`, which runs at most once every 10 minutes and always keeps the
+caller's current run. `sweepRuns(baseDir, { now, ttlMs, keep })` is the pure,
+unit-tested core.
+
+### Storage
+
+Every artefact path is resolved by `web/lib/storage.js` from a run id alone:
+`report.png`, `report.json`, `run.json`, `assets/` and the top-artist/album/track
+images. Today there is a single `local` driver that keeps everything under
+`generated/runs/<runId>/`; an object store can be added behind the same
+interface without touching the route handlers. `/api/health` reports the active
+driver (`storage: { driver: 'local' }`) next to the queue snapshot
+(`queue: { running, pending, maxConcurrency }`).
 
 ### Share actions
 
@@ -290,8 +349,8 @@ payload from a native app.
 
 The rendered PNG is not hosted, so there is no "copy link" action: a link that
 actually shows the report needs per-report hosting. Expiring public report links
-(`/r/<id>.png`, 7-day TTL, per-report Open Graph image) need the per-run output
-storage tracked in issue #23.
+(`/r/<id>.png`, 7-day TTL, per-report Open Graph image) need a hosted object
+storage driver on top of `web/lib/storage.js`, which is a follow-up of issue #23.
 
 ### Fonts
 Typst renders the report server-side, so it can only use fonts present on the

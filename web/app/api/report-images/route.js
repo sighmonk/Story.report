@@ -1,6 +1,6 @@
-import fs from 'fs';
 import path from 'path';
-import { getRunId, runDir } from '../../../lib/runs';
+import { getRunId } from '../../../lib/runs';
+import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,20 +19,17 @@ export async function GET(request) {
     );
   }
 
-  const reportJsonPath = path.join(runDir(runId), 'report.json');
+  const { exists, report, error } = await storage.readReportJson(runId);
 
-  if (!fs.existsSync(reportJsonPath)) {
+  if (!exists) {
     return Response.json({
       ok: false,
       error: 'No report generated yet. Generate the report first.',
     });
   }
 
-  let report;
-  try {
-    report = JSON.parse(await fs.promises.readFile(reportJsonPath, 'utf-8'));
-  } catch {
-    return Response.json({ ok: false, error: 'Could not read report.json' });
+  if (error) {
+    return Response.json({ ok: false, error });
   }
 
   const images = report.images || {};

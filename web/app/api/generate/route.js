@@ -1,15 +1,15 @@
-import fs from 'fs';
 import path from 'path';
 import { NextResponse } from 'next/server';
 import { enqueueRender } from '../../../lib/render-queue';
+import { maybeSweepRuns } from '../../../lib/retention';
 import {
   RUN_COOKIE,
-  ensureRunDir,
   getRunId,
   newRunId,
   repoRoot,
   runCookieOptions,
 } from '../../../lib/runs';
+import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,16 +45,11 @@ export async function POST(request) {
 
   const cwd = repoRoot();
   const runId = getRunId(request) || newRunId();
-  const outputDir = ensureRunDir(runId);
-  const reportJsonPath = path.join(outputDir, 'report.json');
-  const metaPath = path.join(outputDir, 'run.json');
+  storage.ensureRunDir(runId);
+  // Housekeeping: drop run directories that outlived REPORT_RUN_TTL_HOURS.
+  await maybeSweepRuns({ baseDir: storage.runsRoot(), keep: runId });
 
-  let meta = null;
-  try {
-    meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
-  } catch {
-    meta = null;
-  }
+  const meta = storage.readRunMeta(runId);
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;
   const previousSource = meta && typeof meta.source === 'string' ? meta.source : null;
 
@@ -62,14 +57,14 @@ export async function POST(request) {
   // either inside one browser must not show data fetched for the previous one.
   const shouldForce =
     Boolean(forceFetch) ||
-    !fs.existsSync(reportJsonPath) ||
+    !storage.reportJsonExists(runId) ||
     Boolean(from) ||
     Boolean(to) ||
     previousUsername !== user ||
     previousSource !== sourceId;
 
   const env = Object.assign({}, process.env);
-  env.REPORT_OUTPUT_DIR = outputDir;
+  env.REPORT_OUTPUT_DIR = storage.runDir(runId);
   if (!env.REPORT_FONTS_DIR) env.REPORT_FONTS_DIR = path.join(cwd, 'fonts');
   if (font) env.REPORT_FONT = font;
   if (fontSecondary) env.REPORT_FONT_SECONDARY = fontSecondary;
@@ -97,20 +92,26 @@ export async function POST(request) {
   delete env.REPORT_LASTFM_USERNAME;
   delete env.REPORT_LASTFM_API_KEY;
 
-  const result = await enqueueRender({ cwd, env, force: shouldForce });
+  const result = await enqueueRender({ id: runId, cwd, env, force: shouldForce });
 
   if (result.status === 200) {
     try {
-      fs.writeFileSync(
-        metaPath,
-        `${JSON.stringify({ source: sourceId, username: user, from: from || '', to: to || '', updatedAt: new Date().toISOString() }, null, 2)}\n`
-      );
+      storage.writeRunMeta(runId, {
+        source: sourceId,
+        username: user,
+        from: from || '',
+        to: to || '',
+        updatedAt: new Date().toISOString(),
+      });
     } catch {
       // meta is only a cache hint; a failure here must not fail the render
     }
   }
 
-  const response = NextResponse.json(result.body, { status: result.status });
+  const response = NextResponse.json(result.body, {
+    status: result.status,
+    headers: result.headers,
+  });
   if (getRunId(request) !== runId) {
     response.cookies.set(RUN_COOKIE, runId, runCookieOptions());
   }

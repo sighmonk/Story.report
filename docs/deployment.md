@@ -31,6 +31,23 @@ docker pull ghcr.io/sighmonk/story.report:latest
 docker pull ghcr.io/sighmonk/story.report:sha-<commit>
 ```
 
+## Render queue and retention
+
+Each browser render is queued in-process and writes to its own
+`generated/runs/<runId>/` directory. Three variables tune the queue and one the
+cleanup — set them in `.env` or as container environment variables:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `RENDER_MAX_CONCURRENCY` | `1` | Renders that run at the same time. Raise it only if the host has spare CPU: Typst saturates a core per render. |
+| `RENDER_MAX_QUEUE` | `4` | Pending renders before `/api/generate` answers `429` with a `Retry-After` header. |
+| `RENDER_TIMEOUT_MS` | `120000` | Hard limit per render; the `index.js` child process is killed when it elapses. |
+| `REPORT_RUN_TTL_HOURS` | `24` | Run directories older than this are deleted by the sweep that `/api/generate` and `/api/report-image` trigger at most every 10 minutes. `0` disables the sweep. |
+
+The sweep never removes the directory of the run that triggered it, so a slow
+render or an open preview is safe. Mount `generated/` only if you want the
+artefacts on the host; the server does not need them.
+
 ## CI/CD
 
 | Workflow | Trigger | What it does |
@@ -99,9 +116,20 @@ the deploy user needs a matching `sudoers` entry restricted to that script.
 
 ## Health endpoint
 
-`GET /api/health` returns `{ "ok": true, "version": "<package version>" }` with
-`Cache-Control: no-store`. Use it for container health checks, uptime monitoring
-and the post-deploy verification step.
+`GET /api/health` returns the package version together with the live queue and
+storage driver with `Cache-Control: no-store`:
+
+```json
+{
+  "ok": true,
+  "version": "1.0.0",
+  "queue": { "running": 0, "pending": 0, "maxConcurrency": 1 },
+  "storage": { "driver": "local" }
+}
+```
+
+Use it for container health checks, uptime monitoring and the post-deploy
+verification step.
 
 ## Rollback
 

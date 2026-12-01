@@ -20,7 +20,10 @@ Primary runtime entrypoint:
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
 - web/components/Generator.jsx (client component, `'use client'`)
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
-- web/lib/render-queue.js (serialized `index.js` runs)
+- web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
+- web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)
+- web/lib/storage.js (resolves run artefacts by run id; `local` driver only)
+- web/lib/render-queue.test.js, web/lib/retention.test.js (queue and retention unit tests)
 - web/lib/share.js (share text, X intent, download filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
@@ -53,6 +56,10 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - Web renders never share a directory: /api/generate sets REPORT_OUTPUT_DIR to
   generated/runs/<runId>/ and every other route resolves the same run id from
   the sr_run cookie.
+- Run artefacts are resolved through web/lib/storage.js by run id only; read
+  handlers must never build a generated/ path themselves.
+- Web run directories older than REPORT_RUN_TTL_HOURS are swept; the caller's
+  current run directory is never deleted.
 - Compile with --pages 1 flag to export single page.
 
 4. Module system
@@ -183,6 +190,10 @@ The web UI communicates with the generator through environment variables:
 - REPORT_CACHE_DIR - Cache for public metadata (Deezer pictures, MusicBrainz tags; default <repo>/.cache)
 - REPORT_FONTS_DIR - Directory with bundled fonts passed to Typst via --font-path (default: <repo>/fonts)
 - REPORT_OUTPUT_DIR - Output directory for one run (default: <repo>/generated); the web UI sets generated/runs/<runId>
+- RENDER_MAX_CONCURRENCY - Renders allowed to run in parallel inside the web process (default 1)
+- RENDER_MAX_QUEUE - Pending renders before /api/generate answers 429 with Retry-After (default 4)
+- RENDER_TIMEOUT_MS - Hard limit per render; the index.js child process is killed when it elapses (default 120000)
+- REPORT_RUN_TTL_HOURS - Age at which generated/runs/<runId>/ is swept (default 24, 0 disables)
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 

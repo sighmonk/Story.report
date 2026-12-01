@@ -1,6 +1,6 @@
-import fs from 'fs';
 import path from 'path';
-import { getRunId, runDir } from '../../../lib/runs';
+import { getRunId } from '../../../lib/runs';
+import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,23 +23,18 @@ export async function GET(request) {
     return Response.json({ ok: false, error: 'Missing file parameter' }, { status: 400 });
   }
 
-  const assetsDir = path.join(runDir(runId), 'assets');
-  // Only allow the file basename (prevents directory traversal)
-  const safeName = path.basename(file);
-  const filePath = path.join(assetsDir, safeName);
-
-  let image;
+  let asset;
   try {
-    image = await fs.promises.readFile(filePath);
+    asset = await storage.readAsset(runId, file);
   } catch {
     return Response.json({ ok: false, error: 'Asset not found' }, { status: 404 });
   }
 
-  const ext = path.extname(safeName).toLowerCase();
-  return new Response(image, {
+  const ext = path.extname(asset.name).toLowerCase();
+  return new Response(asset.data, {
     headers: {
       'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
-      'Content-Length': String(image.byteLength),
+      'Content-Length': String(asset.data.byteLength),
       'Cache-Control': 'no-store, max-age=0',
     },
   });
