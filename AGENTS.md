@@ -231,7 +231,7 @@ credentials — a public deployment must not hand the owner's data to visitors.
   defaults to `<repo>/fonts` and can be changed with `REPORT_FONTS_DIR`.
 - `web/app/api/fonts/route.js` lists renderable fonts (query `?refresh=1` bypasses the cache).
 - `web/app/api/fetch-fonts/route.js` triggers the download; the web UI button
-  "⬇️ Download Google Fonts" calls it and then refreshes the catalog.
+  "Download Google Fonts" calls it and then refreshes the catalog.
 - The font `<select>` previews bundled families in their own typeface via a
   Google Fonts CSS `<link>` (loaded on demand when the select is focused),
   separate from the server-side TTFs used by Typst.

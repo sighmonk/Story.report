@@ -81,7 +81,7 @@ into a local `fonts/` directory:
 npm run fonts
 ```
 
-You can also click **⬇️ Download Google Fonts** in the web UI. In Docker the
+You can also click **Download Google Fonts** in the web UI. In Docker the
 fonts are downloaded automatically during the image build.
 
 ## 5. Generate the report

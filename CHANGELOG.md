@@ -89,6 +89,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tones (`#a8d5ba` / `#ff6b6b` / `#ffd700`) instead of `✅` / `❌` / `⏳`, and the
   show/hide API key control gained an `aria-label` and `aria-pressed`. The
   rendered report is unchanged — Typst keeps its `fontawesome` icons.
+- Documentation refers to the UI controls by their visible text label
+  (**Copy**, **Download**, **Download Google Fonts**) instead of quoting the
+  emoji that #37 removed.
 - **ListenBrainz is now the default source** (`REPORT_SOURCE=listenbrainz`) and
   needs only `LISTENBRAINZ_USERNAME` — no API key. Last.fm stays selectable as a
   legacy source (`REPORT_SOURCE=lastfm`) and is marked as such in the web UI.
