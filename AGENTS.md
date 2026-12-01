@@ -9,13 +9,16 @@ Primary runtime entrypoint:
 
 **Primary web interface:**
 - web/app/page.jsx (landing page, App Router)
-- web/pages/app.js (generator route, Pages Router)
+- web/app/api/health/route.js (health probe, App Router)
+- web/app/api/report-image/route.js (preview PNG, App Router)
+- web/pages/app.jsx (generator route, Pages Router)
 - web/components/Generator.jsx
 - web/pages/api/generate.js
-- web/pages/api/report-image.js
+- web/pages/api/validate.js
+- web/pages/api/fonts.js
+- web/pages/api/fetch-fonts.js
 - web/pages/api/report-assets.js (serves generated/assets/ to the UI)
 - web/pages/api/report-images.js (lists top artist/album/track image files)
-- web/pages/api/health.js (health/version probe used by CD and monitoring)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
 Primary output:
