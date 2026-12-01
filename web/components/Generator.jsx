@@ -1,4 +1,5 @@
-import Head from 'next/head';
+'use client';
+
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 
@@ -658,13 +659,10 @@ export default function Generator() {
 
   return (
     <div style={containerStyle}>
-      <Head>
-        <title>Story.report — generator</title>
-        <meta name="description" content="Build a 1080×1920 Instagram Story report from your Last.fm listening data." />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
-      </Head>
+      {/* React hoists these into <head>; they only warm up the font previews. */}
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+      <link rel="stylesheet" href={GOOGLE_FONTS_HREF} />
       <div style={formContainerStyle}>
         <a href="/" style={{ fontSize: '13px', color: '#8a8a8a', textDecoration: 'none' }}>
           ← Back to overview

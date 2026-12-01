@@ -7,18 +7,19 @@ This repository generates a monthly Last.fm Instagram Story report.
 Primary runtime entrypoint:
 - index.js
 
-**Primary web interface:**
-- web/app/page.jsx (landing page, App Router)
-- web/app/api/health/route.js (health probe, App Router)
-- web/app/api/report-image/route.js (preview PNG, App Router)
-- web/pages/app.jsx (generator route, Pages Router)
-- web/components/Generator.jsx
-- web/pages/api/generate.js
-- web/pages/api/validate.js
-- web/pages/api/fonts.js
-- web/pages/api/fetch-fonts.js
-- web/pages/api/report-assets.js (serves generated/assets/ to the UI)
-- web/pages/api/report-images.js (lists top artist/album/track image files)
+**Primary web interface (all routes use the App Router):**
+- web/app/page.jsx (landing page)
+- web/app/app/page.jsx (generator route with page metadata)
+- web/app/api/health/route.js (health probe)
+- web/app/api/report-image/route.js (preview PNG)
+- web/app/api/generate/route.js (spawns index.js through the render queue)
+- web/app/api/validate/route.js (validates Last.fm credentials)
+- web/app/api/fonts/route.js (lists fonts Typst can render)
+- web/app/api/fetch-fonts/route.js (triggers the bundled font download)
+- web/app/api/report-assets/route.js (serves generated/assets/ to the UI)
+- web/app/api/report-images/route.js (lists top artist/album/track image files)
+- web/components/Generator.jsx (client component, `'use client'`)
+- web/lib/render-queue.js (serialized `index.js` runs)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
 Primary output:
@@ -108,8 +109,9 @@ When changing visual layout:
 - Avoid introducing unsupported fonts by default on Windows.
 
 When changing the web UI:
-- Edit files under web/pages.
+- Edit files under web/app (routes) and web/components (UI).
 - Keep the preview endpoint serving generated/report.png with no-store caching.
+- Keep new routes and API handlers in the App Router (web/app); do not add a pages/ directory.
 
 ## API notes
 
@@ -146,7 +148,7 @@ The web UI communicates with the generator through environment variables:
 All overrides are optional; defaults apply if not specified.
 
 The web UI exposes username + API key inputs (with a link to
-https://www.last.fm/api/account/create). `web/pages/api/validate.js` checks them
+https://www.last.fm/api/account/create). `web/app/api/validate/route.js` checks them
 via the Last.fm `user.getInfo` method before generation.
 
 ## Fonts
@@ -162,8 +164,8 @@ via the Last.fm `user.getInfo` method before generation.
   fonts required by the Typst `fontawesome` package (report icons).
 - `index.js` passes the fonts directory to Typst with `--font-path`; the directory
   defaults to `<repo>/fonts` and can be changed with `REPORT_FONTS_DIR`.
-- `web/pages/api/fonts.js` lists renderable fonts (query `?refresh=1` bypasses the cache).
-- `web/pages/api/fetch-fonts.js` triggers the download; the web UI button
+- `web/app/api/fonts/route.js` lists renderable fonts (query `?refresh=1` bypasses the cache).
+- `web/app/api/fetch-fonts/route.js` triggers the download; the web UI button
   "⬇️ Download Google Fonts" calls it and then refreshes the catalog.
 - The font `<select>` previews bundled families in their own typeface via a
   Google Fonts CSS `<link>` (loaded on demand when the select is focused),

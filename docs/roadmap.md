@@ -21,10 +21,11 @@ records why the current stack was kept.
   containers and slower to start. The cost of Typst is that the binary and the
   font catalogue must be present in the image — already handled by the
   `Dockerfile`.
-- **Next.js 13.5 with the Pages Router is the weakest link.** It works, but the
-  Pages Router is legacy and the version no longer receives updates. The upgrade
-  path is: update to the current Next.js release, move new routes to the App
-  Router, and keep the existing API routes until they are ported.
+- **Next.js 16 with the App Router is current.** The framework upgrade and the
+  full Pages Router migration are done: every page and API route is an App Router
+  entry (`web/app/*`), the generator UI is a client component, and the route
+  handlers keep the previous behaviour. The remaining weak link in this layer is
+  not the router but the render coupling described in the next point.
 - **Split rendering from the web layer before opening the instance to the
   public.** Today the UI spawns `index.js` and every run writes to the same
   `generated/` directory, serialised by an in-process queue. That is fine for a

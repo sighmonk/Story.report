@@ -31,7 +31,7 @@ otherwise.
 
 In scope:
 
-- Command injection or path traversal in the API routes (`web/pages/api/*`).
+- Command injection or path traversal in the API routes (`web/app/api/*`).
 - Leakage of API keys or session data.
 - Denial of service through the rendering pipeline.
 - Vulnerabilities in dependencies that affect the running container.

@@ -28,6 +28,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `GET /api/health` and `GET /api/report-image` are served by App Router route
   handlers; the Pages Router versions were removed.
+- The rest of the Pages Router is gone: the generator page is
+  `web/app/app/page.jsx` and the `generate`, `validate`, `fonts`, `fetch-fonts`,
+  `report-assets` and `report-images` handlers are `route.js` files under
+  `web/app/api/`. `web/pages/` no longer exists.
+- The serialized generator queue lives in `web/lib/render-queue.js` so the route
+  handler only maps options to environment variables.
 - All comments, documentation and UI strings are now in English.
 - `README.md` rewritten around quick start and the documentation index.
 - `npm run start:force` replaces the invalid `start force` script name.

@@ -11,6 +11,15 @@ The current architecture is built around a single source of truth: the scrobble 
 5. Compile to PNG.
 6. Optionally serve a web UI that posts overrides to the generator and streams the latest PNG.
 
+## Web layer
+
+The Next.js app in `web/` uses the App Router exclusively — there is no
+`pages/` directory. Pages live in `web/app`, API handlers are `route.js` files
+under `web/app/api`, and the generator UI is a single `'use client'` component
+(`web/components/Generator.jsx`) imported by `web/app/app/page.jsx`. The UI only
+posts overrides to `/api/generate` and streams the PNG back from
+`/api/report-image`; all report logic stays in `index.js`.
+
 ## Project Structure
 
 ```text
@@ -25,25 +34,24 @@ story-report/
 │  └── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
 ├── fonts/                   # bundled TTFs (git-ignored)
 ├── web/
-│  ├── app/                  # App Router
+│  ├── app/                  # App Router (all pages and API routes)
 │  │  ├── page.jsx           # landing page at /
+│  │  ├── app/page.jsx       # generator at /app (renders <Generator />)
 │  │  └── api/               # route handlers
+│  │     ├── generate/route.js       # spawns index.js through the render queue
+│  │     ├── validate/route.js       # validates Last.fm credentials
+│  │     ├── fonts/route.js          # lists fonts Typst can render
+│  │     ├── fetch-fonts/route.js    # triggers the Google Fonts download
 │  │     ├── health/route.js
-│  │     └── report-image/route.js
-│  ├── components/           # shared UI (Generator)
+│  │     ├── report-image/route.js
+│  │     ├── report-assets/route.js
+│  │     └── report-images/route.js
+│  ├── components/           # shared UI (Generator, a client component)
 │  ├── public/               # static assets
 │  ├── package.json
-│  ├── lib/
-│  │  └── palette.js         # median-cut color extraction for image presets
-│  └── pages/                # Pages Router (remaining routes)
-│     ├── app.jsx            # /app -> <Generator />
-│     └── api/
-│        ├── generate.js
-│        ├── validate.js     # validates Last.fm credentials
-│        ├── fonts.js        # lists fonts Typst can render
-│        ├── fetch-fonts.js  # triggers the Google Fonts download
-│        ├── report-assets.js
-│        └── report-images.js
+│  └── lib/
+│     ├── palette.js         # median-cut color extraction for image presets
+│     └── render-queue.js    # serializes generator runs (one output at a time)
 └── generated/
    ├── report.typ
    ├── report.png
@@ -160,7 +168,7 @@ Typst renders the report server-side, so it can only use fonts present on the
 machine. `scripts/fetch-fonts.js` downloads a curated set of OFL Google Fonts
 plus the Font Awesome Free desktop fonts (needed by the Typst `fontawesome`
 package for the report icons) into `fonts/` (git-ignored). `index.js` passes that directory to
-`typst compile --font-path`, and `web/pages/api/fonts.js` passes it to
+`typst compile --font-path`, and `web/app/api/fonts/route.js` passes it to
 `typst fonts` so the UI only offers renderable families. The user can trigger a
 download from the UI (`⬇️ Download Google Fonts` → `/api/fetch-fonts`) or via
 `npm run fonts`. The Docker build bakes the fonts into the runtime image.

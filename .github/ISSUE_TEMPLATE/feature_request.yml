@@ -30,8 +30,8 @@ body:
       label: Affected area
       options:
         - CLI generator (`index.js`)
-        - Web UI (`web/pages`)
-        - API routes (`web/pages/api`)
+        - Web UI (`web/app`, `web/components`)
+        - API routes (`web/app/api`)
         - Typst rendering or fonts
         - Docker or deployment
         - Documentation
