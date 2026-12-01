@@ -16,8 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `REPORT_DISPLAY_NAME` (UI: "Display Name") overrides the username printed in
   the report header, so a report can be labelled without changing the Last.fm
   account. The value is escaped before it is inserted into the Typst template.
-- Share row in the preview panel: native share, Instagram Story, X intent and
-  copy-link, with URL construction covered by `npm --prefix web test`.
+- Share row in the preview panel: native share, Instagram Story and an X intent,
+  with URL construction covered by `npm --prefix web test`.
 - `npm run landing:export` builds a static landing bundle (`web-landing/dist`)
   for Cloudflare Pages, and `.github/workflows/pages.yml` deploys it when the
   Cloudflare secrets are configured. `NEXT_PUBLIC_APP_URL` and
@@ -89,6 +89,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `README.md` rewritten around quick start and the documentation index.
 - `npm run start:force` replaces the invalid `start force` script name.
 - `package.json` declares Node.js `>=20`, repository metadata and keywords.
+
+### Removed
+
+- The **🔗 Copy link** action in the preview panel. It copied the generator URL
+  (`/app`), not the rendered report, and could silently do nothing when the
+  clipboard was unavailable. A link that actually shows a report needs
+  per-report hosting (issue #23).
 
 ### Fixed
 

@@ -20,7 +20,7 @@ option.
 - **Two fonts** — separate primary and secondary families with a bundled OFL catalogue.
 - **Color presets from artwork** — median-cut palette extraction with WCAG contrast enforcement.
 - **Smart image fallbacks** — artwork is resolved through a chain of listen, album and artist sources.
-- **Export actions** — copy the PNG to the clipboard, download it, or share it: native share sheet, Instagram Story, X intent and copy-link.
+- **Export actions** — copy the PNG to the clipboard, download it, or share it: native share sheet, Instagram Story and X intent.
 - **Your own label** — replace the username in the header with a display name.
 - **Self-hostable** — one container with Node.js, Typst and the fonts baked in.
 
