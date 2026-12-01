@@ -13,7 +13,8 @@
     "dev": "node index.js",
     "web": "cd web && npm run dev",
     "fonts": "node scripts/fetch-fonts.js",
-    "example": "node example.js"
+    "example": "node example.js",
+    "landing:export": "npm --prefix web run build && node scripts/export-landing.js"
   },
   "keywords": [
     "last.fm",

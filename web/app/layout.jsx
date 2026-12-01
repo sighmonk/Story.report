@@ -15,7 +15,23 @@ const display = Instrument_Serif({
   variable: '--font-display',
 });
 
+// Public origin of the deployed site. Set NEXT_PUBLIC_SITE_URL when the landing
+// page is built for Cloudflare Pages so canonical and Open Graph URLs are absolute.
+function resolveSiteUrl() {
+  const raw = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
+  if (!raw) return null;
+  try {
+    return new URL(raw);
+  } catch {
+    return null;
+  }
+}
+
+const siteUrl = resolveSiteUrl();
+
 export const metadata = {
+  metadataBase: siteUrl || undefined,
+  alternates: siteUrl ? { canonical: '/' } : undefined,
   title: 'Story.report — your month in music',
   description:
     'Turn a month of Last.fm scrobbles into a 1080×1920 Instagram Story: top artists, albums, tracks and tags, styled the way you want. Free and open source.',
@@ -24,6 +40,7 @@ export const metadata = {
     description:
       'Turn a month of Last.fm scrobbles into a shareable Instagram Story, styled the way you want.',
     type: 'website',
+    url: siteUrl ? '/' : undefined,
   },
   twitter: {
     card: 'summary_large_image',

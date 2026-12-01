@@ -18,6 +18,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   account. The value is escaped before it is inserted into the Typst template.
 - Share row in the preview panel: native share, Instagram Story, X intent and
   copy-link, with URL construction covered by `npm --prefix web test`.
+- `npm run landing:export` builds a static landing bundle (`web-landing/dist`)
+  for Cloudflare Pages, and `.github/workflows/pages.yml` deploys it when the
+  Cloudflare secrets are configured. `NEXT_PUBLIC_APP_URL` and
+  `NEXT_PUBLIC_SITE_URL` point the page at the generator and set absolute
+  canonical/Open Graph URLs.
 - CI pipeline: dependency install, JavaScript syntax checks, Next.js build, sample
   report render and a full-history secret scan.
 - CD pipeline: container image published to GHCR and deployed to the server with

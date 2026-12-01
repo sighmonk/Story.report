@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import './landing.css';
 
 const FEATURES = [
@@ -65,24 +64,28 @@ const TAGS = [
   ['indie', 10],
 ];
 
+// Absolute URL of the generator when the landing page is hosted separately
+// (Cloudflare Pages). A relative path keeps the single-origin deployment working.
+const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || '/app';
+
 export default function Home() {
   return (
     <main className="landing">
       <header className="nav">
         <div className="wrap nav-inner">
-          <Link href="/" className="brand">
+          <a href="/" className="brand">
             <span className="brand-mark" aria-hidden="true" />
             Story.report
-          </Link>
+          </a>
           <nav className="nav-links" aria-label="Sections">
             <a href="#features">Features</a>
             <a href="#how">How it works</a>
             <a href="https://github.com/sighmonk/Story.report/tree/main/docs">Docs</a>
             <a href="https://github.com/sighmonk/Story.report">GitHub</a>
           </nav>
-          <Link href="/app" className="btn btn-small">
+          <a href={APP_URL} className="btn btn-small">
             Create report
-          </Link>
+          </a>
         </div>
       </header>
 
@@ -100,9 +103,9 @@ export default function Home() {
               artists, albums, tracks and tags, styled the way you want.
             </p>
             <div className="hero-actions">
-              <Link href="/app" className="btn">
+              <a href={APP_URL} className="btn">
                 Create your report
-              </Link>
+              </a>
               <a
                 className="btn btn-ghost"
                 href="https://github.com/sighmonk/Story.report/tree/main/docs"
@@ -272,9 +275,9 @@ export default function Home() {
               Make this month <em>worth posting</em>.
             </h2>
             <div className="hero-actions">
-              <Link href="/app" className="btn">
+              <a href={APP_URL} className="btn">
                 Create your report
-              </Link>
+              </a>
               <a className="btn btn-ghost" href="https://github.com/sighmonk/Story.report">
                 Star on GitHub
               </a>

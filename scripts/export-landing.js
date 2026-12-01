@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+/**
+ * Exports the prerendered landing page as a static bundle for Cloudflare Pages.
+ *
+ * The Next.js app also contains API route handlers, so it cannot use
+ * `output: 'export'`. Instead this script takes the `/` page that `next build`
+ * already prerenders and copies it, its `_next/static` assets and `web/public`
+ * into `web-landing/dist`, which is a plain directory of files Pages can serve.
+ *
+ * Run with:
+ *   NEXT_PUBLIC_APP_URL=https://app.example.com \
+ *   NEXT_PUBLIC_SITE_URL=https://example.com npm run landing:export
+ */
+import fs from 'fs';
+import path from 'path';
+
+const root = process.cwd();
+const htmlPath = path.join(root, 'web', '.next', 'server', 'app', 'index.html');
+const staticDir = path.join(root, 'web', '.next', 'static');
+const publicDir = path.join(root, 'web', 'public');
+const outDir = path.join(root, 'web-landing', 'dist');
+
+if (!fs.existsSync(htmlPath)) {
+  console.error('❌ web/.next/server/app/index.html is missing.');
+  console.error('   Run `npm --prefix web run build` first (or use `npm run landing:export`).');
+  process.exit(1);
+}
+
+const html = fs.readFileSync(htmlPath, 'utf8');
+
+// NEXT_PUBLIC_APP_URL is inlined at build time, so a build made without it would
+// ship links to /app on the Pages origin. Catch that before writing any output.
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').trim();
+const expectedAppHref = appUrl || '/app';
+if (!html.includes(`href="${expectedAppHref}"`)) {
+  console.error(`❌ The built landing page has no links to ${expectedAppHref}.`);
+  console.error('   Rebuild with NEXT_PUBLIC_APP_URL set (see docs/cloudflare-tunnel.md).');
+  process.exit(1);
+}
+
+fs.rmSync(outDir, { recursive: true, force: true });
+fs.mkdirSync(outDir, { recursive: true });
+
+fs.writeFileSync(path.join(outDir, 'index.html'), html);
+fs.cpSync(staticDir, path.join(outDir, '_next', 'static'), { recursive: true });
+if (fs.existsSync(publicDir)) {
+  fs.cpSync(publicDir, outDir, { recursive: true });
+}
+
+// The prerendered HTML addresses assets with absolute /_next/... paths. Fail
+// loudly if a referenced file is missing, so a change in the build output layout
+// cannot silently ship a broken page.
+const assetRefs = [...html.matchAll(/(?:href|src)="(\/_next\/[^"]+)"/g)].map((match) => match[1]);
+const missing = [...new Set(assetRefs)].filter((ref) => !fs.existsSync(path.join(outDir, ref)));
+
+if (missing.length > 0) {
+  console.error('❌ The exported index.html references files that were not copied:');
+  missing.forEach((ref) => console.error(`   ${ref}`));
+  process.exit(1);
+}
+
+fs.writeFileSync(
+  path.join(outDir, '_headers'),
+  [
+    '/*',
+    '  X-Content-Type-Options: nosniff',
+    '  Referrer-Policy: strict-origin-when-cross-origin',
+    '',
+    '/_next/static/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    '',
+    '/index.html',
+    '  Cache-Control: public, max-age=0, must-revalidate',
+    '',
+  ].join('\n')
+);
+
+console.log(`✅ Static landing exported to ${path.relative(root, outDir)} (${assetRefs.length} asset references ok)`);
+console.log(`   Generator links point at: ${expectedAppHref}`);
