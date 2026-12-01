@@ -1,5 +1,6 @@
 import path from 'path';
 import { NextResponse } from 'next/server';
+import { decideForceFetch } from '../../../lib/generate';
 import { enqueueRender } from '../../../lib/render-queue';
 import { maybeSweepRuns } from '../../../lib/retention';
 import {
@@ -53,15 +54,19 @@ export async function POST(request) {
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;
   const previousSource = meta && typeof meta.source === 'string' ? meta.source : null;
 
-  // Reuse the cached report.json only for the same account and source: switching
-  // either inside one browser must not show data fetched for the previous one.
-  const shouldForce =
-    Boolean(forceFetch) ||
-    !storage.reportJsonExists(runId) ||
-    Boolean(from) ||
-    Boolean(to) ||
-    previousUsername !== user ||
-    previousSource !== sourceId;
+  // Reuse the cached report.json only for the same account, source and default
+  // period: switching either inside one browser must not show data fetched for
+  // the previous one. The decision itself is unit tested in lib/generate.js.
+  const shouldForce = decideForceFetch({
+    forceFetch,
+    hasReportJson: storage.reportJsonExists(runId),
+    from,
+    to,
+    previousUsername,
+    previousSource,
+    username: user,
+    source: sourceId,
+  });
 
   const env = Object.assign({}, process.env);
   env.REPORT_OUTPUT_DIR = storage.runDir(runId);

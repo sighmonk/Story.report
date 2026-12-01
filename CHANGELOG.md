@@ -141,6 +141,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Check & Generate** now renders on the first press. A request that the render
+  queue answers with `superseded` (a newer request for the same run replaced the
+  pending job) is treated as "another render is in flight" instead of success, so
+  the preview no longer points at a missing PNG. The client now waits until the
+  PNG actually loads before showing *Done!*, keeps the previous preview visible
+  while a render runs, retries the image while a superseded render finishes, and
+  offers a **Retry** action when a render fails. The debounced auto-generate no
+  longer races an explicit Check & Generate, and the `/api/generate` cache-vs-force
+  decision moved into the tested `web/lib/generate.js` helper.
 - The **Share** action uses the PNG prefetched after a render, so
   `navigator.share()` runs before the first `await` and iOS Safari keeps the
   click gesture that opens the share sheet; the image is no longer refetched on
