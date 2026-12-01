@@ -27,7 +27,10 @@
 │   ├── components/       # Generator UI (client component)
 │   ├── lib/
 │   │   ├── palette.js    # median-cut palette extraction for color presets
-│   │   ├── render-queue.js # serializes generator runs
+│   │   ├── render-queue.js # FIFO render queue (concurrency, timeout)
+│   │   ├── retention.js  # sweeps expired generated/runs/<runId>/ dirs
+│   │   ├── runs.js       # sr_run cookie <-> generated/runs/<runId>/
+│   │   ├── storage.js    # resolves run artefacts by run id (local driver)
 │   │   └── share.js      # share-link helpers (X intent, Instagram deep link)
 │   └── public/           # static assets
 ├── docs/                 # documentation (this folder)

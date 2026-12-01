@@ -1,5 +1,7 @@
 import fs from 'fs';
 import path from 'path';
+import { queueStats } from '../../../lib/render-queue';
+import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,7 +16,12 @@ function readVersion() {
 
 export async function GET() {
   return Response.json(
-    { ok: true, version: readVersion() },
+    {
+      ok: true,
+      version: readVersion(),
+      queue: queueStats(),
+      storage: { driver: storage.driver },
+    },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   );
 }

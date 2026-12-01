@@ -1,0 +1,90 @@
+import fs from 'fs';
+import path from 'path';
+import { ensureRunDir, repoRoot, runDir } from './runs';
+
+// Access to run artefacts goes through this module only. Today there is exactly
+// one driver, `local`, which keeps everything under
+// `generated/runs/<runId>/`; the interface exists so an object store (S3/R2)
+// can be added without touching the route handlers.
+
+export const STORAGE_DRIVER = 'local';
+
+function createLocalStorage() {
+  return {
+    driver: STORAGE_DRIVER,
+
+    runsRoot() {
+      return path.join(repoRoot(), 'generated', 'runs');
+    },
+
+    runDir(runId) {
+      return runDir(runId);
+    },
+
+    ensureRunDir(runId) {
+      return ensureRunDir(runId);
+    },
+
+    reportImagePath(runId) {
+      return path.join(runDir(runId), 'report.png');
+    },
+
+    reportJsonPath(runId) {
+      return path.join(runDir(runId), 'report.json');
+    },
+
+    reportJsonExists(runId) {
+      return fs.existsSync(this.reportJsonPath(runId));
+    },
+
+    runMetaPath(runId) {
+      return path.join(runDir(runId), 'run.json');
+    },
+
+    assetsDir(runId) {
+      return path.join(runDir(runId), 'assets');
+    },
+
+    // Only the basename is honoured, which keeps `?file=../../etc/passwd` inert.
+    assetPath(runId, name) {
+      return path.join(this.assetsDir(runId), path.basename(name));
+    },
+
+    async readReportImage(runId) {
+      return fs.promises.readFile(this.reportImagePath(runId));
+    },
+
+    async readAsset(runId, name) {
+      const safeName = path.basename(name);
+      const data = await fs.promises.readFile(this.assetPath(runId, safeName));
+      return { name: safeName, data };
+    },
+
+    // Distinguishes "no report yet" from "report.json is unreadable" because the
+    // two cases answer differently today.
+    async readReportJson(runId) {
+      const file = this.reportJsonPath(runId);
+      if (!fs.existsSync(file)) return { exists: false };
+      try {
+        return { exists: true, report: JSON.parse(await fs.promises.readFile(file, 'utf-8')) };
+      } catch {
+        return { exists: true, error: 'Could not read report.json' };
+      }
+    },
+
+    // run.json is only a cache hint: unreadable meta must never fail a request.
+    readRunMeta(runId) {
+      try {
+        return JSON.parse(fs.readFileSync(this.runMetaPath(runId), 'utf-8'));
+      } catch {
+        return null;
+      }
+    },
+
+    writeRunMeta(runId, meta) {
+      fs.writeFileSync(this.runMetaPath(runId), `${JSON.stringify(meta, null, 2)}\n`);
+    },
+  };
+}
+
+export const storage = createLocalStorage();

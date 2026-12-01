@@ -30,6 +30,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `GET /api/health` endpoint for container and uptime monitoring.
 - `docs/` folder with getting started, development, architecture, deployment,
   Cloudflare Tunnel, FAQ and roadmap guides.
+- `web/lib/render-queue.js` is a real FIFO render queue: `RENDER_MAX_CONCURRENCY`
+  (default 1) bounds parallel runs, `RENDER_MAX_QUEUE` (default 4) rejects extra
+  requests with `429` and a `Retry-After` header, and `RENDER_TIMEOUT_MS`
+  (default 120000) kills a child that overruns. A new request supersedes only a
+  *pending* job of the same run, so another visitor's queued render is never
+  cancelled. `queueStats()` feeds `/api/health`.
+- `web/lib/retention.js` sweeps `generated/runs/<runId>/` directories older than
+  `REPORT_RUN_TTL_HOURS` (default 24, `0` disables) based on directory mtime, at
+  most once every 10 minutes, triggered by `/api/generate` and
+  `/api/report-image` and never deleting the caller's run.
+- `web/lib/storage.js` resolves every run artefact (`report.png`, `report.json`,
+  `run.json`, `assets/`, top artist/album/track images) from the run id alone.
+  The read handlers and `/api/generate` go through it; the `local` driver is the
+  only implementation, leaving room for object storage.
+- `GET /api/health` now also returns `queue: { running, pending, maxConcurrency }`
+  and `storage: { driver: 'local' }`.
+- `npm --prefix web test` covers the queue (cap → `429`, FIFO order, same-run
+  supersede, timeout) and the retention sweep (expired directories only, current
+  run kept, TTL `0` disables).
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md` and a changelog.
 - Issue templates, pull request template, Dependabot and CodeQL configuration.
 - `deploy/docker-compose.yml` example for self-hosting behind Cloudflare Tunnel.
@@ -78,8 +97,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `web/app/app/page.jsx` and the `generate`, `validate`, `fonts`, `fetch-fonts`,
   `report-assets` and `report-images` handlers are `route.js` files under
   `web/app/api/`. `web/pages/` no longer exists.
-- The serialized generator queue lives in `web/lib/render-queue.js` so the route
-  handler only maps options to environment variables.
 - The generator screen has a responsive layout: a 320–460 px settings column, a
   preview column capped at a readable width with a 9:16 canvas, and a single
   column below 1080 px. The grid and breakpoints live in `web/app/globals.css`
