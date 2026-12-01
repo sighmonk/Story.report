@@ -87,6 +87,26 @@ under `web/app/api`, and the generator UI is a single `'use client'` component
 posts overrides to `/api/generate` and streams the PNG back from
 `/api/report-image`; all report logic stays in `index.js`.
 
+### Statistics page
+
+`/stats` is an App Router server component (`web/app/stats/page.jsx`, with
+`stats.module.css` next to it). It reads the run id from the `sr_run` cookie
+(`web/lib/runs.js`), loads `report.json` through `web/lib/storage.js` and
+summarises it with the pure helpers in `web/lib/stats.js`. Nothing leaves the
+server and no data source is called again: the page has no API route and no
+client component, so the cached report is the single source. Without the cookie
+or without a `report.json` the page answers 200 with an empty state that links to
+`/app`.
+
+`web/lib/stats.js` derives the view model from the same `listens` array the
+report was built from: totals, listening time (known `durationMs` plus 3.5 min
+for every listen without one), top artists/albums/tracks with their share of the
+total, a dense zero-filled plays-per-day array for `monthRange`, 24 hour buckets
+and 7 weekday buckets in local time, and weighted tags from `topTags`. Artist
+grouping merges by display name like `lib/aggregate.js`, so the counts match the
+story image. The charts are hand-rolled CSS/SVG-free markup — no chart library —
+and every figure has an accessible name plus the values as text.
+
 ### Landing page hosting
 
 The landing page is static, so `npm run landing:export` extracts the prerendered
@@ -123,6 +143,7 @@ story-report/
 │  ├── app/                  # App Router (all pages and API routes)
 │  │  ├── page.jsx           # landing page at /
 │  │  ├── app/page.jsx       # generator at /app (renders <Generator />)
+│  │  ├── stats/page.jsx     # statistics of the caller's cached report
 │  │  └── api/               # route handlers
 │  │     ├── generate/route.js       # spawns index.js through the render queue
 │  │     ├── validate/route.js       # validates Last.fm credentials
@@ -141,6 +162,7 @@ story-report/
 │     ├── retention.js       # sweeps expired generated/runs/<runId>/ dirs
 │     ├── runs.js            # sr_run cookie <-> generated/runs/<runId>/
 │     ├── storage.js         # resolves run artefacts by run id (local driver)
+│     ├── stats.js           # pure statistics view model for /stats
 │     └── share.js           # share links: X intent, Instagram deep link
 └── generated/
    ├── report.typ

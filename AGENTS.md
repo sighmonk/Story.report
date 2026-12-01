@@ -10,6 +10,7 @@ Primary runtime entrypoint:
 **Primary web interface (all routes use the App Router):**
 - web/app/page.jsx (landing page)
 - web/app/app/page.jsx (generator route with page metadata)
+- web/app/stats/page.jsx (statistics view of the caller's cached report)
 - web/app/api/health/route.js (health probe)
 - web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
 - web/app/api/generate/route.js (spawns index.js through the render queue)
@@ -27,6 +28,8 @@ Primary runtime entrypoint:
 - web/lib/share.js (share text, X intent, download filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
+- web/lib/stats.js (pure statistics view model for /stats; no I/O)
+- web/lib/stats.test.js (unit tests run by `npm --prefix web test`)
 - web/public/brand/ (hand-written logo SVGs: mark.svg, mark-mono.svg, wordmark.svg)
 - web/app/icon.svg (App Router favicon; same mark as brand/mark.svg)
 

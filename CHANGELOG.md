@@ -64,6 +64,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `REPORT_CACHE_DIR` (default `.cache/`).
 - `npm test` runs `node:test` unit tests for the generator helpers (also part of
   CI as the **Unit tests** step).
+- **Statistics page** at `/stats`: a server component that charts the report
+  already cached for the browser (`sr_run` cookie) without a second
+  ListenBrainz/Last.fm request — totals, listening-time estimate, plays-per-day
+  heatmap, hour and weekday distributions, weighted tags, and top
+  artists/albums/tracks tables with their share of the month. Aggregation lives
+  in `web/lib/stats.js` and is covered by `npm --prefix web test`; no chart
+  library is added.
 
 ### Changed
 
