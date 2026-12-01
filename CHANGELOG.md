@@ -44,6 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `web/app/api/`. `web/pages/` no longer exists.
 - The serialized generator queue lives in `web/lib/render-queue.js` so the route
   handler only maps options to environment variables.
+- The generator screen has a responsive layout: a 320–460 px settings column, a
+  preview column capped at a readable width with a 9:16 canvas, and a single
+  column below 1080 px. The grid and breakpoints live in `web/app/globals.css`
+  (`generator-shell`, `generator-panel`, `generator-preview*`) because inline
+  styles cannot express media queries.
 - All comments, documentation and UI strings are now in English.
 - `README.md` rewritten around quick start and the documentation index.
 - `npm run start:force` replaces the invalid `start force` script name.
