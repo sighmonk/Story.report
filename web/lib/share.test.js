@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 
 import {
   SHARE_TEXT,
-  buildInstagramStoryLink,
   buildShareText,
   buildXIntentUrl,
   reportFilename,
@@ -26,15 +25,6 @@ describe('buildXIntentUrl', () => {
     const url = buildXIntentUrl({ text: 'hello' });
 
     assert.equal(url, 'https://twitter.com/intent/tweet?text=hello');
-  });
-});
-
-describe('buildInstagramStoryLink', () => {
-  it('uses the instagram-stories scheme', () => {
-    const link = buildInstagramStoryLink();
-
-    assert.ok(link.startsWith('instagram-stories://share'));
-    assert.equal(new URL(link).searchParams.get('source_application'), 'story-report');
   });
 });
 

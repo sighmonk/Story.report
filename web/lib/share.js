@@ -8,8 +8,6 @@
 // site and attach a card for it. The only link in a post is the intent URL.
 export const SHARE_TEXT = 'My month in music, made with Story report';
 
-export const INSTAGRAM_STORY_SCHEME = 'instagram-stories://share';
-
 /**
  * X/Twitter web intent. The report image is not hosted, so the link points at
  * the app instead of the PNG.
@@ -22,12 +20,9 @@ export function buildXIntentUrl({ text = SHARE_TEXT, url }) {
 }
 
 /**
- * Instagram does not offer a public API for story posting; the supported path
- * is opening the app's story share sheet and attaching a saved image.
+ * Instagram has no public API for story posting; the report is handed to it
+ * through the system share sheet from the preview panel.
  */
-export function buildInstagramStoryLink() {
-  return `${INSTAGRAM_STORY_SCHEME}?source_application=story-report`;
-}
 
 /** Download filename for a report, dated so repeated downloads do not clash. */
 export function reportFilename(date = new Date()) {

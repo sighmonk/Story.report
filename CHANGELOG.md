@@ -99,6 +99,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The **📸 Instagram Story** action sends the PNG through the system share sheet
+  instead of opening `instagram-stories://`, which cannot carry an image from a
+  web page, so the app opened without it. Where file sharing is unavailable the
+  PNG is downloaded with the *Add to story* instruction.
 - The word cloud no longer shows "No tags found": an artist without a MusicBrainz
   id is resolved by name (search results include tags), a `429`/`5xx` from
   MusicBrainz puts it on cooldown for the rest of the render instead of retrying
