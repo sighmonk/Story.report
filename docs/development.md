@@ -67,6 +67,7 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex) |
 | `REPORT_TEXT_COLOR_MODE` | `auto`, `light` or `dark` |
 | `REPORT_FOOTER_TEXT` | Footer text (empty hides the footer) |
+| `REPORT_DISPLAY_NAME` | Label in the report header instead of the Last.fm username |
 | `REPORT_MOSAIC_ARTIST_COUNT` | Artists in the mosaic (2–10) |
 | `REPORT_ENABLE_MOSAIC` / `REPORT_ENABLE_STATISTICS` / `REPORT_ENABLE_TOP_ITEMS` / `REPORT_ENABLE_WORDCLOUD` | Module toggles (`false` disables) |
 | `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials |

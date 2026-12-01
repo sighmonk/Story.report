@@ -39,6 +39,8 @@ const REPORT_OVERRIDES = {
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
   enableWordCloud: process.env.REPORT_ENABLE_WORDCLOUD !== 'false',
   textColorMode: process.env.REPORT_TEXT_COLOR_MODE || 'auto',
+  // Optional label shown in the report header instead of the Last.fm username.
+  displayName: process.env.REPORT_DISPLAY_NAME || null,
 };
 
 function ensureGeneratedDirectories() {
@@ -135,6 +137,12 @@ function getTextColor(bgColor, textColorMode = 'auto') {
   const whiteRatio = getContrastRatio(bgColor, 'ffffff');
   const blackRatio = getContrastRatio(bgColor, '000000');
   return whiteRatio >= blackRatio ? 'ffffff' : '000000';
+}
+
+// Escape user-supplied text that is inserted into Typst markup content so it
+// cannot change the template (e.g. a display name containing "#" or "[").
+function escapeTypstMarkup(text) {
+  return String(text).replace(/([\\#$\[\]*_`<>@])/g, '\\$1');
 }
 
 function getDateRange() {
@@ -1063,9 +1071,14 @@ async function fetchAndCacheReport() {
 function buildTemplateData(jsonReport) {
   const { userInfo, listeningData, topTags, topArtistsImages, images, monthRange } = jsonReport;
   const topArtist = listeningData.topArtists[0];
+  // The display name replaces the Last.fm username in the header. It is escaped
+  // because it comes from the user and is inserted into Typst markup.
+  const displayName = REPORT_OVERRIDES.displayName
+    ? escapeTypstMarkup(REPORT_OVERRIDES.displayName.trim())
+    : '';
 
   return {
-    username: userInfo.username,
+    username: displayName || userInfo.username,
     monthlyScrobbles: listeningData.monthlyScrobbles,
     uniqueTracks: listeningData.uniqueTracks,
     uniqueArtists: listeningData.uniqueArtists,
