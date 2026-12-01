@@ -25,22 +25,25 @@ story-report/
 │  └── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
 ├── fonts/                   # bundled TTFs (git-ignored)
 ├── web/
-│  ├── app/                  # App Router: landing page at /
+│  ├── app/                  # App Router
+│  │  ├── page.jsx           # landing page at /
+│  │  └── api/               # route handlers
+│  │     ├── health/route.js
+│  │     └── report-image/route.js
 │  ├── components/           # shared UI (Generator)
 │  ├── public/               # static assets
 │  ├── package.json
 │  ├── lib/
 │  │  └── palette.js         # median-cut color extraction for image presets
-│  └── pages/                # Pages Router: generator page + API routes
-│     ├── app.js             # /app -> <Generator />
+│  └── pages/                # Pages Router (remaining routes)
+│     ├── app.jsx            # /app -> <Generator />
 │     └── api/
 │        ├── generate.js
 │        ├── validate.js     # validates Last.fm credentials
 │        ├── fonts.js        # lists fonts Typst can render
 │        ├── fetch-fonts.js  # triggers the Google Fonts download
 │        ├── report-assets.js
-│        ├── report-images.js
-│        └── report-image.js
+│        └── report-images.js
 └── generated/
    ├── report.typ
    ├── report.png

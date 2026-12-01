@@ -14,12 +14,12 @@
 ├── config.js             # default layout, colors and typography
 ├── example.js            # offline sample render (no Last.fm credentials needed)
 ├── scripts/fetch-fonts.js# downloads the bundled font catalogue into fonts/
-├── web/                  # Next.js app (App Router landing + Pages Router UI)
-│   ├── app/              # landing page (/, App Router)
+├── web/                  # Next.js app (App Router + Pages Router)
+│   ├── app/              # landing page and the first App Router route handlers
 │   ├── components/       # Generator UI
 │   ├── lib/palette.js    # median-cut palette extraction for color presets
-│   └── pages/            # /app generator route + API routes
-│       └── api/          # generate, validate, fonts, report image/assets, health
+│   └── pages/            # /app generator route + remaining API routes
+│       └── api/          # generate, validate, fonts, report assets/images
 ├── docs/                 # documentation (this folder)
 ├── deploy/               # docker-compose example for self-hosting
 └── generated/            # runtime output (git-ignored)

@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `GET /api/health` and `GET /api/report-image` are served by App Router route
+  handlers; the Pages Router versions were removed.
 - All comments, documentation and UI strings are now in English.
 - `README.md` rewritten around quick start and the documentation index.
 - `npm run start:force` replaces the invalid `start force` script name.

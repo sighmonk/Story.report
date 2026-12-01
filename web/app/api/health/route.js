@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
 
+export const dynamic = 'force-dynamic';
+
 function readVersion() {
   try {
     const pkgPath = path.resolve(process.cwd(), '..', 'package.json');
@@ -10,7 +12,9 @@ function readVersion() {
   }
 }
 
-export default function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
-  res.status(200).json({ ok: true, version: readVersion() });
+export async function GET() {
+  return Response.json(
+    { ok: true, version: readVersion() },
+    { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+  );
 }
