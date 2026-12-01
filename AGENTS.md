@@ -95,6 +95,7 @@ deployment, cloudflare-tunnel, faq, roadmap).
 
 5. CI/CD
 - .github/workflows/ci.yml runs the checks above plus a secret scan on every pull request.
+- .github/workflows/pages.yml builds `web-landing/dist` and deploys the landing page to Cloudflare Pages; it is skipped with a notice when the Cloudflare secrets are missing.
 - .github/workflows/cd.yml builds ghcr.io/sighmonk/story.report and deploys to the server on every push to main.
 - main is protected: pull requests and passing `Build & test` and `Secret scan` checks are required.
 
@@ -148,6 +149,8 @@ The web UI communicates with the generator through environment variables:
 - REPORT_LASTFM_USERNAME - Per-run Last.fm username override (falls back to LASTFM_USERNAME)
 - REPORT_LASTFM_API_KEY - Per-run Last.fm API key override (falls back to LASTFM_API_KEY)
 - REPORT_FONTS_DIR - Directory with bundled fonts passed to Typst via --font-path (default: <repo>/fonts)
+- NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
+- NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 
 All overrides are optional; defaults apply if not specified.
 

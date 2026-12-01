@@ -20,6 +20,14 @@ under `web/app/api`, and the generator UI is a single `'use client'` component
 posts overrides to `/api/generate` and streams the PNG back from
 `/api/report-image`; all report logic stays in `index.js`.
 
+### Landing page hosting
+
+The landing page is static, so `npm run landing:export` extracts the prerendered
+`/` page from `web/.next` into `web-landing/dist` for Cloudflare Pages. The
+bundle has no server runtime; `NEXT_PUBLIC_APP_URL` points its buttons at the
+generator that stays behind the tunnel. See
+[cloudflare-tunnel.md](./cloudflare-tunnel.md#split-landing-page-on-cloudflare-pages-app-on-the-tunnel).
+
 ## Project Structure
 
 ```text
@@ -31,8 +39,10 @@ story-report/
 ├── AGENTS.md
 ├── docs/                    # documentation
 ├── scripts/
-│  └── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
+│  ├── fetch-fonts.js        # downloads bundled Google Fonts into fonts/
+│  └── export-landing.js     # static landing bundle for Cloudflare Pages
 ├── fonts/                   # bundled TTFs (git-ignored)
+├── web-landing/dist/        # generated static landing (git-ignored)
 ├── web/
 │  ├── app/                  # App Router (all pages and API routes)
 │  │  ├── page.jsx           # landing page at /

@@ -13,7 +13,10 @@
 ├── index.js              # generator entrypoint (fetch → aggregate → Typst → PNG)
 ├── config.js             # default layout, colors and typography
 ├── example.js            # offline sample render (no Last.fm credentials needed)
-├── scripts/fetch-fonts.js# downloads the bundled font catalogue into fonts/
+├── scripts/
+│   ├── fetch-fonts.js    # downloads the bundled font catalogue into fonts/
+│   └── export-landing.js # extracts the prerendered landing page for Cloudflare Pages
+├── web-landing/dist/     # generated static landing bundle (git-ignored)
 ├── web/                  # Next.js app (App Router only)
 │   ├── app/              # pages (/, /app) and route handlers under api/
 │   ├── components/       # Generator UI (client component)
@@ -49,6 +52,7 @@ Typst but no API credentials.
 | `npm run web` | Start the Next.js UI (landing at `/`, generator at `/app`) |
 | `npm --prefix web test` | Run the `node:test` unit tests for `web/lib` helpers |
 | `npm run fonts` | Download the bundled font catalogue (`-- --force` to refresh) |
+| `npm run landing:export` | Build the static landing bundle in `web-landing/dist` (Cloudflare Pages) |
 | `npm run example` | Render a sample report from local data |
 
 ## Environment variables
@@ -74,6 +78,13 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_ENABLE_MOSAIC` / `REPORT_ENABLE_STATISTICS` / `REPORT_ENABLE_TOP_ITEMS` / `REPORT_ENABLE_WORDCLOUD` | Module toggles (`false` disables) |
 | `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials |
 | `REPORT_FONTS_DIR` | Bundled fonts directory passed to Typst (default `fonts/`) |
+
+Web build-time variables (only for the landing page split):
+
+| Variable | Description |
+| --- | --- |
+| `NEXT_PUBLIC_APP_URL` | Absolute URL of the generator when the landing page is hosted separately; unset links to `/app` on the same origin |
+| `NEXT_PUBLIC_SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute |
 
 ## Conventions
 

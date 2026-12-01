@@ -33,8 +33,9 @@ docker pull ghcr.io/sighmonk/story.report:sha-<commit>
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull requests, pushes to `main` | Installs dependencies, validates every JS file, builds the web app, renders a sample report, runs a secret scan |
+| `.github/workflows/ci.yml` | Pull requests, pushes to `main` | Installs dependencies, validates every JS file, builds the web app, runs the web unit tests, exports the static landing bundle, renders a sample report, runs a secret scan |
 | `.github/workflows/cd.yml` | Pushes to `main` | Builds and pushes the container image, then deploys over SSH and waits for the health endpoint |
+| `.github/workflows/pages.yml` | Pull requests and pushes to `main` that touch the landing page | Builds `web-landing/dist` and deploys it to Cloudflare Pages; skipped with a notice when the Cloudflare secrets are absent |
 | `.github/workflows/codeql.yml` | Push to `main`, weekly | CodeQL analysis for JavaScript/TypeScript |
 
 `main` is protected: pull requests are required, and the `Build & test` and
@@ -50,6 +51,10 @@ Configured under **Settings → Secrets and variables → Actions**:
 | `DEPLOY_USER` | SSH user allowed to run the deploy script |
 | `DEPLOY_SSH_KEY` | Private SSH key (contents of the `.pub` counterpart is in `authorized_keys`) |
 | `TS_OAUTH_CLIENT_ID` / `TS_OAUTH_SECRET` | Tailscale OAuth client tagged `tag:ci` so the runner can join the tailnet |
+| `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` | Optional; enables the Cloudflare Pages deploy of the static landing page (see [cloudflare-tunnel.md](./cloudflare-tunnel.md)) |
+
+Repository **variables** used by the Pages workflow: `APP_URL` (generator origin),
+`SITE_URL` (landing origin) and `PAGES_PROJECT` (Pages project name).
 
 `GITHUB_TOKEN` is used for the registry push — no extra secret is needed for GHCR.
 

@@ -103,9 +103,76 @@ Then generate a report in the browser and confirm the preview PNG loads with
 - If traffic grows, move the container to a VPS or a container platform and keep
   the same tunnel/hostname — see [roadmap.md](./roadmap.md).
 
-## Alternative: static marketing site on Cloudflare Pages
+## Split: landing page on Cloudflare Pages, app on the tunnel
 
-The planned landing page (issues labelled `area: website`) can be a static site on
-Cloudflare Pages, with the **Get Started** button pointing at the tunnel hostname.
-That keeps marketing pages fast and CDN-cached while the generator stays on the
-server.
+The landing page at `/` is static, so it does not need to sit behind the home
+server. The generator (Node.js, Typst, disk writes) stays on the tunnel; the
+marketing page moves to Cloudflare Pages, which adds CDN caching, preview
+deployments and protection from origin downtime:
+
+```text
+landing (Cloudflare Pages)  ->  app (Cloudflare Tunnel -> container)
+```
+
+`npm run landing:export` builds the web app and copies the prerendered `/` page,
+its `_next/static` assets and `web/public` into `web-landing/dist` — a plain
+directory Pages can serve. The API/route handlers are not part of that bundle;
+the page links to the generator through `NEXT_PUBLIC_APP_URL`.
+
+### Repository side (already wired)
+
+| Setting | Where | Purpose |
+| --- | --- | --- |
+| `NEXT_PUBLIC_APP_URL` | repository variable `APP_URL` | Absolute URL of the generator (e.g. `https://app.example.com`); without it the buttons link to `/app` on the same origin |
+| `NEXT_PUBLIC_SITE_URL` | repository variable `SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute |
+| `CLOUDFLARE_API_TOKEN` | repository secret | API token with the **Cloudflare Pages: Edit** permission |
+| `CLOUDFLARE_ACCOUNT_ID` | repository secret | Cloudflare account id |
+| `PAGES_PROJECT` | repository variable | Pages project name (defaults to `story-report-landing`) |
+
+`.github/workflows/pages.yml` builds and exports the landing on every pull
+request and push to `main`. Deployments are skipped with a notice while the two
+secrets are missing, so the workflow never blocks a merge.
+
+### One-time setup (account owner)
+
+1. Put the app behind the tunnel first: `deploy/docker-compose.yml` with the
+   hostname you want to use for the generator (e.g. `app.example.com`).
+2. Create the Pages project: **Workers & Pages → Create → Pages → Direct
+   upload**, name it `story-report-landing` (or set `PAGES_PROJECT`), and set
+   its production branch to `main`.
+3. Create an API token with **Cloudflare Pages: Edit** and add it, with the
+   account id, as the two repository secrets above. Add `APP_URL` and
+   `SITE_URL` as repository variables.
+4. Attach the custom domain (apex or `www`) to the Pages project and keep the
+   `www` ↔ apex redirect consistent. Keep DNS records for the tunnel hostname.
+5. Run the workflow once from the **Actions** tab (`workflow_dispatch`) and
+   check that the **Get Started** button opens the app hostname.
+
+### Pull-request previews
+
+The workflow passes the branch name to `wrangler pages deploy --branch`, so
+non-`main` builds create a Pages *preview* deployment. The preview URL appears in
+the workflow log; add it to a comment on the pull request when reviewing design
+changes. Preview deployments are not required for merging.
+
+### Cache headers
+
+`scripts/export-landing.js` writes a `_headers` file next to the bundle:
+`_next/static/*` is immutable for a year, `index.html` revalidates on every
+request, and the defaults add `X-Content-Type-Options` and `Referrer-Policy`.
+Page rules in Cloudflare are not required.
+
+### Verify the export locally
+
+```bash
+NEXT_PUBLIC_APP_URL=https://app.example.com \
+NEXT_PUBLIC_SITE_URL=https://example.com \
+npm run landing:export
+
+npx wrangler pages dev web-landing/dist    # or: python -m http.server -d web-landing/dist
+```
+
+The script fails if the built page still links to `/app` (a build made without
+`NEXT_PUBLIC_APP_URL`) or if a `/_next/...` file referenced by the HTML was not
+copied.
+
