@@ -1,20 +1,14 @@
-import path from 'path';
-import dotenv from 'dotenv';
-
 export const dynamic = 'force-dynamic';
-
-// Load the repo-root .env so the server-side fallback credentials match
-// what the generator (index.js) uses. Next.js only loads web/.env* by itself.
-dotenv.config({ path: path.resolve(process.cwd(), '..', '.env') });
 
 const API_BASE_URL = 'https://ws.audioscrobbler.com/2.0';
 
 /**
  * Validates Last.fm credentials coming from the web form.
  *
- * POST body: { username?, apiKey? }
- * If a value is omitted, the server-side .env value is used instead
- * (so the user can check whatever is currently configured).
+ * POST body: { username, apiKey } — both required.
+ *
+ * The server deliberately has no fallback to its own .env credentials: this
+ * endpoint is public, so validating the owner's account would leak its name.
  *
  * Returns: { ok: true, user: { username, realname, playcount, country } }
  *       or: { ok: false, error: '...' }
@@ -28,8 +22,8 @@ export async function POST(request) {
   }
 
   const { username, apiKey } = body;
-  const user = (username || process.env.LASTFM_USERNAME || '').trim();
-  const key = (apiKey || process.env.LASTFM_API_KEY || '').trim();
+  const user = (username || '').trim();
+  const key = (apiKey || '').trim();
 
   if (!user || !key) {
     return Response.json(

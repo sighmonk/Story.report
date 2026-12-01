@@ -14,7 +14,9 @@ docker run --rm -p 3000:3000 \
 ```
 
 `generated/` holds the rendered report; mount it if you want the PNG on the
-host. Everything else (fonts, node_modules, `.next`) is inside the image.
+host. Web renders land in `generated/runs/<runId>/` (one directory per browser,
+kept private by an `httpOnly` cookie), CLI runs in `generated/`. Everything else
+(fonts, node_modules, `.next`) is inside the image.
 
 Build arguments allow pinning versions:
 

@@ -37,7 +37,7 @@ const STEPS = [
   {
     n: '1',
     title: 'Connect Last.fm',
-    body: 'Paste your username and API key — optional if the instance has credentials in its environment. Nothing is stored server-side.',
+    body: 'Paste your username and API key — they are used only for your render and the key is never stored on the server.',
   },
   {
     n: '2',

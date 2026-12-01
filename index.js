@@ -13,7 +13,12 @@ dotenv.config();
 const API_KEY = process.env.REPORT_LASTFM_API_KEY || process.env.LASTFM_API_KEY;
 const USERNAME = process.env.REPORT_LASTFM_USERNAME || process.env.LASTFM_USERNAME;
 const API_BASE_URL = 'https://ws.audioscrobbler.com/2.0';
-const GENERATED_DIR = path.join(process.cwd(), 'generated');
+// The web UI runs one render per browser and points this at a private directory
+// (generated/runs/<runId>) so visitors never overwrite or read each other's
+// report. The CLI keeps writing to ./generated.
+const GENERATED_DIR = process.env.REPORT_OUTPUT_DIR
+  ? path.resolve(process.env.REPORT_OUTPUT_DIR)
+  : path.join(process.cwd(), 'generated');
 const GENERATED_ASSETS_DIR = path.join(GENERATED_DIR, 'assets');
 const GENERATED_JSON_FILE = path.join(GENERATED_DIR, 'report.json');
 

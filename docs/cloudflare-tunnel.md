@@ -91,8 +91,9 @@ Then generate a report in the browser and confirm the preview PNG loads with
 - Keep `cloudflared` and the app on `restart: unless-stopped`.
 - Point an uptime monitor at `/api/health`.
 - Back up `/srv/story-report/.env` outside the repository.
-- Watch disk usage: every render writes `generated/report.png` and
-  `generated/assets/*`.
+- Watch disk usage: every web render writes `generated/runs/<runId>/report.png`,
+  `report.json` and `assets/*` (the CLI writes to `generated/`). Run directories
+  are never deleted automatically — prune old ones when the volume grows.
 
 ## Trade-offs
 

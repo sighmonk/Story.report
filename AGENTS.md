@@ -11,7 +11,7 @@ Primary runtime entrypoint:
 - web/app/page.jsx (landing page)
 - web/app/app/page.jsx (generator route with page metadata)
 - web/app/api/health/route.js (health probe)
-- web/app/api/report-image/route.js (preview PNG)
+- web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
 - web/app/api/generate/route.js (spawns index.js through the render queue)
 - web/app/api/validate/route.js (validates Last.fm credentials)
 - web/app/api/fonts/route.js (lists fonts Typst can render)
@@ -19,13 +19,15 @@ Primary runtime entrypoint:
 - web/app/api/report-assets/route.js (serves generated/assets/ to the UI)
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
 - web/components/Generator.jsx (client component, `'use client'`)
+- web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
 - web/lib/render-queue.js (serialized `index.js` runs)
 - web/lib/share.js (share-link helpers: X intent, Instagram deep link, filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 
 Primary output:
-- generated/report.png
+- generated/report.png (CLI)
+- generated/runs/<runId>/report.png (web UI; run id is an httpOnly sr_run cookie)
 
 Documentation lives in docs/ (getting-started, development, architecture,
 deployment, cloudflare-tunnel, faq, roadmap).
@@ -44,9 +46,12 @@ deployment, cloudflare-tunnel, faq, roadmap).
 
 3. Output structure
 - Keep runtime artifacts under generated/.
-- Keep downloaded images under generated/assets/.
+- Keep downloaded images under generated/assets/ (web: generated/runs/<runId>/assets/).
 - Keep Typst source under generated/report.typ.
 - Keep final image under generated/report.png.
+- Web renders never share a directory: /api/generate sets REPORT_OUTPUT_DIR to
+  generated/runs/<runId>/ and every other route resolves the same run id from
+  the sr_run cookie.
 - Compile with --pages 1 flag to export single page.
 
 4. Module system
@@ -114,7 +119,7 @@ When changing visual layout:
 
 When changing the web UI:
 - Edit files under web/app (routes) and web/components (UI).
-- Keep the preview endpoint serving generated/report.png with no-store caching.
+- Keep the preview endpoint serving the caller's generated/runs/<runId>/report.png with no-store caching, and keep returning 404 when the run cookie is missing.
 - Keep new routes and API handlers in the App Router (web/app); do not add a pages/ directory.
 
 ## API notes
@@ -147,8 +152,9 @@ The web UI communicates with the generator through environment variables:
 - REPORT_ENABLE_WORDCLOUD - Enable word cloud
 - REPORT_TEXT_COLOR_MODE - Text color strategy (auto/light/dark)
 - REPORT_LASTFM_USERNAME - Per-run Last.fm username override (falls back to LASTFM_USERNAME)
-- REPORT_LASTFM_API_KEY - Per-run Last.fm API key override (falls back to LASTFM_API_KEY)
+- REPORT_LASTFM_API_KEY - Per-run Last.fm API key override (CLI falls back to LASTFM_API_KEY; the web API always passes the visitor's own key)
 - REPORT_FONTS_DIR - Directory with bundled fonts passed to Typst via --font-path (default: <repo>/fonts)
+- REPORT_OUTPUT_DIR - Output directory for one run (default: <repo>/generated); the web UI sets generated/runs/<runId>
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 
@@ -156,7 +162,9 @@ All overrides are optional; defaults apply if not specified.
 
 The web UI exposes username + API key inputs (with a link to
 https://www.last.fm/api/account/create). `web/app/api/validate/route.js` checks them
-via the Last.fm `user.getInfo` method before generation.
+via the Last.fm `user.getInfo` method before generation. Both fields are always
+required by the API — a public deployment must never fall back to the instance
+`.env` credentials.
 
 ## Fonts
 

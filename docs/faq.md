@@ -55,10 +55,19 @@ npm run web
 Then open the local Next.js app in the browser.
 
 ### Where does the preview image come from?
-The image preview is streamed from `/api/report-image` inside the Next.js app and points to `generated/report.png`.
+The image preview is streamed from `/api/report-image` and points to the PNG of
+the caller's own run, `generated/runs/<runId>/report.png`. The run id lives in an
+`httpOnly` cookie (`sr_run`), so another visitor's report is never served: a
+request without the cookie gets `404`.
 
 ### Where are my Last.fm username and API key stored?
-Only in your browser, and only if **Remember in this browser** is ticked — they are saved in `localStorage` under `storyreport.lastfm-creds` so you don't have to retype them. Untick the box to erase them. They are never persisted on the server; leaving the fields empty makes the generator fall back to `LASTFM_USERNAME` / `LASTFM_API_KEY` from `.env`.
+They are kept in this browser only, and only if **Remember in this browser** is
+ticked (opt-in, unticked by default) — saved in `localStorage` under
+`storyreport.lastfm-creds.v2`. Untick the box to erase them. An older key
+(`storyreport.lastfm-creds`) is deleted automatically on load. The API key is
+never written to disk on the server: it is passed to one render and discarded.
+Both fields are required — the public API does not fall back to the instance's
+`.env`.
 
 ### How do I copy or download the finished image?
 In the **Preview** panel use **📋 Copy** to copy the PNG to the clipboard or **⬇️ Download** to download it. Both buttons become active as soon as a report has been generated. Copying an image requires a secure context (HTTPS or `localhost`) — on plain HTTP over a LAN IP use **Download** instead.
