@@ -4,7 +4,9 @@
  * these functions stay testable under `node --test`.
  */
 
-export const SHARE_TEXT = 'My month in music, visualised with Story.report';
+// No domain-shaped token: X would autolink "Story.report" to a third-party
+// site and attach a card for it. The only link in a post is the intent URL.
+export const SHARE_TEXT = 'My month in music, made with Story report';
 
 export const INSTAGRAM_STORY_SCHEME = 'instagram-stories://share';
 
@@ -32,8 +34,19 @@ export function reportFilename(date = new Date()) {
   return `story-report-${date.toISOString().slice(0, 10)}.png`;
 }
 
+/**
+ * Display names are free text, so one shaped like a domain ("Story.report")
+ * would be autolinked the same way. Break the dot so the token stays plain.
+ */
+function neutraliseDomains(value) {
+  return value
+    .replace(/([a-z0-9-]+)\.(?=[a-z]{2,}\b)/gi, '$1 ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Share text, optionally prefixed with the report's display name. */
 export function buildShareText({ displayName } = {}) {
-  const name = (displayName || '').trim();
+  const name = neutraliseDomains(displayName || '');
   return name ? `${name} — ${SHARE_TEXT.charAt(0).toLowerCase()}${SHARE_TEXT.slice(1)}` : SHARE_TEXT;
 }
