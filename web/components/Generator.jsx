@@ -838,8 +838,14 @@ export default function Generator() {
         <a href="/" style={{ fontSize: '13px', color: '#8a8a8a', textDecoration: 'none' }}>
           ← Back to overview
         </a>
-        <h1 style={{ marginTop: '8px', marginBottom: '16px', fontSize: '28px', fontWeight: '600' }}>
-          📊 Story.report
+        <h1 style={{ marginTop: '8px', marginBottom: '16px' }}>
+          <img
+            src="/brand/wordmark.svg"
+            alt="Story.report"
+            width="300"
+            height="44"
+            style={{ display: 'block', height: '30px', width: 'auto' }}
+          />
         </h1>
 
         <div style={formStyle}>

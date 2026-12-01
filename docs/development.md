@@ -23,7 +23,7 @@
 │   └── export-landing.js # extracts the prerendered landing page for Cloudflare Pages
 ├── web-landing/dist/     # generated static landing bundle (git-ignored)
 ├── web/                  # Next.js app (App Router only)
-│   ├── app/              # pages (/, /app) and route handlers under api/
+│   ├── app/              # pages (/, /app), favicon (icon.svg) and route handlers under api/
 │   ├── components/       # Generator UI (client component)
 │   ├── lib/
 │   │   ├── palette.js    # median-cut palette extraction for color presets
@@ -32,11 +32,27 @@
 │   │   ├── runs.js       # sr_run cookie <-> generated/runs/<runId>/
 │   │   ├── storage.js    # resolves run artefacts by run id (local driver)
 │   │   └── share.js      # share-link helpers (X intent, Instagram deep link)
-│   └── public/           # static assets
+│   └── public/
+│       └── brand/        # hand-written logo SVGs: mark, mono mark, wordmark
 ├── docs/                 # documentation (this folder)
 ├── deploy/               # docker-compose example for self-hosting
 └── generated/            # runtime output (git-ignored)
 ```
+
+## Brand assets
+
+The logo is hand-written SVG — no embedded raster, no font references and no
+`<text>`: the letterforms are paths, so the name is not selectable text.
+
+| File | Used by |
+| --- | --- |
+| `web/public/brand/mark.svg` | `README.md`, `docs/README.md` and anywhere a square app mark is needed. Dark plate with a cream "s.r" monogram and a cyan dot, so it reads on `#0f0f0f` and on `#f4f1ea`. |
+| `web/public/brand/mark-mono.svg` | One-colour variant drawn with `currentColor`. No plate, so it inherits the surrounding text colour on light or dark backgrounds. |
+| `web/public/brand/wordmark.svg` | Lock-up (mark + outlined "Story.report") used by the landing nav, the landing footer and the generator header. Cream on purpose: it is only used on the dark UI. |
+| `web/app/icon.svg` | App Router favicon convention — Next.js serves it as `/icon.svg`, no `<link rel="icon">` needed. |
+
+`npm run landing:export` copies `web/public` into `web-landing/dist`, so the
+`brand/` files ship with the static landing bundle.
 
 ## First run
 

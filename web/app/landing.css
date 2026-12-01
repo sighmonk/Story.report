@@ -35,23 +35,18 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
   text-decoration: none;
-  font-size: 17px;
 }
 
-.brand-mark {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  background: linear-gradient(140deg, var(--cyan), var(--sand));
-  box-shadow: 0 0 18px rgba(0, 217, 255, 0.45);
+/* Outlined lock-up from web/public/brand/wordmark.svg (300x44). */
+.brand-wordmark {
+  display: block;
+  height: 30px;
+  width: auto;
 }
 
-.brand-small {
-  font-size: 14px;
-  color: var(--muted);
+.brand-wordmark-small {
+  height: 20px;
 }
 
 .nav-links {
@@ -626,6 +621,10 @@
 
   .nav-links {
     display: none;
+  }
+
+  .brand-wordmark {
+    height: 24px;
   }
 
   .footer-note {

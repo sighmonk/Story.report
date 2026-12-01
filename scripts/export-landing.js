@@ -47,6 +47,17 @@ if (fs.existsSync(publicDir)) {
   fs.cpSync(publicDir, outDir, { recursive: true });
 }
 
+// The App Router turns web/app/icon.svg into the /icon.svg route and the build
+// stores it as a hashed file in _next/static/media. A static host has no route
+// handler, so publish a copy where the <link rel="icon"> points.
+const mediaDir = path.join(staticDir, 'media');
+const iconFile = fs.existsSync(mediaDir)
+  ? fs.readdirSync(mediaDir).find((name) => /^icon\..*\.svg$/.test(name))
+  : undefined;
+if (iconFile) {
+  fs.copyFileSync(path.join(mediaDir, iconFile), path.join(outDir, 'icon.svg'));
+}
+
 // The prerendered HTML addresses assets with absolute /_next/... paths. Fail
 // loudly if a referenced file is missing, so a change in the build output layout
 // cannot silently ship a broken page.

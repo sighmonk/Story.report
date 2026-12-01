@@ -1,5 +1,7 @@
 # Documentation
 
+<img src="../web/public/brand/mark.svg" alt="Story.report logo" width="56" height="56" />
+
 Everything you need to run, extend and deploy Story.report.
 
 | Document | What it covers |
