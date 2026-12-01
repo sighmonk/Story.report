@@ -163,7 +163,7 @@ story-report/
 │  │     ├── report-image/route.js
 │  │     ├── report-assets/route.js
 │  │     └── report-images/route.js
-│  ├── components/           # shared UI (Generator, ColorField picker, progress panel, icons.jsx)
+│  ├── components/           # shared UI (Generator, MonthPicker, ColorField, RenderProgress, icons.jsx)
 │  ├── public/               # static assets
 │  ├── package.json
 │  └── lib/
@@ -171,6 +171,8 @@ story-report/
 │     ├── generate.js        # cache-vs-force decision for /api/generate
 │     ├── generate-response.js # interprets ok / superseded / error responses
 │     ├── generator-form.js  # Enter-to-check predicate for the account fields
+│     ├── layout.js          # validated sr_layout_v1 (last look per period)
+│     ├── months.js          # month tiles and whole-month ranges
 │     ├── render-phase.js    # render phase machine, elapsed time, queue hints
 │     ├── report-image.js    # resolves only when the rendered PNG loads
 │     ├── render-queue.js    # FIFO render queue with concurrency and timeout
