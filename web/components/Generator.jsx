@@ -19,6 +19,8 @@ import {
 } from '../lib/render-phase';
 import { waitForReportImage } from '../lib/report-image';
 import RenderProgress from './RenderProgress';
+import MiniPreview from './MiniPreview';
+import ImportNote from './ImportNote';
 import SiteFooter from './SiteFooter';
 import Turnstile from './Turnstile';
 import {
@@ -327,6 +329,8 @@ export default function Generator({ cachedMonths = [] }) {
   // render of this page). A different signature means the preview is stale.
   const renderedDataRef = useRef(null);
   const pendingDataChangeRef = useRef(false);
+  // The real preview column, so the phone mini-card hides while it is on screen.
+  const previewRef = useRef(null);
 
   // Username of the selected source; each source keeps its own value so
   // switching back and forth does not mix identities.
@@ -1355,16 +1359,6 @@ export default function Generator({ cachedMonths = [] }) {
                 >
                   Create a Last.fm API key
                   <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
-                </a>{' '}
-                ·{' '}
-                <a
-                  href="https://listenbrainz.org/settings/import/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={noteLinkStyle}
-                >
-                  Import your Last.fm history into ListenBrainz
-                  <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
                 </a>
               </div>
             </div>
@@ -1390,6 +1384,8 @@ export default function Generator({ cachedMonths = [] }) {
                 );
               })}
             </div>
+
+            <ImportNote />
 
             <label style={labelStyle}>
               <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
@@ -1891,7 +1887,7 @@ export default function Generator({ cachedMonths = [] }) {
       </div>
 
       {/* Preview panel (right side, 50% width) */}
-      <div className="generator-preview">
+      <div className="generator-preview" ref={previewRef}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <h2 style={{ margin: 0, fontSize: '14px', fontWeight: '600', color: '#aaa', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
@@ -2053,6 +2049,13 @@ export default function Generator({ cachedMonths = [] }) {
         </div>
       </div>
     </div>
+    <MiniPreview
+      phase={phase}
+      elapsedMs={elapsedMs}
+      imageUrl={imageUrl}
+      error={status?.tone === 'error' ? status.text : ''}
+      previewRef={previewRef}
+    />
     <SiteFooter compact />
     </>
   );

@@ -53,9 +53,11 @@ LISTENBRAINZ_USERNAME=your_username
 ```
 
 Create a ListenBrainz account at <https://listenbrainz.org>. If your history is
-only on Last.fm, import it once from
-<https://listenbrainz.org/settings/import/> — the report is built from
-ListenBrainz listens.
+only on Last.fm — or on Spotify, which does not expose its full history through
+an API — import it once from <https://listenbrainz.org/settings/import/>: the
+report is built from ListenBrainz listens. See
+[How do I import my listening history?](faq.md#how-do-i-import-my-listening-history)
+for the Last.fm and Spotify routes.
 
 ### Legacy: Last.fm
 

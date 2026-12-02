@@ -18,6 +18,38 @@ Yes. Import your history into ListenBrainz once at
 both). The report is built from ListenBrainz listens, so nothing is read from
 Last.fm.
 
+### How do I import my listening history?
+The monthly report and the yearly wrapped deck both read ListenBrainz listens,
+so import once and keep scrobbling there.
+
+**From Last.fm**
+
+1. Create or sign in to a ListenBrainz account at
+   <https://listenbrainz.org>. (A Last.fm account with a Pro API key also still
+   works as a legacy source, without an import.)
+2. Open <https://listenbrainz.org/settings/import/>, choose **Last.fm**, enter
+   your Last.fm username and start the import.
+3. Wait for it to finish — a year of scrobbles can take a while — then render
+   the report or the deck. A full year is required for a useful `/wrapped`
+   deck.
+
+**From Spotify**
+
+Spotify's API does not expose a listener's full history, so there are two
+supported routes plus a third if you already scrobble:
+
+- **Connect Spotify in ListenBrainz** — open the ListenBrainz import page and
+  follow the Spotify authorization flow. A verified MetaBrainz email is
+  required.
+- **Extended Streaming History** — in Spotify open *Account → Privacy settings →
+  Download your data → Extended streaming history*, then upload the JSON files
+  on the ListenBrainz import page.
+- **Via Last.fm** — if Spotify already scrobbles to your Last.fm account, use
+  the Last.fm route above.
+
+Pick one source: importing the same history from both Last.fm and Spotify
+creates duplicate listens.
+
 ### Where does each part of the report come from?
 - listens, top artists/albums/tracks: ListenBrainz `/1/user/{user}/listens`
 - lifetime listen count: `/1/user/{user}/listen-count`
