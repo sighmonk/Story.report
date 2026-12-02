@@ -317,6 +317,20 @@ typst compile template.typ.example out.png
 - `REPORT_ENABLE_STATISTICS` - Enable/disable statistics module (default: true)
 - `REPORT_ENABLE_TOP_ITEMS` - Enable/disable top items section (default: true)
 - `REPORT_ENABLE_WORDCLOUD` - Enable/disable word cloud (default: true)
+- `REPORT_ENABLE_BUSIEST_DAY` - Busiest/quietest day cards (default: false)
+- `REPORT_ENABLE_RHYTHM` - Plays-by-hour strip (default: false)
+- `REPORT_ENABLE_WEEKDAY` - Plays-by-weekday strip (default: false)
+- `REPORT_ENABLE_STREAK` - Longest streak card (default: false)
+- `REPORT_ENABLE_GENRE_BARS` - Top genres as bars; replaces the cloud (default: false)
+- `REPORT_ENABLE_CONCENTRATION` - Share of plays held by the top 5 artists (default: false)
+
+The optional modules are compact so the report stays a single 1080×1920 sheet:
+the three insight cards share one row, the hour and weekday strips share one
+row, and genre bars replace the tag cloud instead of stacking below it. As soon
+as one module is enabled, the top-item artwork shrinks to 112 pt and the cloud
+is capped at 140 pt; from the second module the artist mosaic also shrinks to one
+row of four artists. Each aggregate is computed once in `lib/rhythm.js`, stored in
+`report.json`, and reused by `/stats`.
 - `REPORT_TEXT_COLOR_MODE` - Text color mode: 'auto' (default), 'light', 'dark'
 - `REPORT_TIME_UNITS` - Listening-time unit: 'auto' (default, days + hours), 'hours', 'minutes'
 - `REPORT_USERNAME` / `REPORT_API_KEY` - Credentials used for a single run. The
