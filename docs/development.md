@@ -94,7 +94,7 @@ Optional overrides (the web UI sets them per run):
 
 | Variable | Description |
 | --- | --- |
-| `REPORT_DATE_FROM` / `REPORT_DATE_TO` | Custom range, ISO `YYYY-MM-DD` |
+| `REPORT_DATE_FROM` / `REPORT_DATE_TO` | Custom range, ISO `YYYY-MM-DD`, interpreted in local time |
 | `REPORT_FONT` / `REPORT_FONT_SECONDARY` | Primary / secondary font family |
 | `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex) |
 | `REPORT_TEXT_COLOR_MODE` | `auto`, `light` or `dark` |

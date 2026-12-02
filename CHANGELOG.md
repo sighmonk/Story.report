@@ -225,6 +225,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Custom date ranges are parsed in local time.** `REPORT_DATE_FROM` /
+  `REPORT_DATE_TO` (the month tiles, multi-tile ranges and the Advanced inputs in
+  the web UI, plus the CLI) used to be parsed as UTC, so east of UTC the window
+  and the printed label drifted into the following month (`01 Oct - 01 Nov` for
+  October) and the first hours of the month were dropped. Both boundaries are now
+  built with local midnight and an invalid override falls back to the previous
+  full calendar month with a warning (`lib/date-range.js`).
 - **Check & Generate** now renders on the first press. A request that the render
   queue answers with `superseded` (a newer request for the same run replaced the
   pending job) is treated as "another render is in flight" instead of success, so

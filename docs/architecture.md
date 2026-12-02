@@ -310,7 +310,7 @@ typst compile template.typ.example out.png
 - `REPORT_ACCENT` - Accent color hex (e.g., '#e8d5a3')
 - `REPORT_FOOTER_TEXT` - Custom footer text
 - `REPORT_DISPLAY_NAME` - Label shown in the report header instead of the Last.fm username
-- `REPORT_DATE_FROM` - Start date for custom range (ISO format: YYYY-MM-DD)
+- `REPORT_DATE_FROM` - Start date for custom range (ISO format: YYYY-MM-DD, local time)
 - `REPORT_DATE_TO` - End date for custom range (ISO format: YYYY-MM-DD)
 - `REPORT_MOSAIC_ARTIST_COUNT` - Number of artists in mosaic (2-10, default: 10)
 - `REPORT_ENABLE_MOSAIC` - Enable/disable top artists mosaic (default: true)
