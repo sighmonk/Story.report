@@ -46,9 +46,9 @@ The logo is hand-written SVG — no embedded raster, no font references and no
 
 | File | Used by |
 | --- | --- |
-| `web/public/brand/mark.svg` | `README.md`, `docs/README.md` and anywhere a square app mark is needed. Dark plate with a cream "s.r" monogram and a cyan dot, so it reads on `#0f0f0f` and on `#f4f1ea`. |
-| `web/public/brand/mark-mono.svg` | One-colour variant drawn with `currentColor`. No plate, so it inherits the surrounding text colour on light or dark backgrounds. |
-| `web/public/brand/wordmark.svg` | Lock-up (mark + outlined "Story.report") used by the landing nav, the landing footer and the generator header. Cream on purpose: it is only used on the dark UI. |
+| `web/public/brand/mark.svg` | `README.md`, `docs/README.md` and anywhere a square app mark is needed. Dark plate with a cream "s.r" monogram, a softer "r" shoulder and a cyan record (filled centre plus a thin ring) instead of a plain dot, so it reads on `#0f0f0f` and on `#f4f1ea`. |
+| `web/public/brand/mark-mono.svg` | One-colour variant drawn with `currentColor`. No plate, so it inherits the surrounding text colour on light or dark backgrounds (inline it, or wrap it in an element with a colour, when `currentColor` must follow the UI). |
+| `web/public/brand/wordmark.svg` | Lock-up (mark + outlined "Story.report") used by the landing nav, the landing footer and the generator header. The "o" of "Story" is drawn as a vinyl record (two rings and a cyan centre hole) for the music cue, at the same outer diameter as the other lowercase letters. Cream on purpose: it is only used on the dark UI. |
 | `web/app/icon.svg` | App Router favicon convention — Next.js serves it as `/icon.svg`, no `<link rel="icon">` needed. |
 
 `npm run landing:export` copies `web/public` into `web-landing/dist`, so the

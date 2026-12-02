@@ -170,6 +170,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Brand refresh** for the mark and the wordmark: the "r" got a rounder shoulder,
+  the accent dot became a small cyan record (filled centre plus a thin ring) and
+  the "o" of "Story" in `wordmark.svg` is now a vinyl record with the same outer
+  diameter, so the letter spacing is unchanged. The monogram and the favicon keep
+  the same geometry; every file stays paths-only and under 2 KB.
+
 - The web UI uses one hand-written inline SVG icon set
   (`web/components/icons.jsx`) instead of emoji: `Copy`, `Download`, `Share`,
   `Instagram`, `X`, `Refresh`, `Search`, `Check`, `Eye`/`EyeOff`, `Mic`, `Disc`,
