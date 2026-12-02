@@ -106,6 +106,16 @@ describe('validateReportInput', () => {
     assert.match(validateReportInput({ textColorMode: 'neon' }).error, /textColorMode/);
   });
 
+  it('bounds the tag cloud size to 1…50 words', () => {
+    assert.equal(validateReportInput({ wordCloudTagCount: 30 }).body.wordCloudTagCount, 30);
+    assert.equal(validateReportInput({ wordCloudTagCount: 1 }).body.wordCloudTagCount, 1);
+    assert.equal(validateReportInput({ wordCloudTagCount: 50 }).body.wordCloudTagCount, 50);
+    assert.match(validateReportInput({ wordCloudTagCount: 0 }).error, /between 1 and 50/);
+    assert.match(validateReportInput({ wordCloudTagCount: 51 }).error, /between 1 and 50/);
+    assert.match(validateReportInput({ wordCloudTagCount: 12.5 }).error, /whole number/);
+    assert.equal(validateReportInput({}).body.wordCloudTagCount, undefined);
+  });
+
   it('bounds display name and footer lengths', () => {
     assert.match(validateReportInput({ displayName: 'a'.repeat(41) }).error, /displayName/);
     assert.match(validateReportInput({ footer: 'a'.repeat(121) }).error, /footer/);

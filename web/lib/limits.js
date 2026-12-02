@@ -12,6 +12,7 @@ export const FIELD_LIMITS = {
   font: 80,
   date: 10,
   mosaicArtistCount: { min: 2, max: 10 },
+  wordCloudTagCount: { min: 1, max: 50 },
 };
 
 export const TEXT_COLOR_MODES = ['auto', 'light', 'dark'];
@@ -102,6 +103,16 @@ function checkText(value, name, maxLength, { required = false } = {}) {
   return { ok: true, value: trimmed };
 }
 
+// Optional integer field inside a closed range; an omitted value stays unset.
+function checkCount(value, name, { min, max }) {
+  if (value === undefined || value === null || value === '') return { ok: true, value: undefined };
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < min || count > max) {
+    return error(`${name} must be a whole number between ${min} and ${max}.`);
+  }
+  return { ok: true, value: count };
+}
+
 function checkHex(value, name) {
   if (value === undefined || value === null || value === '') return { ok: true, value: '' };
   if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) {
@@ -177,13 +188,10 @@ export function validateReportInput(body) {
   out.from = from.value;
   out.to = to.value;
 
-  if (body.mosaicArtistCount !== undefined && body.mosaicArtistCount !== null && body.mosaicArtistCount !== '') {
-    const count = Number(body.mosaicArtistCount);
-    const { min, max } = FIELD_LIMITS.mosaicArtistCount;
-    if (!Number.isInteger(count) || count < min || count > max) {
-      return error(`mosaicArtistCount must be a whole number between ${min} and ${max}.`);
-    }
-    out.mosaicArtistCount = count;
+  for (const name of ['mosaicArtistCount', 'wordCloudTagCount']) {
+    const result = checkCount(body[name], name, FIELD_LIMITS[name]);
+    if (!result.ok) return result;
+    if (result.value !== undefined) out[name] = result.value;
   }
 
   if (body.textColorMode !== undefined && body.textColorMode !== null && body.textColorMode !== '') {

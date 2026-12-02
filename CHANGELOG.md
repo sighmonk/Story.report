@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Tag cloud word count.** `REPORT_WORDCLOUD_TAG_COUNT` (and a sidebar slider
+  visible only while *Word Cloud* is on) draws 1–50 words, default 30, instead
+  of the fixed 20. The font range shrinks as the cloud grows, the ListenBrainz
+  tag pool now samples 40 artists, and with optional insight modules on the
+  cloud stays capped at 20 words so the report still fits one page
+  (`lib/wordcloud.js`, `web/lib/limits.js`, `web/lib/layout.js`).
+- **The mosaic count control only appears with the mosaic.** Unchecking *Top
+  Artists Mosaic* hides the artist-count select (and the word-count slider hides
+  with its module) instead of leaving a disabled control in the form; the chosen
+  values are remembered for when the module comes back.
 - **Six optional report modules**, off by default so existing reports are
   unchanged: `REPORT_ENABLE_BUSIEST_DAY` (busiest and quietest active day),
   `REPORT_ENABLE_STREAK` (longest run of days with a play),

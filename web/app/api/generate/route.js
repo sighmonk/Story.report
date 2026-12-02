@@ -69,7 +69,7 @@ export async function POST(request) {
 
   const user = account.body.username;
   const key = account.body.apiKey;
-  const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, textColorMode, displayName } = report.body;
+  const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, wordCloudTagCount, textColorMode, displayName } = report.body;
   const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, timeUnits } = body;
   const {
     enableBusiestDay,
@@ -123,6 +123,7 @@ export async function POST(request) {
   if (from) env.REPORT_DATE_FROM = from;
   if (to) env.REPORT_DATE_TO = to;
   if (mosaicArtistCount) env.REPORT_MOSAIC_ARTIST_COUNT = String(mosaicArtistCount);
+  if (wordCloudTagCount) env.REPORT_WORDCLOUD_TAG_COUNT = String(wordCloudTagCount);
   if (enableMosaic !== undefined) env.REPORT_ENABLE_MOSAIC = String(enableMosaic);
   if (enableStatistics !== undefined) env.REPORT_ENABLE_STATISTICS = String(enableStatistics);
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);
