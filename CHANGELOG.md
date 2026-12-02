@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Listening-time unit** for the report. `REPORT_TIME_UNITS` (and a sidebar
+  select) chooses **auto** (the existing `3 days, 21 hours` wording), **hours**
+  (`1 234 h`, one decimal below ten) or **minutes** (`74 040 min`). The value is
+  the sum of `durationMs` when the provider supplies track durations and falls
+  back to 3.5 minutes per listen otherwise; the image appends a small *estimated*
+  label only for the part that was assumed (`lib/duration.js`).
 - **Yearly wrapped** (`/wrapped`): a deck of seven 1080×1920 slides for a whole
   year — overview, top artists, top albums, top tracks, genres, rhythm
   (busiest month, longest streak, peak hour, 12-month strip) and a closing card.

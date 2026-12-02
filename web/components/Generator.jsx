@@ -266,6 +266,7 @@ export default function Generator({ cachedMonths = [] }) {
   const [enableTopItems, setEnableTopItems] = useState(true);
   const [enableWordCloud, setEnableWordCloud] = useState(true);
   const [textColorMode, setTextColorMode] = useState('auto');
+  const [timeUnits, setTimeUnits] = useState('auto');
   // Data source and per-source account. ListenBrainz needs a username only;
   // Last.fm needs a username plus a Pro-backed API key.
   const [source, setSource] = useState('listenbrainz');
@@ -342,7 +343,7 @@ export default function Generator({ cachedMonths = [] }) {
         clearTimeout(autoGenerateTimeoutRef.current);
       }
     };
-  }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode]);
+  }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits]);
 
   // Elapsed timer and hint rotation for the progress panel. Both stop as soon
   // as the phase leaves the busy states, so an idle page never re-renders.
@@ -422,6 +423,7 @@ export default function Generator({ cachedMonths = [] }) {
     if (typeof saved.enableTopItems === 'boolean') setEnableTopItems(saved.enableTopItems);
     if (typeof saved.enableWordCloud === 'boolean') setEnableWordCloud(saved.enableWordCloud);
     if (saved.textColorMode) setTextColorMode(saved.textColorMode);
+    if (saved.timeUnits) setTimeUnits(saved.timeUnits);
     if (typeof saved.customDateRange === 'boolean') setCustomDateRange(saved.customDateRange);
     setFrom(saved.from || '');
     setTo(saved.to || '');
@@ -483,6 +485,7 @@ export default function Generator({ cachedMonths = [] }) {
     setEnableTopItems(true);
     setEnableWordCloud(true);
     setTextColorMode('auto');
+    setTimeUnits('auto');
     setCustomDateRange(false);
     setFrom('');
     setTo('');
@@ -719,6 +722,7 @@ export default function Generator({ cachedMonths = [] }) {
           enableTopItems,
           enableWordCloud,
           textColorMode,
+          timeUnits,
           source,
           username: username.trim(),
           apiKey: source === 'lastfm' ? apiKey.trim() : '',
@@ -776,6 +780,7 @@ export default function Generator({ cachedMonths = [] }) {
         enableTopItems,
         enableWordCloud,
         textColorMode,
+        timeUnits,
         customDateRange,
         from: customDateRange ? from : '',
         to: customDateRange ? to : '',
@@ -1634,6 +1639,16 @@ export default function Generator({ cachedMonths = [] }) {
               Reset look
             </button>
           </div>
+
+          {/* Listening time unit */}
+          <label style={labelStyle}>
+            <span style={labelTextStyle}>Listening Time</span>
+            <select value={timeUnits} onChange={(e) => setTimeUnits(e.target.value)} style={selectStyle}>
+              <option value="auto">Auto (days + hours)</option>
+              <option value="hours">Hours</option>
+              <option value="minutes">Minutes</option>
+            </select>
+          </label>
 
           {/* Text color mode */}
           <label style={labelStyle}>

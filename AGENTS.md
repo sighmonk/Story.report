@@ -218,6 +218,7 @@ The web UI communicates with the generator through environment variables:
 - REPORT_ENABLE_TOP_ITEMS - Enable top items section
 - REPORT_ENABLE_WORDCLOUD - Enable word cloud
 - REPORT_TEXT_COLOR_MODE - Text color strategy (auto/light/dark)
+- REPORT_TIME_UNITS - Listening-time unit: auto (days + hours), hours, minutes
 - REPORT_SOURCE - Source adapter: `listenbrainz` (default) or `lastfm`
 - LISTENBRAINZ_USERNAME - ListenBrainz username used by the CLI for the default source
 - REPORT_USERNAME - Per-run username override for the configured source
