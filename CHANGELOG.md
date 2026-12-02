@@ -300,6 +300,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The landing showcase shows artwork that matches its labels.** The showcase
+  used to reuse whatever portraits the last real report left in
+  `generated/assets/`, so mosaic tiles and top-artist/album/track thumbnails
+  showed real artists and covers next to invented names (and could repeat a
+  tile). `scripts/showcase/artwork.mjs` now generates one deterministic abstract
+  SVG per fictional artist, album and track from the name hash: every tile is
+  unique, each picture belongs to its label, the committed WebPs are rebuilt and
+  the workflow no longer needs a prior real render
+  (`web/public/showcase/README.md`).
 - **The landing gallery keeps its cards in line.** The three "Same month, your
   look" images now share the 9:16 source aspect ratio instead of flexing with
   their caption, so a caption that wraps can no longer shift one image above the
