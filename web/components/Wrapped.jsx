@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+
+import { wrappedYearHref } from '../lib/wrapped';
 
 const yearSelectStyle = {
   background: '#1b1b1b',
@@ -47,17 +49,29 @@ export default function Wrapped({ initialYear, years, slides }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
 
+  // The URL drives the server-resolved year (and therefore the slides), so the
+  // select follows it when the visitor navigates back or follows a shared link.
+  useEffect(() => {
+    setYear(initialYear);
+  }, [initialYear]);
+
+  function selectYear(nextYear) {
+    setYear(nextYear);
+    router.replace(wrappedYearHref(nextYear), { scroll: false });
+  }
+
   async function generate(event) {
     event.preventDefault();
     if (busy || !username.trim()) return;
+    const renderYear = year;
     setBusy(true);
-    setStatus({ tone: 'progress', text: `Rendering ${year}… This can take a minute.` });
+    setStatus({ tone: 'progress', text: `Rendering ${renderYear}… This can take a minute.` });
     try {
       const response = await fetch('/api/wrapped', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          year,
+          year: renderYear,
           source,
           username: username.trim(),
           apiKey: source === 'lastfm' ? apiKey.trim() : '',
@@ -71,8 +85,14 @@ export default function Wrapped({ initialYear, years, slides }) {
         });
         return;
       }
-      setStatus({ tone: 'success', text: `${year} is ready — ${data.slides} slides.` });
-      router.refresh();
+      setStatus({ tone: 'success', text: `${renderYear} is ready — ${data.slides} slides.` });
+      // The slide list is resolved on the server from the URL, so the freshly
+      // rendered year must become the URL's year before the deck can appear.
+      if (renderYear === initialYear) {
+        router.refresh();
+      } else {
+        router.replace(wrappedYearHref(renderYear), { scroll: false });
+      }
     } catch (error) {
       setStatus({ tone: 'error', text: error.message });
     } finally {
@@ -80,15 +100,24 @@ export default function Wrapped({ initialYear, years, slides }) {
     }
   }
 
-  // A deck for another year in this browser is not loaded until it is rendered;
-  // the slides prop always belongs to the year the server resolved.
+  // The `slides` prop always belongs to the year the server resolved from the
+  // URL, so it is only safe to show once the select agrees with that year.
   const hasSlides = slides.length > 0 && year === initialYear;
 
   return (
     <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '40px 20px 20px' }}>
-      <a href="/app" style={{ color: '#8a8a8a', fontSize: '13px', textDecoration: 'none' }}>
-        ← Back to the generator
-      </a>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+        <a
+          href="/"
+          aria-label="Back to story.report"
+          style={{ color: '#8a8a8a', fontSize: '13px', textDecoration: 'none' }}
+        >
+          ← Back to story.report
+        </a>
+        <a href="/app" style={{ ...linkButtonStyle, padding: '5px 10px' }}>
+          Story generator
+        </a>
+      </div>
       <h1 style={{ fontSize: 'clamp(28px, 5vw, 42px)', margin: '16px 0 8px' }}>
         Yearly wrapped
       </h1>
@@ -111,7 +140,7 @@ export default function Wrapped({ initialYear, years, slides }) {
           Year
           <select
             value={year}
-            onChange={(event) => setYear(Number(event.target.value))}
+            onChange={(event) => selectYear(Number(event.target.value))}
             style={yearSelectStyle}
           >
             {years.map((option) => (

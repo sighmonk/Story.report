@@ -274,6 +274,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The yearly wrapped page follows its URL.** `/wrapped` now opens on the
+  current year instead of the previous one, the back link returns to the website
+  with the monthly generator offered next to it, and a successful render of any
+  year writes `?year=<year>` before refreshing, so the slide grid and download
+  links appear instead of "No <year> deck in this browser yet". The year
+  resolution lives in `web/lib/wrapped.js` with unit tests.
 - **Custom date ranges are parsed in local time.** `REPORT_DATE_FROM` /
   `REPORT_DATE_TO` (the month tiles, multi-tile ranges and the Advanced inputs in
   the web UI, plus the CLI) used to be parsed as UTC, so east of UTC the window
