@@ -48,6 +48,42 @@ The sweep never removes the directory of the run that triggered it, so a slow
 render or an open preview is safe. Mount `generated/` only if you want the
 artefacts on the host; the server does not need them.
 
+## Abuse protection
+
+The app is meant for one small machine, so every expensive action is bounded by
+an environment variable. Cloudflare rate-limiting rules remain the first line of
+defence; these limits also protect direct access to the container.
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `RATE_LIMIT_WINDOW_MS` | `60000` | Window of the in-memory token bucket shared by the API routes. |
+| `RATE_LIMIT_MAX` | unset | Shared burst size; a route-specific value wins. |
+| `RATE_LIMIT_GENERATE_MAX` | `30` | Renders allowed per client per window. |
+| `RATE_LIMIT_VALIDATE_MAX` | `60` | Account checks allowed per client per window. |
+| `RATE_LIMIT_FONTS_MAX` | `10` | Font listings allowed per client per window. |
+| `RATE_LIMIT_FONT_REFRESH_MAX` | `3` | `?refresh=1` font listings per client per window. |
+| `RATE_LIMIT_FONT_DOWNLOAD_MAX` | `3` | Font downloads per client per window. |
+| `MAX_JSON_BYTES` | `8192` | Largest accepted JSON request body; larger bodies answer `400`. |
+| `REPORT_MAX_RUNS` | `200` | Run directories kept before the oldest are evicted. `0` disables. |
+| `REPORT_MAX_DISK_MB` | `2048` | Storage budget of `generated/runs/`; over budget, new renders answer `503`. `0` disables. |
+| `ALLOW_FONT_DOWNLOAD` | unset (`false`) | Enables `POST /api/fetch-fonts`. Keep it off on a public instance. |
+| `ALLOW_FONT_DOWNLOAD_FORCE` | unset (`false`) | Allows `{ "force": true }` to re-download the whole catalogue. |
+| `ALLOW_FONT_REFRESH` | unset (`false`) | Allows `/api/fonts?refresh=1` to bypass the cache. |
+| `FONT_DOWNLOAD_TIMEOUT_MS` | `600000` | Hard limit on a font download; the child process is killed when it elapses. |
+| `FONT_LIST_TIMEOUT_MS` | `15000` | Hard limit on `typst fonts`. |
+
+Field validation rejects usernames over 64 characters, display names over 40,
+footers over 120, fonts over 80, non-`#rrggbb` colours, invalid or reversed
+dates and a mosaic size outside 2–10 with `400` naming the limit.
+
+### Fonts are an operator action
+
+Downloading fonts writes into `fonts/` inside the container. On a public
+instance leave `ALLOW_FONT_DOWNLOAD` unset: the endpoint answers `403` and the
+"Download Google Fonts" button explains why. To populate the catalogue, bake the
+fonts into the image (the Dockerfile already does) or run
+`docker compose exec app npm run fonts` once.
+
 ## CI/CD
 
 | Workflow | Trigger | What it does |
@@ -124,12 +160,14 @@ storage driver with `Cache-Control: no-store`:
   "ok": true,
   "version": "1.0.0",
   "queue": { "running": 0, "pending": 0, "maxConcurrency": 1 },
-  "storage": { "driver": "local" }
+  "storage": { "driver": "local", "runs": 12, "bytes": 48234496, "freeBytes": 21474836480, "maxRuns": 200, "maxBytes": 2147483648 },
+  "limits": { "maxJsonBytes": 8192, "rateLimitWindowMs": 60000 }
 }
 ```
 
 Use it for container health checks, uptime monitoring and the post-deploy
-verification step.
+verification step. Alert on `storage.freeBytes` and on `storage.bytes` nearing
+`storage.maxBytes` so the box never fills before the retention sweep runs.
 
 ## Rollback
 

@@ -1,3 +1,6 @@
+import { readJsonBody, validateAccountInput } from '../../../lib/limits';
+import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+
 export const dynamic = 'force-dynamic';
 
 const LISTENBRAINZ_API_BASE_URL = 'https://api.listenbrainz.org';
@@ -110,26 +113,33 @@ async function validateLastfm(username, apiKey) {
  * endpoint is public, so validating the owner's account would leak its name.
  */
 export async function POST(request) {
-  let body = {};
-  try {
-    body = (await request.json()) || {};
-  } catch {
-    body = {};
-  }
-
-  const source = normalizeSource(body.source);
-  const username = (body.username || '').trim();
-  const apiKey = (body.apiKey || '').trim();
-
-  if (!username) {
-    return Response.json({ ok: false, error: 'A username is required.' }, { status: 400 });
-  }
-  if (source === 'lastfm' && !apiKey) {
+  const limit = checkRateLimit({
+    name: 'validate',
+    headers: request.headers,
+    defaultMax: RATE_LIMIT_DEFAULTS.validate,
+  });
+  if (!limit.ok) {
     return Response.json(
-      { ok: false, error: 'A Last.fm API key is required (it needs Last.fm Pro).' },
-      { status: 400 }
+      {
+        ok: false,
+        error: `Too many checks. Please try again in ${limit.retryAfterSeconds}s.`,
+      },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfterSeconds) } }
     );
   }
+
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) {
+    return Response.json({ ok: false, error: parsed.error }, { status: parsed.status });
+  }
+
+  const source = normalizeSource(parsed.body.source);
+  const account = validateAccountInput(parsed.body, { requireApiKey: source === 'lastfm' });
+  if (!account.ok) {
+    return Response.json({ ok: false, error: account.error }, { status: account.status });
+  }
+
+  const { username, apiKey } = account.body;
 
   try {
     const result =

@@ -1,5 +1,8 @@
 import fs from 'fs';
 import path from 'path';
+import { diskBudgetConfig, measureRuns } from '../../../lib/disk-budget';
+import { maxJsonBytes } from '../../../lib/limits';
+import { rateLimitConfig } from '../../../lib/rate-limit';
 import { queueStats } from '../../../lib/render-queue';
 import { storage } from '../../../lib/storage';
 
@@ -14,13 +17,40 @@ function readVersion() {
   }
 }
 
+async function diskUsage() {
+  const runsRoot = storage.runsRoot();
+  const { runs, totalBytes } = await measureRuns(runsRoot);
+
+  let freeBytes = null;
+  try {
+    const stats = await fs.promises.statfs(runsRoot);
+    freeBytes = stats.bavail * stats.bsize;
+  } catch {
+    // statfs is not available on every platform; the field stays null.
+  }
+
+  return { runs: runs.length, bytes: totalBytes, freeBytes };
+}
+
+// Backward compatible: ok/version/queue/storage.driver keep their meaning, the
+// new fields let an uptime monitor alert before the box fills up.
 export async function GET() {
+  const budget = diskBudgetConfig();
   return Response.json(
     {
       ok: true,
       version: readVersion(),
       queue: queueStats(),
-      storage: { driver: storage.driver },
+      storage: {
+        driver: storage.driver,
+        ...(await diskUsage()),
+        maxRuns: budget.maxRuns,
+        maxBytes: budget.maxBytes,
+      },
+      limits: {
+        maxJsonBytes: maxJsonBytes(),
+        rateLimitWindowMs: rateLimitConfig(process.env, 'generate', 30).windowMs,
+      },
     },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   );

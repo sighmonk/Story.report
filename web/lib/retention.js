@@ -9,6 +9,18 @@ import path from 'path';
 const DEFAULT_TTL_HOURS = 24;
 const SWEEP_INTERVAL_MS = 10 * 60 * 1000;
 
+// A run directory that cannot be removed now is retried by the next sweep, so
+// failures are reported rather than thrown. Shared with the disk budget so both
+// sweepers delete through the same path.
+export async function removeRunDir(dir) {
+  try {
+    await fs.promises.rm(dir, { recursive: true, force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function runTtlMs(env = process.env) {
   const parsed = Number.parseFloat(env.REPORT_RUN_TTL_HOURS ?? '');
   const hours = Number.isFinite(parsed) && parsed >= 0 ? parsed : DEFAULT_TTL_HOURS;
@@ -43,12 +55,7 @@ export async function sweepRuns(baseDir, options = {}) {
     }
     if (now - stats.mtimeMs <= ttlMs) continue;
 
-    try {
-      await fs.promises.rm(dir, { recursive: true, force: true });
-      removed.push(entry.name);
-    } catch {
-      // A directory that cannot be removed now is retried on the next sweep.
-    }
+    if (await removeRunDir(dir)) removed.push(entry.name);
   }
 
   return removed;
