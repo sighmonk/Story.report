@@ -61,8 +61,33 @@ if (iconFile) {
 // The prerendered HTML addresses assets with absolute /_next/... paths. Fail
 // loudly if a referenced file is missing, so a change in the build output layout
 // cannot silently ship a broken page.
-const assetRefs = [...html.matchAll(/(?:href|src)="(\/_next\/[^"]+)"/g)].map((match) => match[1]);
-const missing = [...new Set(assetRefs)].filter((ref) => !fs.existsSync(path.join(outDir, ref)));
+const extraPages = ['privacy', 'terms'];
+const serverAppDir = path.join(root, 'web', '.next', 'server', 'app');
+for (const page of extraPages) {
+  // Static routes are emitted as <page>.html (or <page>/index.html); publish them
+  // as directories so the footer links work on the Pages host too.
+  const candidates = [
+    path.join(serverAppDir, `${page}.html`),
+    path.join(serverAppDir, page, 'index.html'),
+  ];
+  const source = candidates.find((file) => fs.existsSync(file));
+  if (!source) {
+    console.error(`❌ web/.next/server/app/${page}.html is missing; run the web build first.`);
+    process.exit(1);
+  }
+  fs.mkdirSync(path.join(outDir, page), { recursive: true });
+  fs.copyFileSync(source, path.join(outDir, page, 'index.html'));
+}
+
+const htmlFiles = [html, ...extraPages.map((page) => fs.readFileSync(path.join(outDir, page, 'index.html'), 'utf8'))];
+const assetRefs = [
+  ...new Set(
+    htmlFiles.flatMap((file) =>
+      [...file.matchAll(/(?:href|src)="(\/_next\/[^"]+)"/g)].map((match) => match[1])
+    )
+  ),
+];
+const missing = assetRefs.filter((ref) => !fs.existsSync(path.join(outDir, ref)));
 
 if (missing.length > 0) {
   console.error('❌ The exported index.html references files that were not copied:');

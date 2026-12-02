@@ -3,7 +3,9 @@ import { NextResponse } from 'next/server';
 import { enforceDiskBudget } from '../../../lib/disk-budget';
 import { decideForceFetch } from '../../../lib/generate';
 import { readJsonBody, validateAccountInput, validateReportInput } from '../../../lib/limits';
-import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+import { logEvent } from '../../../lib/log';
+import { recordRender } from '../../../lib/metrics';
+import { checkRateLimit, clientKey, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
 import { enqueueRender } from '../../../lib/render-queue';
 import { maybeSweepRuns } from '../../../lib/retention';
 import {
@@ -14,6 +16,7 @@ import {
   runCookieOptions,
 } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
+import { verifyTurnstile } from '../../../lib/turnstile';
 
 export const dynamic = 'force-dynamic';
 
@@ -53,6 +56,16 @@ export async function POST(request) {
 
   const report = validateReportInput(body);
   if (!report.ok) return rejected(report);
+
+  // Optional Cloudflare Turnstile check: skipped unless the instance sets a
+  // secret (see web/lib/turnstile.js).
+  const human = await verifyTurnstile({
+    token: body.turnstileToken,
+    remoteIp: clientKey(request.headers),
+  });
+  if (!human.ok) {
+    return NextResponse.json({ ok: false, error: human.error }, { status: 403 });
+  }
 
   const user = account.body.username;
   const key = account.body.apiKey;
@@ -120,7 +133,19 @@ export async function POST(request) {
   delete env.REPORT_LASTFM_USERNAME;
   delete env.REPORT_LASTFM_API_KEY;
 
+  const startedAt = Date.now();
+  logEvent('info', 'render.requested', { source: sourceId, force: shouldForce === true });
+
   const result = await enqueueRender({ id: runId, cwd, env, force: shouldForce });
+
+  const durationMs = Date.now() - startedAt;
+  recordRender({ status: result.status, durationMs });
+  logEvent(result.status === 200 ? 'info' : 'error', 'render.finished', {
+    source: sourceId,
+    status: result.status,
+    durationMs,
+    superseded: result.body && result.body.superseded === true,
+  });
 
   if (result.status === 200) {
     try {

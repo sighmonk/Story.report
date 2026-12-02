@@ -317,6 +317,8 @@ export default function Home() {
             <a href="https://github.com/sighmonk/Story.report">GitHub</a>
             <a href="https://github.com/sighmonk/Story.report/tree/main/docs">Docs</a>
             <a href="https://github.com/sighmonk/Story.report/blob/main/LICENSE">MIT License</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
           </nav>
           <p className="footer-note">
             Data comes from ListenBrainz and MusicBrainz, or from the Last.fm API when the
