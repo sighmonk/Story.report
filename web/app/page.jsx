@@ -129,7 +129,7 @@ export default function Home() {
                   sizes="(max-width: 720px) 70vw, 310px"
                   width="540"
                   height="960"
-                  alt="Example report: 1 580 scrobbles in November 2026 for mixtape.fm, with a mosaic of generated abstract artwork per artist, the top artist, album and track, and a tag cloud."
+                  alt="Example report: 758 scrobbles in November 2026 for mixtape.fm, with a mosaic of artist artwork, the top artist, album and track, and a tag cloud."
                   fetchPriority="high"
                 />
               </div>
@@ -182,7 +182,7 @@ export default function Home() {
                   width="720"
                   height="356"
                   loading="lazy"
-                  alt="Crop of a rendered report: a 4×2 mosaic of eight abstract, generated tiles, one per top artist, each with its own colour and shapes."
+                  alt="Crop of a rendered report: a 4×2 mosaic of eight artists, each tile showing the artwork of that artist."
                 />
               </div>
               <figcaption>
@@ -198,7 +198,7 @@ export default function Home() {
                   width="720"
                   height="252"
                   loading="lazy"
-                  alt="Crop of a rendered report: 1 580 scrobbles, 4 days and 13 hours of listening, 96 artists, 138 albums and 412 tracks."
+                  alt="Crop of a rendered report: 758 scrobbles, 1 day and 20 hours of listening, 327 artists, 466 albums and 609 tracks."
                 />
               </div>
               <figcaption>
@@ -214,7 +214,7 @@ export default function Home() {
                   width="720"
                   height="194"
                   loading="lazy"
-                  alt="Crop of a rendered report: a typographic tag cloud with dream pop, shoegaze and indie in the accent colour."
+                  alt="Crop of a rendered report: a typographic tag cloud with electronic, hip hop and downtempo in the accent colour."
                 />
               </div>
               <figcaption>
@@ -234,7 +234,7 @@ export default function Home() {
             </h2>
             <p>
               Typefaces, background and accent are yours to pick. These are real renders of the
-              same fictional month in three looks.
+              same month in three looks.
             </p>
           </div>
           <div className="gallery-grid">
