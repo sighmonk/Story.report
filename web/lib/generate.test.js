@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { decideForceFetch } from './generate.js';
+import { decideForceFetch, requiresDataFetch } from './generate.js';
 
 const base = {
   forceFetch: false,
@@ -13,6 +13,28 @@ const base = {
   username: 'maja',
   source: 'listenbrainz',
 };
+
+describe('requiresDataFetch', () => {
+  const account = { source: 'listenbrainz', username: 'maja', customDateRange: false, from: '', to: '' };
+
+  it('ignores presentation-only changes', () => {
+    assert.equal(requiresDataFetch(account, { ...account, font: 'Lora', bg: '#101010', wordCloudTagCount: 40 }), false);
+    assert.equal(requiresDataFetch(account, { ...account }), false);
+  });
+
+  it('needs a fetch when the period changes', () => {
+    const october = { ...account, customDateRange: true, from: '2026-10-01', to: '2026-10-31' };
+    const november = { ...account, customDateRange: true, from: '2026-11-01', to: '2026-11-30' };
+    assert.equal(requiresDataFetch(october, november), true);
+    assert.equal(requiresDataFetch(account, october), true);
+  });
+
+  it('needs a fetch when the account or source changes', () => {
+    assert.equal(requiresDataFetch(account, { ...account, username: 'someone-else' }), true);
+    assert.equal(requiresDataFetch(account, { ...account, username: ' maja ' }), false);
+    assert.equal(requiresDataFetch(account, { ...account, source: 'lastfm' }), true);
+  });
+});
 
 describe('decideForceFetch', () => {
   it('reuses the cached report for a colour-only change', () => {

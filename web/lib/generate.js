@@ -30,3 +30,18 @@ export function decideForceFetch({
   if (previousSource !== source) return true;
   return false;
 }
+
+/**
+ * The settings that decide *which* listens a report is built from. A change to
+ * any of them needs a provider fetch; colours, fonts, modules and the word count
+ * only re-render the cached report.
+ */
+export function dataSignature({ source = 'listenbrainz', username = '', customDateRange = false, from = '', to = '' } = {}) {
+  const range = customDateRange ? `${from || ''}..${to || ''}` : 'default';
+  return `${source}|${username.trim()}|${range}`;
+}
+
+/** True when moving from `previous` to `next` needs new data from the provider. */
+export function requiresDataFetch(previous, next) {
+  return dataSignature(previous) !== dataSignature(next);
+}
