@@ -12,7 +12,7 @@ export const FIELD_LIMITS = {
   font: 80,
   date: 10,
   mosaicArtistCount: { min: 2, max: 10 },
-  wordCloudTagCount: { min: 1, max: 50 },
+  wordCloudTagCount: { min: 1, max: 30 },
 };
 
 export const TEXT_COLOR_MODES = ['auto', 'light', 'dark'];

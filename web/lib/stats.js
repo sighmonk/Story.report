@@ -66,7 +66,7 @@ function normalizeName(name) {
     .replace(/\s+/g, ' ');
 }
 
-/** `monthRange.from`/`to` are epoch seconds; listens use milliseconds. */
+/** `monthRange.from`/`to` and provider listens may arrive in seconds. */
 function toMillis(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return null;
@@ -91,8 +91,8 @@ function usableListens(report, fromMs, toMs) {
   const listens = Array.isArray(report?.listens) ? report.listens : [];
   const result = [];
   for (const listen of listens) {
-    const listenedAt = Number(listen?.listenedAt);
-    if (!Number.isFinite(listenedAt)) continue;
+    const listenedAt = toMillis(listen?.listenedAt);
+    if (listenedAt === null) continue;
     if (fromMs !== null && listenedAt < fromMs) continue;
     if (toMs !== null && listenedAt > toMs) continue;
     result.push({ ...listen, listenedAt });

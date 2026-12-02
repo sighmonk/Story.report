@@ -81,12 +81,12 @@ describe('validateLayoutConfig', () => {
     assert.equal(config.enableMosaic, undefined);
   });
 
-  it('keeps a tag cloud count inside 1…50', () => {
+  it('keeps a tag cloud count inside 1…30', () => {
     const keep = (value) => validateLayoutConfig({ font: 'Inter', wordCloudTagCount: value });
     assert.equal(keep(1).wordCloudTagCount, 1);
-    assert.equal(keep(50).wordCloudTagCount, 50);
+    assert.equal(keep(30).wordCloudTagCount, 30);
     assert.equal(keep(0).wordCloudTagCount, undefined);
-    assert.equal(keep(51).wordCloudTagCount, undefined);
+    assert.equal(keep(31).wordCloudTagCount, undefined);
     assert.equal(keep(12.5).wordCloudTagCount, undefined);
   });
 

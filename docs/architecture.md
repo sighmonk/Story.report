@@ -313,7 +313,7 @@ typst compile template.typ.example out.png
 - `REPORT_DATE_FROM` - Start date for custom range (ISO format: YYYY-MM-DD, local time)
 - `REPORT_DATE_TO` - End date for custom range (ISO format: YYYY-MM-DD)
 - `REPORT_MOSAIC_ARTIST_COUNT` - Number of artists in mosaic (2-10, default: 10)
-- `REPORT_WORDCLOUD_TAG_COUNT` - Words drawn in the tag cloud (1-50, default: 30)
+- `REPORT_WORDCLOUD_TAG_COUNT` - Words drawn in the tag cloud (1-30, default: 30)
 - `REPORT_ENABLE_MOSAIC` - Enable/disable top artists mosaic (default: true)
 - `REPORT_ENABLE_STATISTICS` - Enable/disable statistics module (default: true)
 - `REPORT_ENABLE_TOP_ITEMS` - Enable/disable top items section (default: true)

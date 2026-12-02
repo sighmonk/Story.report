@@ -149,6 +149,24 @@ describe('buildStatsView range', () => {
     assert.equal(view.range.from, '2026-02-01');
     assert.equal(view.range.to, '2026-02-28');
   });
+
+  it('reads listens whose provider timestamp is in seconds', () => {
+    // A report.json fetched from ListenBrainz/Last.fm stored `listenedAt` in
+    // seconds, which filtered every listen out of the window and zeroed the page.
+    const view = buildStatsView(
+      makeReport({
+        listens: [
+          listen(Math.floor(localTime(2026, 2, 3, 9) / 1000)),
+          listen(Math.floor(localTime(2026, 2, 3, 21) / 1000)),
+        ],
+      })
+    );
+
+    assert.equal(view.totals.scrobbles, 2);
+    assert.equal(view.perDay.find((day) => day.date === '2026-02-03').count, 2);
+    assert.equal(view.hours[9].count, 1);
+    assert.equal(view.hours[21].count, 1);
+  });
 });
 
 describe('buildStatsView shares', () => {
