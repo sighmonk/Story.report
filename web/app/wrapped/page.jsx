@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = {
   title: 'Story.report — yearly wrapped',
   description:
-    'A yearly wrapped deck of 1080×1920 slides: overview, top artists, albums and tracks, genres and rhythm, exported as PDF or PNGs.',
+    'A yearly wrapped deck of nine 1080×1920 slides: a cover collage, top artists, albums and tracks with artwork, genres, months, a listening clock with a year heatmap, records and a shareable closing card, exported as PDF or PNGs.',
 };
 
 export default async function WrappedPage({ searchParams }) {

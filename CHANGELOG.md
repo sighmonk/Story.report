@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A richer yearly wrapped deck.** `/wrapped` renders nine 1080×1920 slides
+  instead of seven text-only ones: a cover collage of the top four artist
+  portraits, top artists with portraits and their share of the year, a 4×3 grid
+  of album covers, tracks with album-cover thumbnails, genre bars plus the same
+  tag cloud the monthly report draws, month-by-month bars, hour and weekday
+  strips with a day-by-day heatmap of the year, a records slide (busiest day,
+  longest streak, active days, top-5 share, plays per active day, listening
+  time) and a standalone closing card. Album covers and track thumbnails come
+  from the artwork the listens already carry, with provider and artist
+  fallbacks. `lib/wrapped.js` also returns the estimated listening time, active
+  days, busiest day, hour/weekday distributions and a dense daily series; the
+  cached deck `report.json` carries a `deckVersion`, so an older cache is
+  refetched once, and the render fails instead of silently shifting slide
+  numbers when a slide overflows its page. The page labels each slide and adds
+  **Download all**.
 - **Import guidance inside both generators.** A shared "Where do my listens come
   from? Import your history" disclosure now sits under the source selector on
   `/app` and `/wrapped`: Last.fm → ListenBrainz in three steps, Spotify via the

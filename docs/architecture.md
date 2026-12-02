@@ -133,24 +133,50 @@ equal to the cached `monthRange` in every timezone.
 
 `REPORT_PERIOD=year` (with `REPORT_YEAR`) switches `index.js` from the monthly
 story to the yearly deck. It fetches one whole local year of listens, summarises
-them with `lib/wrapped.js` (monthly trend, busiest month, streak, weekday/hour
-peaks, top-5 concentration) plus the shared `lib/aggregate.js`, and renders seven
-1080×1920 Typst pages from the same typography and colours as the monthly
-report: overview, top artists, top albums, top tracks, genres, rhythm and a
-closing card. Typst compiles the pages to `report.pdf` and one `slide-N.png` per
-page (no `--pages 1` here — the deck is multi-page by design).
+them with `lib/wrapped.js` (monthly trend, per-day series, busiest/quietest
+month and day, streak, weekday/hour peaks and strips, top-5 concentration,
+estimated listening time) plus the shared `lib/aggregate.js`, and renders nine
+1080×1920 Typst pages from the same typography, colours and helpers as the
+monthly report:
 
-The artefact directory is `generated/wrapped/<year>/` for the CLI and
-`generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck share the
-per-browser run id (and the retention sweep and disk budget) with the monthly
-report. `report.json` in that directory is a cache: a second render for the same
-year skips the fetch unless `--force` is used.
+1. **Cover** — a 2×2 collage of the top four artist portraits, the year, plays
+   and listening time.
+2. **Top artists** — ten rows with portraits, play counts and share of the year.
+3. **Top albums** — a 4×3 grid of album covers with captions.
+4. **Top tracks** — twelve rows with the album cover as a thumbnail.
+5. **Genres** — the top tags as bars plus the monthly report's tag cloud.
+6. **Months** — twelve accent bars with counts and the busiest/quietest month.
+7. **Listening clock** — hour and Monday-first weekday strips plus a day-by-day
+   heatmap of the whole year.
+8. **Records** — busiest day, longest streak, active days, top-5 share, plays
+   per active day and listening time.
+9. **Closing card** — a standalone summary with the top artist's portrait.
+
+Artwork resolution follows the report policy: artist portraits come from the
+listens' own `artworkUrl` first and the provider second; album covers use the
+release artwork carried by the listens (then `getAlbumArtwork`); track thumbnails
+reuse the cover of the album the track was played from. A missing image falls
+back to the artist portrait and finally to a plain tile, so a provider failure
+never breaks a deck.
+
+`report.json` in the deck directory is a cache keyed by a `deckVersion`: a file
+written by an older template is ignored and refetched once, so the new fields
+always exist. Typst compiles the pages to `report.pdf` and one `slide-N.png` per
+page with the `slide-{p}.png` pattern; the render fails if the document has more
+pages than the deck has slides, which catches a slide that overflows.
 
 `/wrapped` and `/api/wrapped` expose the deck: the POST validates the account,
 the year and optional Turnstile token, runs `index.js` through the same render
 queue and returns the slide count. `/api/wrapped-file` serves the caller's own
 `slide-N.png` and `report.pdf`, whitelisted by name and scoped to the `sr_run`
-cookie.
+cookie. The page labels each slide, offers **Download all** (PDF plus every PNG,
+staggered so the browser allows the burst) and keeps the deck scoped to the
+year in the URL.
+
+The artefact directory is `generated/wrapped/<year>/` for the CLI and
+`generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck shares the
+per-browser run id (and the retention sweep and disk budget) with the monthly
+report.
 
 ### Landing page hosting
 
