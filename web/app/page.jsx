@@ -264,7 +264,7 @@ export default function Home() {
                 />
               </div>
               <figcaption>
-                <strong>Display serif · warm accent</strong>
+                <strong>Display serif · amber</strong>
                 <span>Playfair Display and Lora on warm charcoal with an amber accent.</span>
               </figcaption>
             </figure>
