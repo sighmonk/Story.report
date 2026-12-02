@@ -267,6 +267,13 @@ export default function Generator({ cachedMonths = [] }) {
   const [enableStatistics, setEnableStatistics] = useState(true);
   const [enableTopItems, setEnableTopItems] = useState(true);
   const [enableWordCloud, setEnableWordCloud] = useState(true);
+  // Optional modules are off by default, matching the generator flags.
+  const [enableBusiestDay, setEnableBusiestDay] = useState(false);
+  const [enableRhythm, setEnableRhythm] = useState(false);
+  const [enableWeekday, setEnableWeekday] = useState(false);
+  const [enableStreak, setEnableStreak] = useState(false);
+  const [enableGenreBars, setEnableGenreBars] = useState(false);
+  const [enableConcentration, setEnableConcentration] = useState(false);
   const [textColorMode, setTextColorMode] = useState('auto');
   const [timeUnits, setTimeUnits] = useState('auto');
   // Data source and per-source account. ListenBrainz needs a username only;
@@ -345,7 +352,7 @@ export default function Generator({ cachedMonths = [] }) {
         clearTimeout(autoGenerateTimeoutRef.current);
       }
     };
-  }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits]);
+  }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits, enableBusiestDay, enableRhythm, enableWeekday, enableStreak, enableGenreBars, enableConcentration]);
 
   // Elapsed timer and hint rotation for the progress panel. Both stop as soon
   // as the phase leaves the busy states, so an idle page never re-renders.
@@ -424,6 +431,16 @@ export default function Generator({ cachedMonths = [] }) {
     if (typeof saved.enableStatistics === 'boolean') setEnableStatistics(saved.enableStatistics);
     if (typeof saved.enableTopItems === 'boolean') setEnableTopItems(saved.enableTopItems);
     if (typeof saved.enableWordCloud === 'boolean') setEnableWordCloud(saved.enableWordCloud);
+    for (const [key, setter] of [
+      ['enableBusiestDay', setEnableBusiestDay],
+      ['enableRhythm', setEnableRhythm],
+      ['enableWeekday', setEnableWeekday],
+      ['enableStreak', setEnableStreak],
+      ['enableGenreBars', setEnableGenreBars],
+      ['enableConcentration', setEnableConcentration],
+    ]) {
+      if (typeof saved[key] === 'boolean') setter(saved[key]);
+    }
     if (saved.textColorMode) setTextColorMode(saved.textColorMode);
     if (saved.timeUnits) setTimeUnits(saved.timeUnits);
     if (typeof saved.customDateRange === 'boolean') setCustomDateRange(saved.customDateRange);
@@ -510,6 +527,12 @@ export default function Generator({ cachedMonths = [] }) {
     setEnableStatistics(true);
     setEnableTopItems(true);
     setEnableWordCloud(true);
+    setEnableBusiestDay(false);
+    setEnableRhythm(false);
+    setEnableWeekday(false);
+    setEnableStreak(false);
+    setEnableGenreBars(false);
+    setEnableConcentration(false);
     setTextColorMode('auto');
     setTimeUnits('auto');
     setMultiSelectMonths(false);
@@ -748,6 +771,12 @@ export default function Generator({ cachedMonths = [] }) {
           enableStatistics,
           enableTopItems,
           enableWordCloud,
+          enableBusiestDay,
+          enableRhythm,
+          enableWeekday,
+          enableStreak,
+          enableGenreBars,
+          enableConcentration,
           textColorMode,
           timeUnits,
           source,
@@ -806,6 +835,12 @@ export default function Generator({ cachedMonths = [] }) {
         enableStatistics,
         enableTopItems,
         enableWordCloud,
+        enableBusiestDay,
+        enableRhythm,
+        enableWeekday,
+        enableStreak,
+        enableGenreBars,
+        enableConcentration,
         textColorMode,
         timeUnits,
         customDateRange,
@@ -1653,6 +1688,32 @@ export default function Generator({ cachedMonths = [] }) {
               />
               <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>Word Cloud (top tags)</span>
             </label>
+
+            <span style={{ ...labelTextStyle, display: 'block', marginTop: '14px' }}>More insights</span>
+            <span style={{ color: '#8a8a8a', fontSize: '12px', display: 'block', marginTop: '4px' }}>
+              Off by default. Two or more modules shrink the mosaic to one row; genre bars replace the word cloud.
+            </span>
+            {[
+              ['Busiest and quietest day', enableBusiestDay, setEnableBusiestDay],
+              ['Longest streak', enableStreak, setEnableStreak],
+              ['Top 5 artists share', enableConcentration, setEnableConcentration],
+              ['Plays by hour', enableRhythm, setEnableRhythm],
+              ['Plays by weekday', enableWeekday, setEnableWeekday],
+              ['Genre bars instead of the cloud', enableGenreBars, setEnableGenreBars],
+            ].map(([text, checked, set]) => (
+              <label
+                key={text}
+                style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => set(e.target.checked)}
+                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                />
+                <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>{text}</span>
+              </label>
+            ))}
 
             <button
               type="button"

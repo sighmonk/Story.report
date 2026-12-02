@@ -120,6 +120,7 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_DISPLAY_NAME` | Label in the report header instead of the Last.fm username |
 | `REPORT_MOSAIC_ARTIST_COUNT` | Artists in the mosaic (2–10) |
 | `REPORT_ENABLE_MOSAIC` / `REPORT_ENABLE_STATISTICS` / `REPORT_ENABLE_TOP_ITEMS` / `REPORT_ENABLE_WORDCLOUD` | Module toggles (`false` disables) |
+| `REPORT_ENABLE_BUSIEST_DAY` / `REPORT_ENABLE_RHYTHM` / `REPORT_ENABLE_WEEKDAY` / `REPORT_ENABLE_STREAK` / `REPORT_ENABLE_GENRE_BARS` / `REPORT_ENABLE_CONCENTRATION` | Optional insight modules (`true` enables; off by default) |
 | `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` | Per-run credentials (deprecated: use `REPORT_USERNAME` / `REPORT_API_KEY`) |
 | `REPORT_USERNAME` / `REPORT_API_KEY` | Per-run credentials; the web UI sets them from the form |
 | `REPORT_FONTS_DIR` | Bundled fonts directory passed to Typst (default `fonts/`) |

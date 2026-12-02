@@ -71,6 +71,14 @@ export async function POST(request) {
   const key = account.body.apiKey;
   const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, textColorMode, displayName } = report.body;
   const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, timeUnits } = body;
+  const {
+    enableBusiestDay,
+    enableRhythm,
+    enableWeekday,
+    enableStreak,
+    enableGenreBars,
+    enableConcentration,
+  } = body;
 
   const cwd = repoRoot();
   const runId = getRunId(request) || newRunId();
@@ -119,6 +127,12 @@ export async function POST(request) {
   if (enableStatistics !== undefined) env.REPORT_ENABLE_STATISTICS = String(enableStatistics);
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);
   if (enableWordCloud !== undefined) env.REPORT_ENABLE_WORDCLOUD = String(enableWordCloud);
+  if (enableBusiestDay !== undefined) env.REPORT_ENABLE_BUSIEST_DAY = String(enableBusiestDay);
+  if (enableRhythm !== undefined) env.REPORT_ENABLE_RHYTHM = String(enableRhythm);
+  if (enableWeekday !== undefined) env.REPORT_ENABLE_WEEKDAY = String(enableWeekday);
+  if (enableStreak !== undefined) env.REPORT_ENABLE_STREAK = String(enableStreak);
+  if (enableGenreBars !== undefined) env.REPORT_ENABLE_GENRE_BARS = String(enableGenreBars);
+  if (enableConcentration !== undefined) env.REPORT_ENABLE_CONCENTRATION = String(enableConcentration);
   if (textColorMode) env.REPORT_TEXT_COLOR_MODE = textColorMode;
   if (timeUnits) env.REPORT_TIME_UNITS = timeUnits;
   // Label shown in the report header instead of the username.

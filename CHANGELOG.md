@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Six optional report modules**, off by default so existing reports are
+  unchanged: `REPORT_ENABLE_BUSIEST_DAY` (busiest and quietest active day),
+  `REPORT_ENABLE_STREAK` (longest run of days with a play),
+  `REPORT_ENABLE_CONCENTRATION` (share of plays held by the top five artists),
+  `REPORT_ENABLE_RHYTHM` (24-hour strip), `REPORT_ENABLE_WEEKDAY` (Monday-first
+  strip) and `REPORT_ENABLE_GENRE_BARS` (horizontal tag bars that replace the
+  cloud). All six have sidebar checkboxes and survive a reload. The aggregates
+  live in `lib/rhythm.js`, are stored in `report.json` for `/stats`, and are
+  bucketed in local time. A documented density rule keeps the report on one
+  page: compact rows, the cloud capped while modules are on, and the mosaic
+  reduced to one row from the second module.
 - **Designed link previews.** Every shared link now unfurls into a 1200×630
   card (brand wordmark, tagline and a crop of a real report) instead of an empty
   preview: `web/public/opengraph-image.png` is referenced from
