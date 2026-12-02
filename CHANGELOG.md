@@ -25,11 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   hides while the preview is on screen (IntersectionObserver) and is never shown
   on desktop (`web/components/MiniPreview.jsx`, `web/lib/mini-preview.js`).
 - **Tag cloud word count.** `REPORT_WORDCLOUD_TAG_COUNT` (and a sidebar slider
-  visible only while *Word Cloud* is on) draws 1–50 words, default 30, instead
-  of the fixed 20. The font range shrinks as the cloud grows, the ListenBrainz
-  tag pool now samples 40 artists, and with optional insight modules on the
-  cloud stays capped at 20 words so the report still fits one page
-  (`lib/wordcloud.js`, `web/lib/limits.js`, `web/lib/layout.js`).
+  visible only while *Word Cloud* is on) draws 1–30 words, default 30, instead
+  of the fixed 20. The cloud flows across the full content width, its font range
+  (24–72 pt) narrows as the count grows, and the ListenBrainz tag pool now
+  samples 40 artists (`lib/wordcloud.js`, `web/lib/layout.js`).
 - **The mosaic count control only appears with the mosaic.** Unchecking *Top
   Artists Mosaic* hides the artist-count select (and the word-count slider hides
   with its module) instead of leaving a disabled control in the form; the chosen
@@ -300,6 +299,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The listening time prints without the "estimated" suffix.** The header line
+  under the scrobble count now shows only the duration (`3 days, 20 hours`);
+  `summarizeListeningTime()` and `listeningTimeEstimated` stay in the data model
+  and `/stats` still explains the 3.5-minute estimate.
+- **The tag cloud fills the page and keeps every word.** The cloud used to be a
+  spiral in a 130–140 pt band: most of the requested words were silently dropped
+  and the cluster sat in the middle of the page. It is now a weighted flow that
+  spans the full content width, shows the 30-word default (never capped at 20 by
+  the optional modules) with 24–72 pt type, and still fits one 1080×1920 sheet
+  with every module on (`index.js`, `lib/wordcloud.js`, `web/lib/layout.js`).
+- **Time-shaped numbers use the real listen dates.** Providers sent epoch
+  **seconds** while the aggregators read milliseconds, so "busiest day" landed in
+  January 1970, the hour and weekday strips collapsed into one bucket, the
+  streak never rose above one day, the yearly wrapped counted zero plays and
+  the `/stats` charts were empty. `createListen()` now stores milliseconds
+  (`toListenMs`) and `lib/rhythm.js`, `lib/wrapped.js` and `web/lib/stats.js`
+  normalise on read, so an older cached `report.json` is fixed too
+  (`lib/listens.js`).
 - **The landing showcase shows artwork that matches its labels.** The showcase
   used to reuse whatever portraits the last real report left in
   `generated/assets/`, so mosaic tiles and top-artist/album/track thumbnails

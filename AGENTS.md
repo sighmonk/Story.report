@@ -223,7 +223,7 @@ The web UI communicates with the generator through environment variables:
 - REPORT_DISPLAY_NAME - Label in the report header instead of the Last.fm username
 - REPORT_DATE_FROM/REPORT_DATE_TO - Custom date range
 - REPORT_MOSAIC_ARTIST_COUNT - Number of artists in mosaic (2-10)
-- REPORT_WORDCLOUD_TAG_COUNT - Words drawn in the tag cloud (1-50, default 30)
+- REPORT_WORDCLOUD_TAG_COUNT - Words drawn in the tag cloud (1-30, default 30)
 - REPORT_ENABLE_MOSAIC - Enable top artists mosaic
 - REPORT_ENABLE_STATISTICS - Enable statistics module
 - REPORT_ENABLE_TOP_ITEMS - Enable top items section

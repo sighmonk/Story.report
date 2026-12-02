@@ -24,7 +24,7 @@ export const LAYOUT_LIMITS = {
   mosaicArtistCountMin: 2,
   mosaicArtistCountMax: 10,
   wordCloudTagCountMin: 1,
-  wordCloudTagCountMax: 50,
+  wordCloudTagCountMax: 30,
 };
 
 /**

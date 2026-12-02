@@ -265,7 +265,13 @@ async function downloadImage(urls, baseFilename) {
 }
 
 /**
- * Generate a word-cloud using primaviz
+ * Generate the tag cloud as a full-width flow of weighted words.
+ *
+ * primaviz' `word-cloud` places words in a spiral, which silently drops every
+ * word that does not fit its box; at report width that produced a small cluster
+ * in the middle of the page and lost most of the tags. A flowing block keeps all
+ * requested words, spans the whole content width and stays on one page.
+ *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  * accentColor: hex color string (e.g., '#e8d5a3')
  * bgColor: hex background color string (e.g., '#0f0f0f')
@@ -275,7 +281,7 @@ function generateTagCloud(
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 24, maxSize = 72, height = 'auto' } = {}
+  { minSize = 24, maxSize = 72 } = {}
 ) {
   if (!tagsWithCounts || tagsWithCounts.length === 0) {
     return '';
@@ -290,10 +296,6 @@ function generateTagCloud(
   const isDarkBg = luminance < 0.5;
 
   const topTags = tagsWithCounts.slice(0, maxTags);
-
-  const wordEntries = topTags
-    .map(({ name, count }) => `(text: "${name.replace(/"/g, '')}", weight: ${count})`)
-    .join(',\n    ');
 
   // Generate palette based on accent color with varying opacity/lightness
   const generateAccentPalette = (count, countsArray = [], minC = 0, maxC = 0) => {
@@ -347,30 +349,25 @@ function generateTagCloud(
   const counts = topTags.map(t => t.count || 0);
   const maxCount = Math.max(...counts);
   const minCount = Math.min(...counts);
+  const span = maxCount - minCount;
 
   const paletteWithText = generateAccentPalette(topTags.length, counts, minCount, maxCount);
-  const paletteEntries = paletteWithText
-    .map(({ accentColor }) => `rgb("${accentColor}")`)
-    .join(',\n        ');
 
-  // Use text color from first entry (all are same for light/dark bg)
-  const textColorForCloud = paletteWithText[0]?.textColor || '#ffffff';
+  // One weighted word per box; `#h(...)` between the boxes is a break
+  // opportunity, so Typst wraps the words across the full content width.
+  const words = topTags.map((tag, index) => {
+    const fraction = span === 0 ? 1 : (counts[index] - minCount) / span;
+    const size = Math.round(minSize + fraction * (maxSize - minSize));
+    const weight = index % 2 === 0 ? 'bold' : 'regular';
+    const fill = paletteWithText[index]?.accentColor || accentColor;
+    const label = escapeTypstMarkup(String(tag.name || '').trim());
+    return `#box[#text(size: ${size}pt, weight: "${weight}", fill: rgb("${fill}"))[${label}]]`;
+  });
 
-  return `#word-cloud(
-    (words: (
-      ${wordEntries}
-    )),
-    height: ${height},
-    width: 100%,
-    min-size: ${minSize}pt,
-    max-size: ${maxSize}pt,
-    theme: (
-      palette: (
-        ${paletteEntries}
-      ),
-      text-color: rgb("${textColorForCloud}"),
-    ),
-  )`;
+  return `#block(width: 100%)[
+  #set align(center)
+  ${words.join('#h(14pt)')}
+]`;
 }
 
 /**
@@ -712,26 +709,17 @@ export function generateTypstTemplate(data) {
 
   // avatar support removed
 
-  // Generate tag cloud (primaviz) with accent color. The count comes from the
-  // visitor (1…50, default 30); when optional modules share the page the cloud
-  // stays capped and its font range shrinks so the report stays one page.
+  // Generate the tag cloud with the accent color. The count comes from the
+  // visitor (1…30, default 30) and does not change with the optional modules:
+  // the cloud flows across the full content width in every layout.
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
-  const wordCloudCount = optionalModulesEnabled
-    ? Math.min(REPORT_OVERRIDES.wordCloudTagCount, 20)
-    : REPORT_OVERRIDES.wordCloudTagCount;
-  const wordCloudSizes = optionalModulesEnabled
-    ? scaleWordCloudSizes(wordCloudCount, { minSize: 16, maxSize: 40, baseCount: 12 })
-    : scaleWordCloudSizes(wordCloudCount, { minSize: 24, maxSize: 72, baseCount: 20 });
-  const tagCloud = generateTagCloud(
-    topTags,
-    wordCloudCount,
-    accentColorHex,
-    bgColorHex,
-    {
-      ...wordCloudSizes,
-      height: optionalModulesEnabled ? (denseModules ? '130pt' : '140pt') : 'auto',
-    }
-  );
+  const wordCloudCount = REPORT_OVERRIDES.wordCloudTagCount;
+  const wordCloudSizes = scaleWordCloudSizes(wordCloudCount, {
+    minSize: 24,
+    maxSize: 72,
+    baseCount: 20,
+  });
+  const tagCloud = generateTagCloud(topTags, wordCloudCount, accentColorHex, bgColorHex, wordCloudSizes);
 
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
@@ -755,8 +743,7 @@ export function generateTypstTemplate(data) {
   });
   const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
-  const template = `#import "@preview/primaviz:0.6.0": word-cloud
-#import "@preview/fontawesome:0.6.0": *
+  const template = `#import "@preview/fontawesome:0.6.0": *
 
 #set page(
   width: ${page.width},
@@ -793,7 +780,7 @@ export function generateTypstTemplate(data) {
 #v(-80pt)
 
 #text(size: 42pt, fill: rgb("${colors.secondary}"))[
-  ${listeningTime}${listeningTimeEstimated ? ` #text(size: 18pt, fill: rgb("${colors.textMuted}"), font: font-secondary)[estimated]` : ''}
+  ${listeningTime}
 ]
 
 #v(20pt)
@@ -889,7 +876,7 @@ ${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && topTa
   Top tags
 ]
 
-#v(-40pt)
+#v(6pt)
 
 ${tagCloud}
 
@@ -1117,9 +1104,10 @@ export function buildTemplateData(jsonReport) {
   const listeningSummary = summarizeListeningTime(listens);
   const listeningTime = formatListeningTime(listeningSummary.totalMs, REPORT_OVERRIDES.timeUnits);
 
-  // Optional modules: aggregates come from the cached report when present, so a
-  // cached month renders with the same numbers as /stats.
-  const rhythm = jsonReport.rhythm || buildRhythm(listens);
+  // Optional modules: always aggregate the cached listen list, so a report.json
+  // written by an older version (with second timestamps or a wrong rhythm block)
+  // still renders correct numbers.
+  const rhythm = buildRhythm(listens);
   const concentration = topArtistConcentration(
     listeningData.topArtists,
     listeningData.monthlyScrobbles,

@@ -86,8 +86,9 @@ decades) are dropped.
 ### Why are there only a few words?
 The cloud shows one word per genre, not per artist, and draws from the month's
 top 40 artists. By default 30 words are drawn; the sidebar slider (or
-`REPORT_WORDCLOUD_TAG_COUNT`) sets any count from 1 to 50 and the font range
-shrinks as the cloud grows so the report stays one page. The number of distinct
+`REPORT_WORDCLOUD_TAG_COUNT`) sets any count from 1 to 30. The cloud flows
+across the full width of the page and its type range narrows as the count grows,
+so the report still fits one page. The number of distinct
 genres those artists cover is what limits it: a listener who plays mostly one
 style gets a cloud dominated by that genre plus a handful of neighbours, while a
 mixed month fills the area with the requested words. Only tags that name a real
@@ -199,7 +200,17 @@ The catalog includes Roboto, Open Sans, Montserrat, Poppins, Inter, Playfair Dis
 In the web UI, open **Color Presets from Image** and click `Top Artist`, `Top Album`, or `Top Track`. The report downsamples the artwork, runs median-cut quantization to build a palette, then proposes two colors: a **background** (dominant color, darkened when dark) and an **accent** (most vibrant color distinct from the background). The accent is then adjusted (lightened on dark backgrounds, darkened on light ones) until it reaches a **WCAG AA contrast ratio of at least 4.5:1** against the background, so accent-colored text stays clearly readable. Both colors are applied to the form and the report regenerates automatically.
 
 ### What are the tag cloud sizes?
-Tags are displayed in a flowing word cloud. Font size scales from **14pt** (smallest count) to **32pt** (largest count). Tags are shuffled for organic appearance and use varying gray shades (darker = less popular, whiter = more popular).
+Tags are displayed in a flowing cloud that spans the full width of the page. The
+most played genre is drawn at up to **72pt**, the least played at **24pt** (and
+both shrink as you ask for more words so the cloud keeps its balance), in shades
+of your accent colour: brighter and bolder for the bigger genres, deeper and
+dimmer for the smaller ones.
+
+### Why does the report not say the listening time is estimated?
+Some providers (and some imported histories) carry no track duration, so the
+listening time adds 3.5 minutes per undated listen. The image shows only the
+total (`3 days, 20 hours`); the `/stats` page still tells you how much of that
+number was estimated.
 
 ## Running the app
 
