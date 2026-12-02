@@ -1,18 +1,24 @@
 #!/usr/bin/env node
 /**
- * Renders the landing-page showcase from a completely fictional report.
+ * Renders the landing-page showcase.
  *
- * The showcase must never ship anybody's listening history, so this script
- * writes a synthetic `report.json` (invented artists, albums and tracks) with
- * deterministic, generated artwork — one abstract picture per artist, album and
- * track, so every tile and cover matches the name printed next to it and no
- * picture is reused. Nothing from `generated/assets/` is involved.
+ * Two modes:
  *
- *   node scripts/showcase/build.mjs            # render into scripts/showcase/.out
- *   node scripts/showcase/build.mjs --assets   # also write web/public/showcase/*.webp
+ * - Default: a completely fictional report (invented artists, albums and tracks)
+ *   with deterministic, generated artwork — one abstract picture per artist,
+ *   album and track, so every tile matches the name printed next to it. Nothing
+ *   from `generated/` is involved, so the showcase builds from a clean checkout.
+ * - `--from <dir>`: a real report (`report.json` plus its `assets/`, e.g. written
+ *   by `index.js` with `REPORT_OUTPUT_DIR`), so the screenshots show real
+ *   artwork. The username is rewritten to `mixtape.fm` and every render uses that
+ *   alias as the display name, so the pictures stay anonymous.
  *
- * The `.webp` files are committed; rerunning the script is only needed when the
- * template or the brand changes. Requires `typst` and `ffmpeg` on PATH.
+ *   node scripts/showcase/build.mjs                              # synthetic fixture
+ *   node scripts/showcase/build.mjs --from .real --assets         # real data
+ *
+ * Only the `.webp` files under `web/public/showcase/` are committed; the real
+ * report, its listens and its artwork stay in the git-ignored `.real/` directory.
+ * Requires `typst` and `ffmpeg` on PATH.
  */
 
 import { execFileSync, spawnSync } from 'child_process';
@@ -28,7 +34,14 @@ const outDir = path.join(here, '.out');
 const assetsDir = path.join(outDir, 'assets');
 const publicDir = path.join(root, 'web', 'public', 'showcase');
 
-const withAssets = process.argv.includes('--assets');
+const args = process.argv.slice(2);
+const withAssets = args.includes('--assets');
+const fromFlag = args.indexOf('--from');
+// A real report directory: `.out/real` is relative to this script's folder.
+const fromDir = fromFlag === -1 ? null : path.resolve(here, args[fromFlag + 1] || '');
+
+// The neutral alias that every committed screenshot shows instead of a username.
+const ALIAS = 'mixtape.fm';
 
 const ARTISTS = [
   'Velvet Harbour',
@@ -139,7 +152,7 @@ function buildReport(artwork) {
       to: Math.floor(new Date(MONTH.year, MONTH.month, 0, 23, 59, 59).getTime() / 1000),
       label: '01 Nov 2026 - 30 Nov 2026',
     },
-    userInfo: { username: 'mixtape.fm', totalListens: 48210 },
+    userInfo: { username: ALIAS, totalListens: 48210 },
     listens,
     listeningData: {
       monthlyScrobbles: TOTAL_LISTENS,
@@ -200,8 +213,9 @@ function generateArtwork() {
 function render() {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(assetsDir, { recursive: true });
-  const artwork = generateArtwork();
-  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(buildReport(artwork), null, 2));
+
+  if (fromDir) copyRealReport();
+  else writeSyntheticReport();
 
   const result = spawnSync(process.execPath, [path.join(root, 'index.js')], {
     cwd: root,
@@ -210,7 +224,7 @@ function render() {
       ...process.env,
       REPORT_OUTPUT_DIR: outDir,
       REPORT_SOURCE: 'listenbrainz',
-      REPORT_DISPLAY_NAME: 'mixtape.fm',
+      REPORT_DISPLAY_NAME: ALIAS,
       REPORT_FONT: 'Inter',
       REPORT_FONT_SECONDARY: 'Inter',
       REPORT_BG: '#0f0f0f',
@@ -223,6 +237,47 @@ function render() {
     console.error('❌ index.js failed to render the showcase report.');
     process.exit(result.status || 1);
   }
+}
+
+function writeSyntheticReport() {
+  const artwork = generateArtwork();
+  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(buildReport(artwork), null, 2));
+}
+
+/**
+ * Copies a real report and its artwork into `.out/` and replaces the username
+ * with the alias. The listens and the artwork are the owner's own data, so the
+ * directory stays git-ignored and only the rendered WebP files are committed.
+ */
+function copyRealReport() {
+  if (fromDir.startsWith(outDir + path.sep)) {
+    console.error('❌ The --from directory must live outside .out/, which is wiped on every run.');
+    process.exit(1);
+  }
+
+  const sourceReport = path.join(fromDir, 'report.json');
+  if (!fs.existsSync(sourceReport)) {
+    console.error(`❌ No report.json in ${fromDir}. Render one first (see README).`);
+    process.exit(1);
+  }
+
+  const report = JSON.parse(fs.readFileSync(sourceReport, 'utf-8'));
+  report.userInfo = { ...(report.userInfo || {}), username: ALIAS };
+  fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
+
+  const sourceAssets = path.join(fromDir, 'assets');
+  if (fs.existsSync(sourceAssets)) {
+    fs.cpSync(sourceAssets, assetsDir, { recursive: true });
+  } else {
+    console.warn(`⚠️  No assets/ in ${fromDir}; the report renders without artwork.`);
+  }
+
+  const missing = ['artistImagePath', 'albumImagePath', 'trackImagePath'].filter(
+    (key) => report.images?.[key] && !fs.existsSync(path.join(outDir, report.images[key]))
+  );
+  if (missing.length) console.warn(`⚠️  Missing artwork for: ${missing.join(', ')}`);
+
+  console.log(`✅ Using the real report from ${path.relative(here, fromDir) || '.'}`);
 }
 
 // Two extra looks so the landing page can show that the same month can be
@@ -253,7 +308,7 @@ function renderVariants() {
         ...process.env,
         REPORT_OUTPUT_DIR: dir,
         REPORT_SOURCE: 'listenbrainz',
-        REPORT_DISPLAY_NAME: 'mixtape.fm',
+        REPORT_DISPLAY_NAME: ALIAS,
         REPORT_BG: '#0f0f0f',
         REPORT_ACCENT: '#00d9ff',
         REPORT_FOOTER_TEXT: 'Generated by Story.report',
