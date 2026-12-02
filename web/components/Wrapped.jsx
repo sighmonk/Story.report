@@ -42,6 +42,25 @@ const linkButtonStyle = {
   textDecoration: 'none',
 };
 
+// The deck order is fixed by index.js; the labels only describe the slides the
+// server already wrote, so a mismatch can never hide a file.
+const SLIDE_LABELS = [
+  'Cover',
+  'Top artists',
+  'Top albums',
+  'Top tracks',
+  'Genres',
+  'Months',
+  'Listening clock',
+  'Records',
+  'Closing card',
+];
+
+function slideLabel(slide) {
+  const index = Number(slide.match(/\d+/)?.[0] || 1) - 1;
+  return SLIDE_LABELS[index] || `Slide ${index + 1}`;
+}
+
 export default function Wrapped({ initialYear, years, slides }) {
   const router = useRouter();
   const [year, setYear] = useState(initialYear);
@@ -111,6 +130,21 @@ export default function Wrapped({ initialYear, years, slides }) {
   // URL, so it is only safe to show once the select agrees with that year.
   const hasSlides = slides.length > 0 && year === initialYear;
 
+  // Downloads are separate navigations, so they are staggered: browsers block a
+  // burst of programmatic clicks from a single user gesture.
+  function downloadAll() {
+    ['report.pdf', ...slides].forEach((name, index) => {
+      setTimeout(() => {
+        const link = document.createElement('a');
+        link.href = `/api/wrapped-file?year=${year}&name=${name}`;
+        link.download = `story-report-${year}-${name}`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+      }, index * 400);
+    });
+  }
+
   return (
     <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '40px 20px 20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -129,8 +163,10 @@ export default function Wrapped({ initialYear, years, slides }) {
         Yearly wrapped
       </h1>
       <p style={{ color: '#bdb7ab', maxWidth: '640px', lineHeight: 1.6, margin: '0 0 24px' }}>
-        A deck of seven 1080×1920 slides for a whole year: overview, top artists, albums and
-        tracks, genres, rhythm and a closing card. Export the PDF or post the PNGs as a carousel.
+        A deck of nine 1080×1920 slides for a whole year: a cover collage of your top artists,
+        artists, albums and tracks with their artwork, genres, month by month, your listening clock
+        with a day-by-day heatmap, the year&apos;s records and a closing card made to stand alone.
+        Export the PDF or post the PNGs as a carousel.
       </p>
 
       <form
@@ -242,6 +278,9 @@ export default function Wrapped({ initialYear, years, slides }) {
             >
               Download PDF
             </a>
+            <button type="button" onClick={downloadAll} style={{ ...linkButtonStyle, cursor: 'pointer' }}>
+              Download all
+            </button>
             {slides.map((slide) => (
               <a
                 key={slide}
@@ -249,7 +288,7 @@ export default function Wrapped({ initialYear, years, slides }) {
                 download={`story-report-${year}-${slide}`}
                 style={linkButtonStyle}
               >
-                {slide.replace('slide-', 'PNG ').replace('.png', '')}
+                {slideLabel(slide)}
               </a>
             ))}
           </div>
@@ -264,7 +303,7 @@ export default function Wrapped({ initialYear, years, slides }) {
               <img
                 key={slide}
                 src={`/api/wrapped-file?year=${year}&name=${slide}`}
-                alt={`Slide ${slide.match(/\d+/)?.[0]} of the ${year} yearly wrapped deck`}
+                alt={`${slideLabel(slide)} slide of the ${year} yearly wrapped deck`}
                 width="1080"
                 height="1920"
                 loading="lazy"

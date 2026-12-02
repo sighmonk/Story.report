@@ -42,7 +42,9 @@ Primary runtime entrypoint:
 - web/lib/turnstile.js (optional human verification; skipped without a secret)
 - web/lib/log.js (structured render logs without credentials)
 - web/lib/metrics.js (in-memory render metrics exposed by /api/health)
-- lib/wrapped.js (yearly wrapped aggregates: year range, monthly trend, streak, peaks, concentration)
+- lib/wrapped.js (yearly wrapped aggregates: year range, monthly trend, per-day
+  series, busiest day/month, streak, weekday/hour peaks and strips, listening
+  time, concentration)
 - lib/wrapped.test.js (node:test coverage for the wrapped aggregates)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)
