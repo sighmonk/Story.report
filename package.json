@@ -15,6 +15,7 @@
     "fonts": "node scripts/fetch-fonts.js",
     "example": "node example.js",
     "showcase": "node scripts/showcase/build.mjs --assets",
+    "social": "node scripts/build-social-assets.mjs",
     "test": "node --test",
     "landing:export": "npm --prefix web run build && node scripts/export-landing.js"
   },

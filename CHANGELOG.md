@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Designed link previews.** Every shared link now unfurls into a 1200×630
+  card (brand wordmark, tagline and a crop of a real report) instead of an empty
+  preview: `web/public/opengraph-image.png` is referenced from
+  `openGraph.images` and `twitter.images` with width, height and alt text, and
+  `metadataBase` keeps the URLs absolute when `NEXT_PUBLIC_SITE_URL` is set.
+  `web/public/icon-512.png` and `web/public/apple-icon.png` give browsers and
+  home screens a crisp PNG icon without dropping `icon.svg`. The assets are
+  rendered from the brand vectors by `npm run social`
+  (`scripts/build-social-assets.mjs`, `scripts/social/*.typ`) and stay under
+  300 KB.
 - **Select months** switch on the period picker, so phones and tablets can pick
   more than one month without a modifier key: while it is on, a tap adds or
   removes that month and the range spans the first and last selected month.
