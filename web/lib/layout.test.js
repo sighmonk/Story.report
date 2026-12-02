@@ -29,6 +29,7 @@ const look = {
   footer: 'Made with Story report',
   displayName: 'Maja',
   mosaicArtistCount: 5,
+  wordCloudTagCount: 30,
   enableMosaic: true,
   enableStatistics: false,
   enableTopItems: true,
@@ -66,6 +67,7 @@ describe('validateLayoutConfig', () => {
       textColorMode: 'sepia',
       timeUnits: 'weeks',
       mosaicArtistCount: 99,
+      wordCloudTagCount: 51,
       enableMosaic: 'yes',
     });
 
@@ -75,7 +77,17 @@ describe('validateLayoutConfig', () => {
     assert.equal(config.textColorMode, undefined);
     assert.equal(config.timeUnits, undefined);
     assert.equal(config.mosaicArtistCount, undefined);
+    assert.equal(config.wordCloudTagCount, undefined);
     assert.equal(config.enableMosaic, undefined);
+  });
+
+  it('keeps a tag cloud count inside 1…50', () => {
+    const keep = (value) => validateLayoutConfig({ font: 'Inter', wordCloudTagCount: value });
+    assert.equal(keep(1).wordCloudTagCount, 1);
+    assert.equal(keep(50).wordCloudTagCount, 50);
+    assert.equal(keep(0).wordCloudTagCount, undefined);
+    assert.equal(keep(51).wordCloudTagCount, undefined);
+    assert.equal(keep(12.5).wordCloudTagCount, undefined);
   });
 
   it('falls back to the default month for a reversed range', () => {

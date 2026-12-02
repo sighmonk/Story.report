@@ -53,11 +53,13 @@ decades) are dropped.
 
 ### Why are there only a few words?
 The cloud shows one word per genre, not per artist, and draws from the month's
-top 24 artists (up to 20 words are drawn). The number of distinct genres those
-artists cover is what limits it: a listener who plays mostly one style gets a
-cloud dominated by that genre plus a handful of neighbours, while a mixed month
-fills the area with 20 words. Only tags that name a real MusicBrainz genre are
-used, so invented tags never appear.
+top 40 artists. By default 30 words are drawn; the sidebar slider (or
+`REPORT_WORDCLOUD_TAG_COUNT`) sets any count from 1 to 50 and the font range
+shrinks as the cloud grows so the report stays one page. The number of distinct
+genres those artists cover is what limits it: a listener who plays mostly one
+style gets a cloud dominated by that genre plus a handful of neighbours, while a
+mixed month fills the area with the requested words. Only tags that name a real
+MusicBrainz genre are used, so invented tags never appear.
 
 ### Why is the word cloud missing from my report?
 Only when no tag data could be found for any of the month's top artists — for

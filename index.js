@@ -7,6 +7,7 @@ import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
+import { normalizeWordCloudTagCount, scaleWordCloudSizes } from './lib/wordcloud.js';
 import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
@@ -67,7 +68,10 @@ const REPORT_OVERRIDES = {
   footerText: process.env.REPORT_FOOTER_TEXT || null,
   dateFrom: process.env.REPORT_DATE_FROM || null,
   dateTo: process.env.REPORT_DATE_TO || null,
-  mosaicArtistCount: parseInt(process.env.REPORT_MOSAIC_ARTIST_COUNT || '8', 10),  enableMosaic: process.env.REPORT_ENABLE_MOSAIC !== 'false',
+  mosaicArtistCount: parseInt(process.env.REPORT_MOSAIC_ARTIST_COUNT || '8', 10),
+  // How many words the tag cloud draws (1…50, default 30).
+  wordCloudTagCount: normalizeWordCloudTagCount(process.env.REPORT_WORDCLOUD_TAG_COUNT),
+  enableMosaic: process.env.REPORT_ENABLE_MOSAIC !== 'false',
   enableStatistics: process.env.REPORT_ENABLE_STATISTICS !== 'false',
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
   enableWordCloud: process.env.REPORT_ENABLE_WORDCLOUD !== 'false',
@@ -268,7 +272,7 @@ async function downloadImage(urls, baseFilename) {
  */
 function generateTagCloud(
   tagsWithCounts,
-  maxTags = 20,
+  maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
   { minSize = 24, maxSize = 72, height = 'auto' } = {}
@@ -708,16 +712,25 @@ export function generateTypstTemplate(data) {
 
   // avatar support removed
 
-  // Generate tag cloud (primaviz) with accent color
+  // Generate tag cloud (primaviz) with accent color. The count comes from the
+  // visitor (1…50, default 30); when optional modules share the page the cloud
+  // stays capped and its font range shrinks so the report stays one page.
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
+  const wordCloudCount = optionalModulesEnabled
+    ? Math.min(REPORT_OVERRIDES.wordCloudTagCount, 20)
+    : REPORT_OVERRIDES.wordCloudTagCount;
+  const wordCloudSizes = optionalModulesEnabled
+    ? scaleWordCloudSizes(wordCloudCount, { minSize: 16, maxSize: 40, baseCount: 12 })
+    : scaleWordCloudSizes(wordCloudCount, { minSize: 24, maxSize: 72, baseCount: 20 });
   const tagCloud = generateTagCloud(
     topTags,
-    optionalModulesEnabled ? 12 : 20,
+    wordCloudCount,
     accentColorHex,
     bgColorHex,
-    optionalModulesEnabled
-      ? { minSize: 16, maxSize: 40, height: denseModules ? '130pt' : '140pt' }
-      : undefined
+    {
+      ...wordCloudSizes,
+      height: optionalModulesEnabled ? (denseModules ? '130pt' : '140pt') : 'auto',
+    }
   );
 
   // Generate artist mosaic (only if enabled)

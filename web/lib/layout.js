@@ -23,6 +23,8 @@ export const LAYOUT_LIMITS = {
   displayName: 60,
   mosaicArtistCountMin: 2,
   mosaicArtistCountMax: 10,
+  wordCloudTagCountMin: 1,
+  wordCloudTagCountMax: 50,
 };
 
 /**
@@ -67,6 +69,13 @@ export function validateLayoutConfig(raw) {
     raw.mosaicArtistCount <= LAYOUT_LIMITS.mosaicArtistCountMax
   ) {
     config.mosaicArtistCount = raw.mosaicArtistCount;
+  }
+  if (
+    Number.isInteger(raw.wordCloudTagCount) &&
+    raw.wordCloudTagCount >= LAYOUT_LIMITS.wordCloudTagCountMin &&
+    raw.wordCloudTagCount <= LAYOUT_LIMITS.wordCloudTagCountMax
+  ) {
+    config.wordCloudTagCount = raw.wordCloudTagCount;
   }
 
   for (const key of [
