@@ -52,6 +52,8 @@ Primary runtime entrypoint:
 - web/lib/stats.js (pure statistics view model for /stats; no I/O)
 - web/lib/stats.test.js (unit tests run by `npm --prefix web test`)
 - web/public/brand/ (hand-written logo SVGs: mark.svg, mark-mono.svg, wordmark.svg)
+- web/public/showcase/ (real report renders and crops used by the landing page; see its README)
+- scripts/showcase/build.mjs (renders the fictional showcase month and crops the WebP assets)
 - web/app/icon.svg (App Router favicon; same mark as brand/mark.svg)
 
 Primary output:
