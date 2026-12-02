@@ -4,6 +4,7 @@ import path from 'path';
 import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
+import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
@@ -134,24 +135,28 @@ function escapeTypstMarkup(text) {
   return String(text).replace(/([\\#$\[\]*_`<>@])/g, '\\$1');
 }
 
+function previousMonthWindow(now = new Date()) {
+  return {
+    start: new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0, 0),
+    end: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999),
+  };
+}
+
 function getDateRange() {
-  // Check for custom date overrides
   const customFrom = REPORT_OVERRIDES.dateFrom;
   const customTo = REPORT_OVERRIDES.dateTo;
 
-  let start, end;
-
-  if (customFrom && customTo) {
-    // Parse ISO date format (YYYY-MM-DD) and create Date objects
-    start = new Date(`${customFrom}T00:00:00Z`);
-    end = new Date(`${customTo}T23:59:59Z`);
-  } else {
-    // Use previous calendar month (default behavior)
-    const now = new Date();
-    start = new Date(now.getFullYear(), now.getMonth() - 1, 1, 0, 0, 0);
-    end = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59);
+  // Overrides are local dates (invariant 1); parsing them as UTC shifted the
+  // window and the label by the offset in every timezone east of UTC.
+  let window = customFrom && customTo ? localDateWindow(customFrom, customTo) : null;
+  if (!window && (customFrom || customTo)) {
+    console.warn(
+      `⚠️  Ignoring invalid REPORT_DATE_FROM/REPORT_DATE_TO (${customFrom || '—'} → ${customTo || '—'}); using the previous calendar month.`
+    );
   }
+  if (!window) window = previousMonthWindow();
 
+  const { start, end } = window;
   const formatter = new Intl.DateTimeFormat('en-GB', {
     day: '2-digit',
     month: 'short',
@@ -159,8 +164,8 @@ function getDateRange() {
   });
 
   return {
-    from: Math.floor(start.getTime() / 1000),
-    to: Math.floor(end.getTime() / 1000),
+    from: toEpochSeconds(start),
+    to: toEpochSeconds(end),
     label: `${formatter.format(start)} - ${formatter.format(end)}`,
   };
 }
