@@ -79,10 +79,13 @@ dates and a mosaic size outside 2–10 with `400` naming the limit.
 ### Fonts are an operator action
 
 Downloading fonts writes into `fonts/` inside the container. On a public
-instance leave `ALLOW_FONT_DOWNLOAD` unset: the endpoint answers `403` and the
-"Download Google Fonts" button explains why. To populate the catalogue, bake the
-fonts into the image (the Dockerfile already does) or run
-`docker compose exec app npm run fonts` once.
+instance leave `ALLOW_FONT_DOWNLOAD` unset: the endpoint answers `403`, the UI
+hides the button and a short note under the font dropdown points at
+`npm run fonts` instead. To populate the catalogue, bake the fonts into the
+image (the Dockerfile already does) or run
+`docker compose exec app npm run fonts` once. A successful download clears the
+font cache, so the next `/api/fonts` listing (and the UI count) reflects the new
+families without a restart.
 
 ## CI/CD
 

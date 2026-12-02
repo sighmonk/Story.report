@@ -17,6 +17,7 @@ import {
 } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
 import { verifyTurnstile } from '../../../lib/turnstile';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ function rejected(result) {
   return NextResponse.json({ ok: false, error: result.error }, { status: result.status || 400 });
 }
 
-export async function POST(request) {
+async function POSTHandler(request) {
   const limit = checkRateLimit({
     name: 'generate',
     headers: request.headers,
@@ -97,15 +98,23 @@ export async function POST(request) {
   const meta = storage.readRunMeta(runId);
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;
   const previousSource = meta && typeof meta.source === 'string' ? meta.source : null;
+  // A wrapped deck shares the run directory, so only a monthly report's range
+  // can be compared with the requested one.
+  const isMonthlyMeta = meta && meta.period !== 'year';
+  const previousFrom = isMonthlyMeta && typeof meta.from === 'string' ? meta.from : null;
+  const previousTo = isMonthlyMeta && typeof meta.to === 'string' ? meta.to : null;
 
-  // Reuse the cached report.json only for the same account, source and default
-  // period: switching either inside one browser must not show data fetched for
-  // the previous one. The decision itself is unit tested in lib/generate.js.
+  // Reuse the cached report.json only for the same account, source and period:
+  // switching any of them must not show data fetched for the previous one, while
+  // a module/colour change over the same period re-renders from the cache. The
+  // decision itself is unit tested in lib/generate.js.
   const shouldForce = decideForceFetch({
     forceFetch,
     hasReportJson: storage.reportJsonExists(runId),
     from,
     to,
+    previousFrom,
+    previousTo,
     previousUsername,
     previousSource,
     username: user,
@@ -186,3 +195,5 @@ export async function POST(request) {
   }
   return response;
 }
+
+export const POST = jsonRoute(POSTHandler, 'generate');

@@ -10,6 +10,7 @@ import { LAYOUT_LIMITS, clearLayout, readLayout, saveLayout } from '../lib/layou
 import { dataSignature } from '../lib/generate';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
+import { readJsonResponse } from '../lib/http-json';
 import {
   RENDER_PHASE,
   isBusy,
@@ -49,6 +50,11 @@ import {
   Spinner,
   X,
 } from './icons';
+
+// Consecutive queue (`429`) retries before the panel leaves the retry to the
+// visitor. A full queue is temporary, so the newest settings deserve a few
+// automatic attempts.
+const MAX_QUEUE_RETRIES = 3;
 
 // Status messages carry the tone that an emoji used to encode, so a status line
 // renders as "stroke icon + text" in the same colours as before.
@@ -290,6 +296,8 @@ export default function Generator({ cachedMonths = [] }) {
   const [credState, setCredState] = useState('idle'); // idle | checking | ok | error
   const [credStatus, setCredStatus] = useState('');
   const [typstFaces, setTypstFaces] = useState(null); // null = not checked yet
+  // True when the instance allows writing fonts into fonts/ (operator switch).
+  const [canDownloadFonts, setCanDownloadFonts] = useState(false);
   const [fontFetching, setFontFetching] = useState(false);
   const [fontFetchStatus, setFontFetchStatus] = useState(null);
   const [status, setStatus] = useState(null);
@@ -298,6 +306,9 @@ export default function Generator({ cachedMonths = [] }) {
   // Set when the period or account changes: the current preview was rendered
   // from other data, and a provider fetch only starts when the visitor confirms.
   const [pendingDataChange, setPendingDataChange] = useState(false);
+  // True while a newer option change is waiting for the running render, so the
+  // progress panel says it is about to re-render instead of reporting an error.
+  const [queuedChange, setQueuedChange] = useState(false);
   // One phase drives the progress panel, the disabled states and the
   // accessibility announcements (see lib/render-phase.js).
   const [phase, setPhase] = useState(RENDER_PHASE.idle);
@@ -314,6 +325,14 @@ export default function Generator({ cachedMonths = [] }) {
   // Monotonic id of the newest generate request; older responses are ignored so
   // the preview never points at an outdated render.
   const generateRequestRef = useRef(0);
+  // Aborts the in-flight `/api/generate` when a newer change arrives, so a slow
+  // earlier render cannot surface for the newest settings.
+  const generateAbortRef = useRef(null);
+  // Always points at the newest `generateReport`, so a replay after a render
+  // uses the current form state instead of the closure of the old request.
+  const generateRef = useRef(null);
+  // Consecutive queue (`429`) retries; reset by any successful render.
+  const autoRetryRef = useRef(0);
   // True while the newest request is in flight, so the debounced auto-generate
   // can never start a second render next to an explicit Check & Generate.
   const isGeneratingRef = useRef(false);
@@ -337,6 +356,46 @@ export default function Generator({ cachedMonths = [] }) {
   const username = usernames[source];
   const sourceLabel = source === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
   const currentDataSignature = dataSignature({ source, username, customDateRange, from, to });
+  // Read by the debounced render and the replay timer, which run with the state
+  // of the render that scheduled them.
+  const dataSignatureRef = useRef(currentDataSignature);
+  dataSignatureRef.current = currentDataSignature;
+
+  function markPendingDataChange() {
+    pendingDataChangeRef.current = true;
+    setPendingDataChange(true);
+  }
+
+  function revealStalePreview() {
+    pendingDataChangeRef.current = false;
+    setPendingDataChange(false);
+  }
+
+  /**
+   * Schedules the debounced auto-render. Used by option changes and by the
+   * bounded retry after a full render queue; the callback always renders the
+   * newest settings.
+   */
+  function scheduleAutoGenerate(delayMs = 500) {
+    if (autoGenerateTimeoutRef.current) clearTimeout(autoGenerateTimeoutRef.current);
+    autoGenerateTimeoutRef.current = setTimeout(() => {
+      if (!credsReadyRef.current) return;
+      // A period/account change needs the explicit fetch action: a colour change
+      // alone must never trigger a silent provider fetch.
+      if (dataSignatureRef.current !== renderedDataRef.current) {
+        markPendingDataChange();
+        return;
+      }
+      // Never race an explicit Check & Generate / Force Fetch: a second request
+      // for the same run can supersede the first and leave a blank preview.
+      if (isGeneratingRef.current) {
+        pendingAutoGenerateRef.current = true;
+        setQueuedChange(true);
+        return;
+      }
+      generateRef.current(false);
+    }, delayMs);
+  }
 
   function updateUsername(value) {
     setUsernames((current) => ({ ...current, [source]: value }));
@@ -363,28 +422,7 @@ export default function Generator({ cachedMonths = [] }) {
 
   // Auto-generate on config changes (debounced)
   useEffect(() => {
-    // Clear existing timeout
-    if (autoGenerateTimeoutRef.current) {
-      clearTimeout(autoGenerateTimeoutRef.current);
-    }
-
-    // Set new timeout to generate after user stops typing/changing (500ms debounce)
-    autoGenerateTimeoutRef.current = setTimeout(() => {
-      // Nothing is rendered until the visitor's own credentials are verified:
-      // a public server must never fall back to a shared account.
-      if (!credsReadyRef.current) return;
-      // A stale period/account waits for the explicit fetch action; a colour
-      // change alone must never trigger a silent provider fetch.
-      if (pendingDataChangeRef.current) return;
-      // Never race an explicit Check & Generate / Force Fetch: a second request
-      // for the same run can supersede the first and leave a blank preview.
-      if (isGeneratingRef.current) {
-        pendingAutoGenerateRef.current = true;
-        return;
-      }
-      generateReport(false);
-    }, 500);
-
+    scheduleAutoGenerate(500);
     return () => {
       if (autoGenerateTimeoutRef.current) {
         clearTimeout(autoGenerateTimeoutRef.current);
@@ -617,12 +655,16 @@ export default function Generator({ cachedMonths = [] }) {
   // Secondary font falls back to the primary one when the option is off.
   const effectiveSecondaryFont = useSecondaryFont ? fontSecondary : font;
 
-  // Load the list of fonts Typst can render and hide unavailable ones.
+  // Load the list of fonts Typst can render and hide unavailable ones. The
+  // response also says whether this instance accepts a download, so the button
+  // only appears where it can actually work.
   const loadFonts = useCallback(async (refresh = false) => {
     try {
       const resp = await fetch(`/api/fonts${refresh ? '?refresh=1' : ''}`);
-      const data = await resp.json();
+      const parsed = await readJsonResponse(resp);
+      const data = parsed.ok ? parsed.data : null;
       const faces = data && data.ok ? data.fonts : null;
+      if (data) setCanDownloadFonts(data.canDownload === true);
       setTypstFaces(faces);
       if (faces) {
         setFont((current) =>
@@ -656,7 +698,9 @@ export default function Generator({ cachedMonths = [] }) {
     });
   }
 
-  // Download the bundled Google Fonts, then refresh the catalog.
+  // Download the bundled Google Fonts. The route clears the server cache on
+  // success, so a plain reload of the catalogue shows the new families without
+  // needing ALLOW_FONT_REFRESH.
   async function fetchGoogleFonts() {
     if (fontFetching) return;
     setFontFetching(true);
@@ -667,15 +711,18 @@ export default function Generator({ cachedMonths = [] }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const data = await resp.json();
-      if (data.ok) {
-        const faces = await loadFonts(true);
+      const parsed = await readJsonResponse(resp);
+      const data = parsed.ok ? parsed.data : null;
+      if (data && data.ok) {
+        const faces = await loadFonts(false);
         setFontFetchStatus(
           statusMessage('success', `Done — ${faces ? faces.length : 0} fonts available`)
         );
         setTimeout(() => setFontFetchStatus(null), 4000);
       } else {
-        setFontFetchStatus(statusMessage('error', data.error || 'Could not download fonts'));
+        setFontFetchStatus(
+          statusMessage('error', (data && data.error) || parsed.error || 'Could not download fonts')
+        );
       }
     } catch (err) {
       setFontFetchStatus(statusMessage('error', err.message));
@@ -734,7 +781,14 @@ export default function Generator({ cachedMonths = [] }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ source, username: user, apiKey: needsKey ? key : '' }),
       });
-      const data = await resp.json();
+      const parsed = await readJsonResponse(resp);
+      if (!parsed.ok) {
+        setCredState('error');
+        setCredStatus(parsed.error);
+        dispatchPhase({ type: 'check-end' });
+        return;
+      }
+      const data = parsed.data;
       if (data.ok) {
         const unit = source === 'lastfm' ? 'scrobbles' : 'listens';
         credsReadyRef.current = true;
@@ -783,10 +837,16 @@ export default function Generator({ cachedMonths = [] }) {
       return;
     }
     const requestId = ++generateRequestRef.current;
+    // The previous request is irrelevant now: stop waiting for its answer so a
+    // slow earlier render cannot decorate the newest settings.
+    if (generateAbortRef.current) generateAbortRef.current.abort();
+    const controller = new AbortController();
+    generateAbortRef.current = controller;
     // Remember which data this request is for, so a success can clear the
     // "out of date" state only if the form still matches it.
     const requestSignature = dataSignature({ source, username, customDateRange, from, to });
     isGeneratingRef.current = true;
+    setQueuedChange(false);
     setStatus(null);
     setRetryAfterSeconds(null);
     dispatchPhase({ type: 'render-start' });
@@ -797,6 +857,7 @@ export default function Generator({ cachedMonths = [] }) {
       const resp = await fetch('/api/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
           font,
           fontSecondary: effectiveSecondaryFont,
@@ -829,18 +890,31 @@ export default function Generator({ cachedMonths = [] }) {
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
-      const data = await resp.json();
+      const parsed = await readJsonResponse(resp);
       if (requestId !== generateRequestRef.current) return; // superseded by a newer run
 
-      const outcome = interpretGenerateResponse(data);
+      if (!parsed.ok) {
+        dispatchPhase({ type: 'render-error' });
+        setStatus(statusMessage('error', parsed.error));
+        return;
+      }
+
+      const outcome = interpretGenerateResponse(parsed.data);
       if (outcome.state === 'error') {
         if (resp.status === 429) {
-          setRetryAfterSeconds(parseRetryAfter(resp.headers.get('retry-after')));
+          const waitSeconds = parseRetryAfter(resp.headers.get('retry-after'));
+          setRetryAfterSeconds(waitSeconds);
           dispatchPhase({ type: 'render-queued' });
+          // The queue is full for everyone, not because these settings are
+          // wrong: retry the newest settings a bounded number of times.
+          if (autoRetryRef.current < MAX_QUEUE_RETRIES) {
+            autoRetryRef.current += 1;
+            scheduleAutoGenerate((waitSeconds || 5) * 1000);
+          }
         } else {
           dispatchPhase({ type: 'render-error' });
         }
-        setStatus(statusMessage('error', 'Error: ' + outcome.error));
+        setStatus(statusMessage('error', outcome.error));
         return;
       }
 
@@ -864,6 +938,7 @@ export default function Generator({ cachedMonths = [] }) {
       }
 
       const version = Date.now();
+      autoRetryRef.current = 0;
       dispatchPhase({ type: 'render-done' });
       // Remember the look for this period. Presentation only — no credentials.
       saveLayout(window.localStorage, {
@@ -900,10 +975,9 @@ export default function Generator({ cachedMonths = [] }) {
         setCachedMonthKeys((current) => [...new Set([...current, ...renderedMonths])]);
       }
       setStatus(statusMessage('success', 'Done!'));
-      // This preview now belongs to the requested data.
+      // Set the signature in the same commit that swaps the preview, so no
+      // effect run can compare the old signature with the new image.
       renderedDataRef.current = requestSignature;
-      pendingDataChangeRef.current = false;
-      setPendingDataChange(false);
       setImageVersion(version);
       setImageUrl('/api/report-image?ts=' + version);
       prefetchReportBlob(requestId);
@@ -912,16 +986,19 @@ export default function Generator({ cachedMonths = [] }) {
         if (requestId === generateRequestRef.current) setStatus(null);
       }, 2000);
     } catch (err) {
+      // An aborted request was replaced by a newer one: stay silent.
+      if (err.name === 'AbortError') return;
       if (requestId !== generateRequestRef.current) return;
       dispatchPhase({ type: 'render-error' });
-      setStatus(statusMessage('error', 'Error: ' + err.message));
-      // The failure is reported by the progress panel; the pending notice would
-      // only duplicate it, so the next change asks again.
-      pendingDataChangeRef.current = false;
-      setPendingDataChange(false);
+      setStatus(statusMessage('error', 'Error: ' + (err.message || 'The render failed.')));
     } finally {
       if (requestId === generateRequestRef.current) {
         isGeneratingRef.current = false;
+        // Terminal state of the newest request: the preview either matches the
+        // form now or the progress panel explains why it does not, so the
+        // "needs fresh data" notice never outlives the render.
+        revealStalePreview();
+        setQueuedChange(false);
         // Tokens are single-use; ask Turnstile for a fresh one.
         if (turnstileToken) {
           setTurnstileToken('');
@@ -929,15 +1006,15 @@ export default function Generator({ cachedMonths = [] }) {
         }
         if (pendingAutoGenerateRef.current) {
           pendingAutoGenerateRef.current = false;
-          autoGenerateTimeoutRef.current = setTimeout(() => {
-            if (credsReadyRef.current && !isGeneratingRef.current && !pendingDataChangeRef.current) {
-              generateReport(false);
-            }
-          }, 500);
+          scheduleAutoGenerate(500);
         }
       }
     }
   }
+
+  // The debounced render and the retry timer call this ref, never the closure of
+  // the request that happened to be in flight when the change arrived.
+  generateRef.current = generateReport;
 
   // ---- Preview actions (copy / download) ----
 
@@ -1158,7 +1235,9 @@ export default function Generator({ cachedMonths = [] }) {
     );
     try {
       const resp = await fetch('/api/report-images');
-      const data = await resp.json();
+      const parsed = await readJsonResponse(resp);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const data = parsed.data;
       if (!data.ok) throw new Error(data.error || 'No report images available');
       const file = data.images && data.images[type];
       if (!file) throw new Error(`No ${labels[type] || type} image available yet`);
@@ -1557,29 +1636,36 @@ export default function Generator({ cachedMonths = [] }) {
             </select>
           </label>
 
-          {/* Font availability + Google Fonts download */}
+          {/* Font availability + optional Google Fonts download */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
             {availableFontCount != null && (
               <span style={{ color: '#888', fontSize: '12px', fontWeight: '400' }}>
-                {availableFontCount} of {allCatalogOptions.length} fonts are renderable by Typst on this machine
+                {availableFontCount} fonts available on this server
               </span>
             )}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={fetchGoogleFonts}
-                style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
-                disabled={fontFetching}
-                title="Download the bundled Google Fonts into fonts/ (no system installation needed)"
-              >
-                {fontFetching ? <Spinner /> : <Download />}
-                {fontFetching ? 'Downloading…' : 'Download Google Fonts'}
-              </button>
-              <StatusLine
-                message={fontFetchStatus}
-                style={{ fontSize: '12px', fontWeight: '400' }}
-              />
-            </div>
+            {canDownloadFonts ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={fetchGoogleFonts}
+                  style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
+                  disabled={fontFetching}
+                  title="Optional: bundles the Google Fonts into fonts/ on this server. Not needed when the deployment already ships them (Docker does)."
+                >
+                  {fontFetching ? <Spinner /> : <Download />}
+                  {fontFetching ? 'Downloading…' : 'Download Google Fonts'}
+                </button>
+                <StatusLine
+                  message={fontFetchStatus}
+                  style={{ fontSize: '12px', fontWeight: '400' }}
+                />
+              </div>
+            ) : (
+              <span style={{ color: '#6f6f79', fontSize: '12px', fontWeight: '400' }}>
+                Bundle more families with <code>npm run fonts</code> on the server; this
+                deployment does not accept downloads.
+              </span>
+            )}
           </div>
 
           {/* Background + accent share one row. The picker is a popover, so
@@ -2028,7 +2114,7 @@ export default function Generator({ cachedMonths = [] }) {
         <RenderProgress
           phase={phase}
           elapsedMs={elapsedMs}
-          hint={progressHint(hintIndex)}
+          hint={queuedChange ? 'Waiting for the latest settings…' : progressHint(hintIndex)}
           retryAfterSeconds={retryAfterSeconds}
           error={status?.tone === 'error' ? status.text : ''}
           onRetry={() => generateReport(true)}

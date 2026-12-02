@@ -184,15 +184,17 @@ The report has three text color modes:
 Use "Auto" mode for best contrast on custom backgrounds.
 
 ### How do I change the font?
-Use the web UI **Font** dropdown - it groups **40+ fonts** (Sans-serif, Serif, Monospace, Display/Decorative) plus the `Mono preset` and `Serif preset`. Only fonts Typst can actually render on your machine are shown (auto-detected via `typst fonts`); a small note under the dropdown shows the count. You can also edit `config.js` and set `typography.font` to any renderable font name; if a font is missing, the report falls back to `Segoe UI`.
+Use the web UI **Font** dropdown - it groups **40+ fonts** (Sans-serif, Serif, Monospace, Display/Decorative) plus the `Mono preset` and `Serif preset`. Only fonts Typst can actually render on your machine are shown (auto-detected via `typst fonts`); a small note under the dropdown reads "N fonts available on this server". You can also edit `config.js` and set `typography.font` to any renderable font name; if a font is missing, the report falls back to `Segoe UI`.
 
 ### Can I use two different fonts?
 Yes. The **Primary Font** is used for the base text (big numbers, top item names, word cloud). Tick **different from primary** next to **Secondary Font** to pick a different family for labels and captions (header, `scrobbles`, `N artists/albums/tracks`, `Top artist/album/track`, playcount sublines, `Top tags`, footer). By default the secondary font is the same as the primary, i.e. the classic single-font report. On the CLI it maps to `REPORT_FONT` and `REPORT_FONT_SECONDARY` (or `config.typography.fontSecondary`).
 
 ### Only a few fonts show up on my server. How do I get more?
 Typst can only use fonts installed on the machine. To make Story.report work everywhere, it can bundle a curated set of Google Fonts into a local `fonts/` directory and pass it to Typst with `--font-path`. Download them with either:
-- the **Download Google Fonts** button in the web UI (next to the font dropdown), or
+- the **Download Google Fonts** button in the web UI (next to the font dropdown), when the instance allows it, or
 - `npm run fonts` on the command line (`npm run fonts -- --force` to re-download).
+
+The button is optional and only appears when the operator set `ALLOW_FONT_DOWNLOAD=true`: it writes into `fonts/` on the server. When it is hidden, the note under the dropdown explains that the families are bundled with `npm run fonts` instead. A successful download refreshes the count and the dropdown automatically.
 
 The catalog includes Roboto, Open Sans, Montserrat, Poppins, Inter, Playfair Display, Lora, JetBrains Mono, Bebas Neue, Lobster and more (all OFL-licensed). In Docker the fonts are baked in during the image build, so no action is needed after deploy. Use `REPORT_FONTS_DIR` to point at a different directory.
 

@@ -1,5 +1,6 @@
 import { readJsonBody, validateAccountInput } from '../../../lib/limits';
 import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -112,7 +113,7 @@ async function validateLastfm(username, apiKey) {
  * The server deliberately has no fallback to its own .env credentials: this
  * endpoint is public, so validating the owner's account would leak its name.
  */
-export async function POST(request) {
+async function POSTHandler(request) {
   const limit = checkRateLimit({
     name: 'validate',
     headers: request.headers,
@@ -151,3 +152,5 @@ export async function POST(request) {
     return Response.json({ ok: false, error: error.message || 'Could not reach the data source.' });
   }
 }
+
+export const POST = jsonRoute(POSTHandler, 'validate');

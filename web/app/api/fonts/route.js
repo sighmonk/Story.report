@@ -3,7 +3,9 @@ import fs from 'fs';
 import path from 'path';
 import { promisify } from 'util';
 
+import { readFontCache, writeFontCache } from '../../../lib/fonts-cache';
 import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,16 +19,18 @@ const DEFAULT_TIMEOUT_MS = 15_000;
  *
  * Bundled Google Fonts (see scripts/fetch-fonts.js) are included via
  * --font-path so servers with few system fonts can still offer a rich catalog.
+ * A successful `/api/fetch-fonts` clears the cache, so the count and the
+ * dropdown refresh without `ALLOW_FONT_REFRESH`.
+ *
+ * The response also tells the UI whether this instance accepts a download
+ * (`canDownload`) and a manual refresh (`canRefresh`), so the button can be
+ * hidden instead of failing with a 403 on a locked-down deployment.
  *
  * Query params:
  *   ?refresh=1   Bypass the in-memory cache. Only allowed when the operator sets
  *                ALLOW_FONT_REFRESH=true: listing fonts spawns a process, so an
  *                anonymous refresh loop could starve every render.
  */
-
-let cached = null;
-let cachedAt = 0;
-const CACHE_TTL_MS = 10 * 60 * 1000;
 
 function resolveFontsDir() {
   const root = path.resolve(process.cwd(), '..');
@@ -61,7 +65,21 @@ async function listFonts(fontsDir) {
     .filter(Boolean);
 }
 
-export async function GET(request) {
+function payload(fontsDir) {
+  const canDownload = process.env.ALLOW_FONT_DOWNLOAD === 'true';
+  const canRefresh = process.env.ALLOW_FONT_REFRESH === 'true';
+  return { ok: true, fontsDir, canDownload, canRefresh };
+}
+
+async function listAndCache(fontsDir) {
+  const hasBundledFonts = fs.existsSync(fontsDir);
+  const fonts = await listFonts(fontsDir);
+  const value = { ...payload(hasBundledFonts ? fontsDir : null), fonts };
+  writeFontCache(value);
+  return value;
+}
+
+async function GETHandler(request) {
   const refreshParam = request.nextUrl.searchParams.get('refresh');
   const refresh = refreshParam === '1' || refreshParam === 'true';
 
@@ -89,19 +107,15 @@ export async function GET(request) {
     }
   }
 
-  const now = Date.now();
-  if (!refresh && cached && now - cachedAt < CACHE_TTL_MS) {
-    return Response.json(cached);
+  const fontsDir = resolveFontsDir();
+
+  if (!refresh) {
+    const cached = readFontCache();
+    if (cached) return Response.json(cached);
   }
 
-  const fontsDir = resolveFontsDir();
-  const hasBundledFonts = fs.existsSync(fontsDir);
-
   try {
-    const fonts = await listFonts(fontsDir);
-    cached = { ok: true, fonts, fontsDir: hasBundledFonts ? fontsDir : null };
-    cachedAt = Date.now();
-    return Response.json(cached);
+    return Response.json(await listAndCache(fontsDir));
   } catch (error) {
     return Response.json({
       ok: false,
@@ -109,3 +123,6 @@ export async function GET(request) {
     });
   }
 }
+
+export const GET = jsonRoute(GETHandler, 'fonts');
+

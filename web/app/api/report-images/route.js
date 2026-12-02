@@ -1,6 +1,7 @@
 import path from 'path';
 import { getRunId } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,7 @@ export const dynamic = 'force-dynamic';
  * The UI uses these to build "/api/report-assets?file=..." URLs for color
  * extraction.
  */
-export async function GET(request) {
+async function GETHandler(request) {
   const runId = getRunId(request);
   if (!runId) {
     return Response.json(
@@ -40,3 +41,5 @@ export async function GET(request) {
 
   return Response.json({ ok: true, images: result });
 }
+
+export const GET = jsonRoute(GETHandler, 'report-images');

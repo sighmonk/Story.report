@@ -17,6 +17,7 @@ import {
 } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
 import { verifyTurnstile } from '../../../lib/turnstile';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,7 @@ function rejected(error, status = 400) {
  * POST body: { year, source, username, apiKey?, font?, fontSecondary?, bg?,
  *              accent?, displayName?, turnstileToken? }
  */
-export async function POST(request) {
+async function POSTHandler(request) {
   const limit = checkRateLimit({
     name: 'wrapped',
     headers: request.headers,
@@ -140,3 +141,5 @@ export async function POST(request) {
   }
   return response;
 }
+
+export const POST = jsonRoute(POSTHandler, 'wrapped');
