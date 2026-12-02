@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { diskBudgetConfig, measureRuns } from '../../../lib/disk-budget';
 import { maxJsonBytes } from '../../../lib/limits';
+import { renderMetricsSnapshot } from '../../../lib/metrics';
 import { rateLimitConfig } from '../../../lib/rate-limit';
 import { queueStats } from '../../../lib/render-queue';
 import { storage } from '../../../lib/storage';
@@ -51,6 +52,7 @@ export async function GET() {
         maxJsonBytes: maxJsonBytes(),
         rateLimitWindowMs: rateLimitConfig(process.env, 'generate', 30).windowMs,
       },
+      metrics: renderMetricsSnapshot(),
     },
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   );

@@ -18,6 +18,8 @@ import {
 } from '../lib/render-phase';
 import { waitForReportImage } from '../lib/report-image';
 import RenderProgress from './RenderProgress';
+import SiteFooter from './SiteFooter';
+import Turnstile from './Turnstile';
 import {
   buildNativeSharePayload,
   buildShareText,
@@ -248,6 +250,9 @@ export default function Generator({ cachedMonths = [] }) {
   const [cachedMonthKeys, setCachedMonthKeys] = useState(cachedMonths);
   const [rememberCreds, setRememberCreds] = useState(false);
   const [copyStatus, setCopyStatus] = useState(null);
+  // Cloudflare Turnstile token (only used when the instance enables it).
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [canNativeShare, setCanNativeShare] = useState(false);
   const [bg, setBg] = useState('#0f0f0f');
   const [accent, setAccent] = useState('#e8d5a3');
@@ -717,6 +722,7 @@ export default function Generator({ cachedMonths = [] }) {
           source,
           username: username.trim(),
           apiKey: source === 'lastfm' ? apiKey.trim() : '',
+          ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
       const data = await resp.json();
@@ -796,6 +802,11 @@ export default function Generator({ cachedMonths = [] }) {
     } finally {
       if (requestId === generateRequestRef.current) {
         isGeneratingRef.current = false;
+        // Tokens are single-use; ask Turnstile for a fresh one.
+        if (turnstileToken) {
+          setTurnstileToken('');
+          setTurnstileReset((value) => value + 1);
+        }
         if (pendingAutoGenerateRef.current) {
           pendingAutoGenerateRef.current = false;
           autoGenerateTimeoutRef.current = setTimeout(() => {
@@ -1179,6 +1190,7 @@ export default function Generator({ cachedMonths = [] }) {
   };
 
   return (
+    <>
     <div className="generator-shell" style={containerStyle}>
       {/* React hoists these into <head>; they only warm up the font previews. */}
       <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -1325,6 +1337,8 @@ export default function Generator({ cachedMonths = [] }) {
                 </div>
               </label>
             )}
+
+            <Turnstile onToken={setTurnstileToken} resetKey={turnstileReset} />
 
             <button
               type="button"
@@ -1820,5 +1834,7 @@ export default function Generator({ cachedMonths = [] }) {
         </div>
       </div>
     </div>
+    <SiteFooter compact />
+    </>
   );
 }

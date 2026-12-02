@@ -11,6 +11,9 @@ Primary runtime entrypoint:
 - web/app/page.jsx (landing page)
 - web/app/app/page.jsx (generator route with page metadata)
 - web/app/stats/page.jsx (statistics view of the caller's cached report)
+- web/app/privacy/page.jsx (privacy note: no accounts, no analytics, retention)
+- web/app/terms/page.jsx (fair-use terms and the not-affiliated disclaimer)
+- web/components/SiteFooter.jsx (shared footer linking privacy, terms, GitHub and docs)
 - web/app/api/health/route.js (health probe)
 - web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
 - web/app/api/generate/route.js (spawns index.js through the render queue)
@@ -24,6 +27,12 @@ Primary runtime entrypoint:
 - web/components/RenderProgress.jsx (render stage panel: elapsed time, hints, retry)
 - web/components/icons.jsx (inline SVG icon set; inherits `currentColor`, sized in `em`)
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
+- web/lib/rate-limit.js (per-client token bucket for the public API routes)
+- web/lib/limits.js (JSON body cap and field-length validation)
+- web/lib/disk-budget.js (REPORT_MAX_RUNS / REPORT_MAX_DISK_MB eviction before a render)
+- web/lib/turnstile.js (optional human verification; skipped without a secret)
+- web/lib/log.js (structured render logs without credentials)
+- web/lib/metrics.js (in-memory render metrics exposed by /api/health)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)
 - web/lib/storage.js (resolves run artefacts by run id; `local` driver only)
@@ -221,6 +230,8 @@ The web UI communicates with the generator through environment variables:
 - ALLOW_FONT_DOWNLOAD / ALLOW_FONT_DOWNLOAD_FORCE / ALLOW_FONT_REFRESH - operator switches for
   the font endpoints; all default to off on a public instance
 - FONT_DOWNLOAD_TIMEOUT_MS / FONT_LIST_TIMEOUT_MS - child-process limits for the font endpoints
+- TURNSTILE_SECRET_KEY - runtime secret; when set, /api/generate requires a valid Turnstile token
+- NEXT_PUBLIC_TURNSTILE_SITE_KEY - build-time site key that renders the Turnstile widget
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 
+import SiteFooter from '../../components/SiteFooter';
 import { getRunId } from '../../lib/runs.js';
 import { storage } from '../../lib/storage.js';
 import { buildStatsView, formatListeningTime, formatPercent } from '../../lib/stats.js';
@@ -316,6 +317,8 @@ export default async function StatisticsPage() {
           </Link>
         </p>
       </footer>
+
+      <SiteFooter compact />
     </main>
   );
 }

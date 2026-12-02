@@ -161,7 +161,8 @@ storage driver with `Cache-Control: no-store`:
   "version": "1.0.0",
   "queue": { "running": 0, "pending": 0, "maxConcurrency": 1 },
   "storage": { "driver": "local", "runs": 12, "bytes": 48234496, "freeBytes": 21474836480, "maxRuns": 200, "maxBytes": 2147483648 },
-  "limits": { "maxJsonBytes": 8192, "rateLimitWindowMs": 60000 }
+  "limits": { "maxJsonBytes": 8192, "rateLimitWindowMs": 60000 },
+  "metrics": { "windowMs": 3600000, "total": 4, "lastHour": 2, "failuresLastHour": 0, "failureRateLastHour": 0, "p95Ms": 4200, "lastRenderAt": "2026-12-02T10:00:00.000Z" }
 }
 ```
 
@@ -184,3 +185,28 @@ republishes the previous state.
 
 See [cloudflare-tunnel.md](./cloudflare-tunnel.md) for exposing the container on
 a custom domain.
+
+### Human verification (Turnstile)
+
+`/api/generate` accepts an optional Cloudflare Turnstile token. Set
+`TURNSTILE_SECRET_KEY` at runtime to require it and
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time so the generator renders the
+widget. With no secret the check is skipped, so local development and
+single-user deployments are unchanged.
+
+### Legal pages
+
+`/privacy` and `/terms` describe what the instance stores (no accounts, no
+analytics, credentials only for the duration of a render, reports deleted by
+retention) and the fair-use terms for a small server. Both are linked from every
+footer, including the static landing bundle (`scripts/export-landing.js` copies
+them next to `index.html`).
+
+### Logs and metrics
+
+Renders log one JSON line when requested and one when finished
+(`web/lib/log.js`): timestamp, level, event, source, duration, status and
+whether the job was superseded. Credentials and usernames are dropped before
+the line is written. `web/lib/metrics.js` keeps an in-memory ring buffer of the
+last hour of renders (count, failure rate, p95 duration) and `/api/health`
+exposes it under `metrics`.

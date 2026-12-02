@@ -1,0 +1,55 @@
+.shell {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 48px 24px 40px;
+  color: #ececec;
+  line-height: 1.65;
+}
+
+.back {
+  color: #8a8a8a;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.title {
+  font-size: clamp(28px, 5vw, 40px);
+  line-height: 1.15;
+  margin: 20px 0 8px;
+}
+
+.updated {
+  color: #8a8a8a;
+  font-size: 14px;
+  margin: 0 0 28px;
+}
+
+.heading {
+  font-size: 20px;
+  margin: 32px 0 8px;
+}
+
+.paragraph,
+.item {
+  color: #c9c4ba;
+  margin: 0 0 12px;
+}
+
+.list {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+
+.item {
+  margin-bottom: 8px;
+}
+
+.link {
+  color: #e8d5a3;
+}
+
+@media (max-width: 480px) {
+  .shell {
+    padding: 32px 16px;
+  }
+}

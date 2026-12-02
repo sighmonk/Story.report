@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `/privacy` and `/terms` describe what the public instance stores and the
+  fair-use rules, and every footer (landing, generator, statistics) links to
+  them. `scripts/export-landing.js` copies both pages into the Cloudflare Pages
+  bundle, so the links work on the static host too.
+- `/api/generate` accepts an optional Cloudflare Turnstile token. The widget is
+  rendered only when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set at build time and
+  the server enforces it only when `TURNSTILE_SECRET_KEY` is set, so local and
+  single-user deployments are unchanged.
+- Renders emit two structured JSON log lines (`web/lib/log.js`) with the source,
+  duration, status and superseded flag; credentials and usernames are dropped
+  before writing. `/api/health` now reports the last hour of renders (count,
+  failure rate, p95 duration) from `web/lib/metrics.js`.
 - The period picker is now a grid of **month tiles** for the last twelve complete
   months, newest first: clicking one selects that whole month and regenerates the
   report, Shift/Ctrl/Cmd-clicking a second tile extends to a contiguous range

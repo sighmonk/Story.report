@@ -69,7 +69,13 @@ The report endpoints must never be cached or abused:
   minute per IP) and `POST /api/validate` (e.g. 30 per minute per IP). Rendering
   is CPU-heavy and each request costs Last.fm API quota.
 - **Turnstile** — protect the generate form on a public instance so anonymous
-  visitors cannot loop requests.
+  visitors cannot loop requests. Create a Turnstile widget in the Cloudflare
+  dashboard, then set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (build time for the app
+  image) and `TURNSTILE_SECRET_KEY` (runtime). With only the secret set the API
+  rejects requests without a token; with neither set the check is skipped.
+  Application-side limits (rate limits, body caps, disk budget) protect the
+  container even when Cloudflare is bypassed — see
+  [deployment.md](./deployment.md#abuse-protection).
 - **WAF** — enable the managed ruleset; block obvious scanners.
 - **Bot Fight Mode** is optional; it can interfere with legitimate link previews
   from social platforms.
@@ -89,11 +95,15 @@ Then generate a report in the browser and confirm the preview PNG loads with
 ## 6. Operate
 
 - Keep `cloudflared` and the app on `restart: unless-stopped`.
-- Point an uptime monitor at `/api/health`.
+- Point an uptime monitor at `/api/health`; alert when `ok` is false, when
+  `storage.bytes` approaches `storage.maxBytes`, or when `metrics.p95Ms` stays
+  high.
 - Back up `/srv/story-report/.env` outside the repository.
 - Watch disk usage: every web render writes `generated/runs/<runId>/report.png`,
   `report.json` and `assets/*` (the CLI writes to `generated/`). Run directories
-  are never deleted automatically — prune old ones when the volume grows.
+  older than `REPORT_RUN_TTL_HOURS` are swept automatically, and
+  `REPORT_MAX_RUNS` / `REPORT_MAX_DISK_MB` evict the oldest runs before a new
+  render writes anything.
 
 ## Trade-offs
 
