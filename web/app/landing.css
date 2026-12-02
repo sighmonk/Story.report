@@ -226,107 +226,18 @@
   overflow: hidden;
 }
 
-.mini-head {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8px;
-  letter-spacing: 0.04em;
-  color: #8b8b96;
+/* The real example render fills the frame edge to edge. */
+.device-screen-shot {
+  padding: 0;
+  gap: 0;
 }
 
-.mini-user {
-  color: var(--sand);
-}
-
-.mini-number {
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  margin-top: 4px;
-}
-
-.mini-number span {
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--sand);
-}
-
-.mini-stats {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8.5px;
-  color: var(--sand);
-  padding-bottom: 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.mini-mosaic,
-.demo-mosaic {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-}
-
-.tile {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 1;
-  border-radius: 6px;
-  font-size: 9px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: rgba(0, 0, 0, 0.55);
-}
-
-.tile-1 { background: linear-gradient(145deg, #f2c4d0, #b06a86); }
-.tile-2 { background: linear-gradient(145deg, #f6d3a7, #c07a3c); }
-.tile-3 { background: linear-gradient(145deg, #bfe6de, #4f8f86); }
-.tile-4 { background: linear-gradient(145deg, #d6d0f0, #6f63a8); }
-.tile-5 { background: linear-gradient(145deg, #f7b9a4, #a85238); }
-.tile-6 { background: linear-gradient(145deg, #cfe0f7, #4f6f9c); }
-.tile-7 { background: linear-gradient(145deg, #e8d5a3, #96793c); }
-.tile-8 { background: linear-gradient(145deg, #b9d6c0, #4c7358); }
-
-.mini-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  font-size: 9.5px;
-  padding-top: 2px;
-}
-
-.mini-label {
-  color: #8b8b96;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 7.5px;
-}
-
-.mini-value {
-  color: var(--text);
-  font-weight: 500;
-}
-
-.mini-tags {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  color: var(--sand);
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  line-height: 1.15;
-}
-
-.mini-foot {
-  padding-top: 10px;
-  text-align: center;
-  font-size: 7.5px;
-  letter-spacing: 0.06em;
-  color: #6f6f79;
+.hero-shot {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 26px;
 }
 
 /* ---------- sections ---------- */
@@ -460,61 +371,26 @@
   font-size: 14px;
 }
 
-.demo-mosaic {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  align-content: center;
-  gap: 8px;
-}
-
-.demo-mosaic .tile {
-  font-size: 11px;
-  min-width: 0;
-}
-
-.demo-numbers {
-  display: grid;
-  align-content: center;
-  gap: 10px;
-}
-
-.demo-numbers div {
+.panel-media {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
+  align-items: center;
+  background: #0b0b0d;
 }
 
-.demo-numbers div:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
+.panel-media img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 
-.demo-numbers b {
-  font-size: 22px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
 }
-
-.demo-numbers span {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.demo-cloud {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-content: center;
-  justify-content: center;
-  gap: 6px 12px;
-  color: var(--sand);
-  line-height: 1.15;
-}
-
 /* ---------- steps ---------- */
 
 .steps {
@@ -628,6 +504,7 @@
 
   .feature-grid,
   .anatomy-grid,
+  .gallery-grid,
   .steps {
     grid-template-columns: 1fr 1fr;
   }
@@ -649,6 +526,7 @@
 @media (max-width: 620px) {
   .feature-grid,
   .anatomy-grid,
+  .gallery-grid,
   .steps {
     grid-template-columns: 1fr;
   }

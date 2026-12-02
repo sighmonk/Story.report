@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The landing page now shows **real report renders** instead of CSS mockups: the
+  hero phone frame holds an actual 1080×1920 report, the anatomy section uses
+  crops of the real mosaic, statistics row and tag cloud, and a gallery shows the
+  same fictional month in three looks. `scripts/showcase/build.mjs`
+  (`npm run showcase`) renders the fictional fixture and crops the committed
+  WebP files in `web/public/showcase/`, so the pictures are reproducible and
+  never contain anyone's listening history.
 - `/stats` now has a **period picker**: month tiles for the last twelve complete
   months, a whole-year select and a custom range form. The selection lives in the
   URL (`/stats?from=…&to=…`), so a view can be bookmarked and shared, and a tile

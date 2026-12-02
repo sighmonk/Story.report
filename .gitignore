@@ -13,6 +13,8 @@ generated/
 .cache/
 web/.next/
 web-landing/dist/
+# Landing showcase render scratch (the committed .webp files live in web/public/showcase)
+scripts/showcase/.out/
 # Next.js generates this agent-rules file in dev mode
 web/AGENTS.md
 report.typ
