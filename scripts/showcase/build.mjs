@@ -3,9 +3,10 @@
  * Renders the landing-page showcase from a completely fictional report.
  *
  * The showcase must never ship anybody's listening history, so this script
- * writes a synthetic `report.json` (invented artists, albums and tracks),
- * reuses the artwork already cached under `generated/assets/`, and lets
- * `index.js` render its real template exactly as a visitor's report would look.
+ * writes a synthetic `report.json` (invented artists, albums and tracks) with
+ * deterministic, generated artwork — one abstract picture per artist, album and
+ * track, so every tile and cover matches the name printed next to it and no
+ * picture is reused. Nothing from `generated/assets/` is involved.
  *
  *   node scripts/showcase/build.mjs            # render into scripts/showcase/.out
  *   node scripts/showcase/build.mjs --assets   # also write web/public/showcase/*.webp
@@ -18,6 +19,8 @@ import { execFileSync, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+
+import { albumArtwork, artistArtwork, slug, trackArtwork } from './artwork.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -125,7 +128,7 @@ function buildReport(artwork) {
     name,
     playcount: 420 - index * 27,
     artistMbids: [],
-    imagePath: artwork.mosaic[index] || null,
+    imagePath: artwork.artists[name] || null,
   }));
 
   return {
@@ -168,63 +171,36 @@ function buildReport(artwork) {
       imagePath: artist.imagePath,
     })),
     images: {
-      artistImagePath: artwork.hero.artist,
-      albumImagePath: artwork.hero.album,
-      trackImagePath: artwork.hero.track,
+      artistImagePath: artwork.artists[ARTISTS[0]],
+      albumImagePath: artwork.albums[ALBUMS[0]],
+      trackImagePath: artwork.tracks[TRACKS[0]],
     },
   };
 }
 
-function collectArtwork() {
-  const sourceDir = path.join(root, 'generated', 'assets');
-  if (!fs.existsSync(sourceDir)) {
-    console.error('❌ generated/assets/ is missing.');
-    console.error('   Render one real report first (`npm start`) so the artwork cache exists.');
-    process.exit(1);
+const ARTWORK = [
+  ...ARTISTS.map((name) => ({ file: `artist-${slug(name)}.svg`, svg: artistArtwork(name) })),
+  ...ALBUMS.map((name) => ({ file: `album-${slug(name)}.svg`, svg: albumArtwork(name) })),
+  ...TRACKS.map((name) => ({ file: `track-${slug(name)}.svg`, svg: trackArtwork(name) })),
+];
+
+/** Writes one generated SVG per fictional entity and returns its report paths. */
+function generateArtwork() {
+  for (const item of ARTWORK) {
+    fs.writeFileSync(path.join(assetsDir, item.file), item.svg);
   }
-
-  const files = fs
-    .readdirSync(sourceDir)
-    .filter((name) => /\.(jpe?g|png)$/i.test(name))
-    .sort();
-
-  const mosaicCandidates = files.filter((name) => name.startsWith('artist-mosaic-'));
-  const heroCandidates = files.filter((name) => /^(artist|album|track)\./.test(name));
-
-  fs.rmSync(outDir, { recursive: true, force: true });
-  fs.mkdirSync(assetsDir, { recursive: true });
-
-  const copy = (name, as) => {
-    fs.copyFileSync(path.join(sourceDir, name), path.join(assetsDir, as));
-    return `assets/${as}`;
-  };
-
-  const mosaic = mosaicCandidates.slice(0, 10).map((name, index) => {
-    const extension = path.extname(name);
-    return copy(name, `artist-mosaic-${index}${extension}`);
-  });
-
-  const pick = (prefix, fallback) => {
-    const match =
-      heroCandidates.find((name) => name.startsWith(prefix)) ||
-      (fallback && files.includes(fallback) ? fallback : null) ||
-      mosaicCandidates[0];
-    return match ? copy(match, `${prefix}${path.extname(match)}`) : null;
-  };
-
+  const toPath = (file) => `assets/${file}`;
   return {
-    mosaic,
-    hero: {
-      artist: pick('artist'),
-      album: pick('album', 'album.jpg'),
-      track: pick('track'),
-    },
+    artists: Object.fromEntries(ARTISTS.map((name) => [name, toPath(`artist-${slug(name)}.svg`)])),
+    albums: Object.fromEntries(ALBUMS.map((name) => [name, toPath(`album-${slug(name)}.svg`)])),
+    tracks: Object.fromEntries(TRACKS.map((name) => [name, toPath(`track-${slug(name)}.svg`)])),
   };
 }
 
 function render() {
-  fs.mkdirSync(outDir, { recursive: true });
-  const artwork = collectArtwork();
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(assetsDir, { recursive: true });
+  const artwork = generateArtwork();
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(buildReport(artwork), null, 2));
 
   const result = spawnSync(process.execPath, [path.join(root, 'index.js')], {

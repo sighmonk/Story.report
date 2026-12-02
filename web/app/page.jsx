@@ -129,7 +129,7 @@ export default function Home() {
                   sizes="(max-width: 720px) 70vw, 310px"
                   width="540"
                   height="960"
-                  alt="Example report: 1 580 scrobbles in November 2026 for mixtape.fm, with a mosaic of artist photographs, the top artist, album and track, and a tag cloud."
+                  alt="Example report: 1 580 scrobbles in November 2026 for mixtape.fm, with a mosaic of generated abstract artwork per artist, the top artist, album and track, and a tag cloud."
                   fetchPriority="high"
                 />
               </div>
@@ -182,7 +182,7 @@ export default function Home() {
                   width="720"
                   height="356"
                   loading="lazy"
-                  alt="Crop of a real report: a 4×2 grid of artist photographs for the month's top ten artists."
+                  alt="Crop of a rendered report: a 4×2 mosaic of eight abstract, generated tiles, one per top artist, each with its own colour and shapes."
                 />
               </div>
               <figcaption>
@@ -198,7 +198,7 @@ export default function Home() {
                   width="720"
                   height="252"
                   loading="lazy"
-                  alt="Crop of a real report: 1 580 scrobbles, 3 days and 20 hours of listening, 96 artists, 138 albums and 412 tracks."
+                  alt="Crop of a rendered report: 1 580 scrobbles, 4 days and 13 hours of listening, 96 artists, 138 albums and 412 tracks."
                 />
               </div>
               <figcaption>
@@ -214,7 +214,7 @@ export default function Home() {
                   width="720"
                   height="194"
                   loading="lazy"
-                  alt="Crop of a real report: a typographic tag cloud with dream pop, shoegaze and indie in the accent colour."
+                  alt="Crop of a rendered report: a typographic tag cloud with dream pop, shoegaze and indie in the accent colour."
                 />
               </div>
               <figcaption>
@@ -245,7 +245,7 @@ export default function Home() {
                   width="540"
                   height="960"
                   loading="lazy"
-                  alt="Real report in the default look: Inter on near-black with a cyan accent."
+                  alt="Rendered report in the default look: Inter on near-black with a cyan accent."
                 />
               </div>
               <figcaption>
@@ -260,7 +260,7 @@ export default function Home() {
                   width="405"
                   height="720"
                   loading="lazy"
-                  alt="Real report in a serif look: Playfair Display and Lora on warm charcoal with an amber accent."
+                  alt="Rendered report in a serif look: Playfair Display and Lora on warm charcoal with an amber accent."
                 />
               </div>
               <figcaption>
@@ -275,7 +275,7 @@ export default function Home() {
                   width="405"
                   height="720"
                   loading="lazy"
-                  alt="Real report in a monospace look: JetBrains Mono on deep blue with a mint accent."
+                  alt="Rendered report in a monospace look: JetBrains Mono on deep blue with a mint accent."
                 />
               </div>
               <figcaption>
