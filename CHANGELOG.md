@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `/stats` now has a **period picker**: month tiles for the last twelve complete
+  months, a whole-year select and a custom range form. The selection lives in the
+  URL (`/stats?from=…&to=…`), so a view can be bookmarked and shared, and a tile
+  dot marks the month range already cached in this browser. A range that is not
+  the cached report shows an explicit notice with a link to generate it instead
+  of inventing numbers (fetching arbitrary periods is the next analytics phase).
+  The view model now reports local calendar dates, so the URL range compares
+  equal to the cached `monthRange` in every timezone.
 - `/privacy` and `/terms` describe what the public instance stores and the
   fair-use rules, and every footer (landing, generator, statistics) links to
   them. `scripts/export-landing.js` copies both pages into the Cloudflare Pages

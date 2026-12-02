@@ -125,8 +125,10 @@ function resolveRange(monthRange, listens) {
     fromMs,
     toMs,
     label: String(monthRange?.label || ''),
-    from: fromMs === null ? null : new Date(startOfLocalDay(fromMs)).toISOString().slice(0, 10),
-    to: toMs === null ? null : new Date(startOfLocalDay(toMs)).toISOString().slice(0, 10),
+    // Local calendar dates: toISOString() would shift a local midnight east of
+    // UTC to the previous day and break range comparisons.
+    from: fromMs === null ? null : localDayKey(new Date(startOfLocalDay(fromMs))),
+    to: toMs === null ? null : localDayKey(new Date(startOfLocalDay(toMs))),
   };
 }
 

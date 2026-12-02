@@ -2,9 +2,11 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 
 import SiteFooter from '../../components/SiteFooter';
+import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import { getRunId } from '../../lib/runs.js';
-import { storage } from '../../lib/storage.js';
 import { buildStatsView, formatListeningTime, formatPercent } from '../../lib/stats.js';
+import { resolveStatsPeriod, yearOptions } from '../../lib/stats-period.js';
+import { storage } from '../../lib/storage.js';
 import styles from './stats.module.css';
 
 // The page reads a per-browser run directory, so it must never be prerendered.
@@ -100,7 +102,7 @@ function TopTable({ id, title, rows }) {
   );
 }
 
-function Header({ slug, rangeLabel, generatedAt }) {
+function Header({ slug, rangeLabel, generatedAt, hasReport = false }) {
   return (
     <header className={styles.header}>
       <Link href="/app" className={styles.backLink}>
@@ -113,38 +115,110 @@ function Header({ slug, rangeLabel, generatedAt }) {
           ·
         </span>
         <span>
-          {generatedAt ? `Report generated ${generatedAt}` : 'Report cached in this browser'}
+          {generatedAt
+            ? `Report generated ${generatedAt}`
+            : hasReport
+              ? 'Report cached in this browser'
+              : 'No cached report yet'}
         </span>
       </p>
     </header>
   );
 }
 
-export default async function StatisticsPage() {
+function PeriodNotice({ notice, range, cachedRange }) {
+  const label =
+    range.from === range.to
+      ? range.from
+      : `${dateFormatter.format(new Date(`${range.from}T00:00:00`))} – ${dateFormatter.format(
+          new Date(`${range.to}T00:00:00`)
+        )}`;
+
+  if (notice === 'missing') {
+    return (
+      <section className={styles.empty}>
+        <h2 className={styles.emptyTitle}>{label} is not cached in this browser</h2>
+        <p className={styles.emptyText}>
+          The charts on this page are computed from the report already generated in this browser
+          {cachedRange
+            ? ` (${dateFormatter.format(new Date(`${cachedRange.from}T00:00:00`))} – ${dateFormatter.format(
+                new Date(`${cachedRange.to}T00:00:00`)
+              )})`
+            : ''}
+          . Fetching another period is the next step of the analytics work; for now generate that
+          period and the view switches to its charts.
+        </p>
+        <Link href="/app" className={styles.cta}>
+          Generate this period
+        </Link>
+      </section>
+    );
+  }
+
+  return (
+    <section className={styles.empty}>
+      <h2 className={styles.emptyTitle}>No report in this browser yet</h2>
+      <p className={styles.emptyText}>
+        Statistics are built from the report cached for this browser, so nothing is fetched from
+        ListenBrainz or Last.fm here. Generate a report first and the charts appear for the same
+        month.
+      </p>
+      <Link href="/app" className={styles.cta}>
+        Open the generator
+      </Link>
+    </section>
+  );
+}
+
+export default async function StatisticsPage({ searchParams }) {
+  const params = (await searchParams) || {};
   const cookieStore = await cookies();
   const runId = getRunId({ cookies: cookieStore });
   const report = await loadCachedReport(runId);
   const stats = buildStatsView(report);
 
-  if (!stats.hasData) {
-    return (
-      <main className={styles.shell}>
-        <Header generatedAt={null} rangeLabel={null} slug="" />
-        <section className={styles.empty}>
-          <h2 className={styles.emptyTitle}>No report in this browser yet</h2>
-          <p className={styles.emptyText}>
-            Statistics are built from the report cached for this browser, so nothing is fetched from
-            ListenBrainz or Last.fm here. Generate a report first and the charts appear for the same
-            month.
-          </p>
-          <Link href="/app" className={styles.cta}>
-            Open the generator
-          </Link>
-        </section>
-      </main>
-    );
-  }
+  const cachedRange = stats.hasData ? { from: stats.range.from, to: stats.range.to } : null;
+  const period = resolveStatsPeriod({ searchParams: params, cachedRange });
+  const years = yearOptions(new Date(), 5);
 
+  const rangeLabel = period.usesCached
+    ? stats.range.label || `${stats.range.from} - ${stats.range.to}`
+    : period.requested
+      ? `${period.effective.from} - ${period.effective.to}`
+      : null;
+
+  return (
+    <main className={styles.shell}>
+      <Header
+        generatedAt={period.usesCached ? formatGeneratedAt(stats.generatedAt) : null}
+        rangeLabel={rangeLabel}
+        slug={period.usesCached ? stats.username : ''}
+        hasReport={Boolean(cachedRange)}
+      />
+
+      <StatsPeriodPicker
+        selectedRange={period.effective}
+        cachedRange={cachedRange}
+        yearChoices={years}
+      />
+
+      {!period.usesCached ? (
+        <>
+          <PeriodNotice
+            notice={period.notice || 'no-report'}
+            range={period.effective}
+            cachedRange={cachedRange}
+          />
+          <SiteFooter compact />
+        </>
+      ) : (
+        <StatisticsBody stats={stats} />
+      )}
+    </main>
+  );
+}
+
+function StatisticsBody({ stats }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
   const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
@@ -154,13 +228,7 @@ export default async function StatisticsPage() {
     : 'Calendar heatmap of plays per day.';
 
   return (
-    <main className={styles.shell}>
-      <Header
-        generatedAt={formatGeneratedAt(stats.generatedAt)}
-        rangeLabel={stats.range.label || `${stats.range.from} - ${stats.range.to}`}
-        slug={stats.username}
-      />
-
+    <>
       <section className={styles.cards} aria-label="Summary">
         <div className={styles.card}>
           <p className={styles.cardLabel}>Scrobbles</p>
@@ -319,6 +387,6 @@ export default async function StatisticsPage() {
       </footer>
 
       <SiteFooter compact />
-    </main>
+    </>
   );
 }

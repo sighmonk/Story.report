@@ -143,6 +143,14 @@ describe('estimateListeningTime', () => {
   });
 });
 
+describe('buildStatsView range', () => {
+  it('reports local calendar dates so a URL range can match the cached report', () => {
+    const view = buildStatsView(makeReport({ listens: [listen(localTime(2026, 2, 14))] }));
+    assert.equal(view.range.from, '2026-02-01');
+    assert.equal(view.range.to, '2026-02-28');
+  });
+});
+
 describe('buildStatsView shares', () => {
   it('computes playcount shares against every listen in the range', () => {
     const listens = [
