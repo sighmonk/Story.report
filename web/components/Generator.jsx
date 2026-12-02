@@ -7,6 +7,7 @@ import ColorField from './ColorField';
 import MonthPicker from './MonthPicker';
 import { lastMonths, monthsToRange, rangeToMonths, toggleMonthInMultiSelect, toggleMonthSelection } from '../lib/months';
 import { LAYOUT_LIMITS, clearLayout, readLayout, saveLayout } from '../lib/layout';
+import { dataSignature } from '../lib/generate';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
 import {
@@ -292,6 +293,9 @@ export default function Generator({ cachedMonths = [] }) {
   const [status, setStatus] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
   const [imageVersion, setImageVersion] = useState(0);
+  // Set when the period or account changes: the current preview was rendered
+  // from other data, and a provider fetch only starts when the visitor confirms.
+  const [pendingDataChange, setPendingDataChange] = useState(false);
   // One phase drives the progress panel, the disabled states and the
   // accessibility announcements (see lib/render-phase.js).
   const [phase, setPhase] = useState(RENDER_PHASE.idle);
@@ -319,14 +323,39 @@ export default function Generator({ cachedMonths = [] }) {
   // opens synchronously inside the click gesture: iOS Safari rejects
   // navigator.share once an await has consumed the gesture.
   const reportBlobRef = useRef(null);
+  // Data signature of the report currently in the preview (null until the first
+  // render of this page). A different signature means the preview is stale.
+  const renderedDataRef = useRef(null);
+  const pendingDataChangeRef = useRef(false);
 
   // Username of the selected source; each source keeps its own value so
   // switching back and forth does not mix identities.
   const username = usernames[source];
+  const sourceLabel = source === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
+  const currentDataSignature = dataSignature({ source, username, customDateRange, from, to });
 
   function updateUsername(value) {
     setUsernames((current) => ({ ...current, [source]: value }));
   }
+
+  // A period or account change needs a fresh provider fetch, so it never
+  // auto-generates: it marks the preview as out of date and waits for the
+  // explicit "Fetch new data" action instead.
+  useEffect(() => {
+    if (renderedDataRef.current === null) {
+      renderedDataRef.current = currentDataSignature;
+      return;
+    }
+    // Without a preview there is nothing to mark as out of date: the first
+    // render after checking the account uses the form's current data anyway.
+    const stale = currentDataSignature !== renderedDataRef.current && Boolean(imageUrl);
+    pendingDataChangeRef.current = stale;
+    setPendingDataChange(stale);
+    if (stale && autoGenerateTimeoutRef.current) {
+      clearTimeout(autoGenerateTimeoutRef.current);
+      autoGenerateTimeoutRef.current = null;
+    }
+  }, [currentDataSignature, imageUrl]);
 
   // Auto-generate on config changes (debounced)
   useEffect(() => {
@@ -340,6 +369,9 @@ export default function Generator({ cachedMonths = [] }) {
       // Nothing is rendered until the visitor's own credentials are verified:
       // a public server must never fall back to a shared account.
       if (!credsReadyRef.current) return;
+      // A stale period/account waits for the explicit fetch action; a colour
+      // change alone must never trigger a silent provider fetch.
+      if (pendingDataChangeRef.current) return;
       // Never race an explicit Check & Generate / Force Fetch: a second request
       // for the same run can supersede the first and leave a blank preview.
       if (isGeneratingRef.current) {
@@ -354,7 +386,7 @@ export default function Generator({ cachedMonths = [] }) {
         clearTimeout(autoGenerateTimeoutRef.current);
       }
     };
-  }, [font, fontSecondary, useSecondaryFont, customDateRange, bg, accent, from, to, footer, displayName, mosaicArtistCount, wordCloudTagCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits, enableBusiestDay, enableRhythm, enableWeekday, enableStreak, enableGenreBars, enableConcentration]);
+  }, [font, fontSecondary, useSecondaryFont, bg, accent, footer, displayName, mosaicArtistCount, wordCloudTagCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits, enableBusiestDay, enableRhythm, enableWeekday, enableStreak, enableGenreBars, enableConcentration]);
 
   // Elapsed timer and hint rotation for the progress panel. Both stop as soon
   // as the phase leaves the busy states, so an idle page never re-renders.
@@ -747,6 +779,9 @@ export default function Generator({ cachedMonths = [] }) {
       return;
     }
     const requestId = ++generateRequestRef.current;
+    // Remember which data this request is for, so a success can clear the
+    // "out of date" state only if the form still matches it.
+    const requestSignature = dataSignature({ source, username, customDateRange, from, to });
     isGeneratingRef.current = true;
     setStatus(null);
     setRetryAfterSeconds(null);
@@ -861,6 +896,10 @@ export default function Generator({ cachedMonths = [] }) {
         setCachedMonthKeys((current) => [...new Set([...current, ...renderedMonths])]);
       }
       setStatus(statusMessage('success', 'Done!'));
+      // This preview now belongs to the requested data.
+      renderedDataRef.current = requestSignature;
+      pendingDataChangeRef.current = false;
+      setPendingDataChange(false);
       setImageVersion(version);
       setImageUrl('/api/report-image?ts=' + version);
       prefetchReportBlob(requestId);
@@ -872,6 +911,10 @@ export default function Generator({ cachedMonths = [] }) {
       if (requestId !== generateRequestRef.current) return;
       dispatchPhase({ type: 'render-error' });
       setStatus(statusMessage('error', 'Error: ' + err.message));
+      // The failure is reported by the progress panel; the pending notice would
+      // only duplicate it, so the next change asks again.
+      pendingDataChangeRef.current = false;
+      setPendingDataChange(false);
     } finally {
       if (requestId === generateRequestRef.current) {
         isGeneratingRef.current = false;
@@ -883,7 +926,9 @@ export default function Generator({ cachedMonths = [] }) {
         if (pendingAutoGenerateRef.current) {
           pendingAutoGenerateRef.current = false;
           autoGenerateTimeoutRef.current = setTimeout(() => {
-            if (credsReadyRef.current && !isGeneratingRef.current) generateReport(false);
+            if (credsReadyRef.current && !isGeneratingRef.current && !pendingDataChangeRef.current) {
+              generateReport(false);
+            }
           }, 500);
         }
       }
@@ -1812,17 +1857,31 @@ export default function Generator({ cachedMonths = [] }) {
             </div>
           </label>
 
-          {/* Force Fetch button */}
+          {/* One way to ask for a provider fetch. When the period or account
+              changed it is the only action that generates, so the visitor sees
+              why it may take a moment before it starts. */}
+          {pendingDataChange && (
+            <p
+              role="status"
+              style={{
+                ...noteStyle,
+                borderLeft: '3px solid #00d9ff',
+                margin: 0,
+                alignItems: 'center',
+              }}
+            >
+              This change needs fresh data from {sourceLabel}. Fetching it can take a moment.
+            </p>
+          )}
           <button
+            type="button"
             onClick={() => generateReport(true)}
-            style={buttonSecondaryStyle}
+            style={pendingDataChange ? buttonStyle : buttonSecondaryStyle}
             disabled={isLoading}
-            onMouseOver={(e) => !isLoading && (e.target.style.background = '#404040')}
-            onMouseOut={(e) => (e.target.style.background = '#333')}
-            title={`Force refetch data from ${source === 'lastfm' ? 'Last.fm' : 'ListenBrainz'}`}
+            title={`Fetch fresh data from ${sourceLabel} and render again`}
           >
             <Refresh />
-            Force Fetch
+            {pendingDataChange ? 'Fetch new data & regenerate' : 'Fetch new data'}
           </button>
 
           {/* Status: failures are shown by the progress panel, which also
@@ -1834,9 +1893,30 @@ export default function Generator({ cachedMonths = [] }) {
       {/* Preview panel (right side, 50% width) */}
       <div className="generator-preview">
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
-          <h2 style={{ margin: 0, fontSize: '14px', fontWeight: '600', color: '#aaa', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Preview
-          </h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontSize: '14px', fontWeight: '600', color: '#aaa', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Preview
+            </h2>
+            {pendingDataChange && (
+              <span
+                title={`The preview was rendered from other data. Fetch ${sourceLabel} data to update it.`}
+                style={{
+                  padding: '2px 8px',
+                  borderRadius: '999px',
+                  border: '1px solid #00d9ff55',
+                  background: '#00d9ff12',
+                  color: '#7fe6ff',
+                  fontSize: '11px',
+                  fontWeight: '600',
+                  letterSpacing: '0.3px',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                Out of date
+              </span>
+            )}
+          </div>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
               type="button"
@@ -1944,7 +2024,9 @@ export default function Generator({ cachedMonths = [] }) {
                   ? 'Report ready'
                   : phase === RENDER_PHASE.error
                     ? 'Render failed'
-                    : ''}
+                    : pendingDataChange
+                      ? `This change needs fresh data from ${sourceLabel}`
+                      : ''}
         </div>
 
         <RenderProgress

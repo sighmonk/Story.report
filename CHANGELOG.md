@@ -201,6 +201,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **A period or account change asks before it fetches.** The generator used to
+  refetch from the provider silently 500 ms after every change, including a
+  month tile or the account itself. Now only presentation changes (fonts,
+  colours, modules, word count, footer, display name) re-render the cached
+  report automatically; a change to the period or account marks the preview
+  **out of date**, shows "This change needs fresh data from ListenBrainz.
+  Fetching it can take a moment." (announced through `role="status"`) and waits
+  for the single **Fetch new data & regenerate** action, which replaces the old
+  Force Fetch button. The decision lives in the tested
+  `requiresDataFetch()`/`dataSignature()` helpers in `web/lib/generate.js`.
+
 - **Go-live checklist** in `docs/deployment.md`, mapping every
   public-launch item (HTTPS/HSTS, cache bypass, rate limits, Turnstile, uptime
   alerting, legal pages, secret rotation and a rollback rehearsal) to the code
