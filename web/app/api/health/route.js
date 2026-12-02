@@ -5,6 +5,7 @@ import { maxJsonBytes } from '../../../lib/limits';
 import { renderMetricsSnapshot } from '../../../lib/metrics';
 import { rateLimitConfig } from '../../../lib/rate-limit';
 import { queueStats } from '../../../lib/render-queue';
+import { jsonRoute } from '../../../lib/route-error';
 import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,7 @@ async function diskUsage() {
 
 // Backward compatible: ok/version/queue/storage.driver keep their meaning, the
 // new fields let an uptime monitor alert before the box fills up.
-export async function GET() {
+async function GETHandler() {
   const budget = diskBudgetConfig();
   return Response.json(
     {
@@ -57,3 +58,5 @@ export async function GET() {
     { headers: { 'Cache-Control': 'no-store, max-age=0' } }
   );
 }
+
+export const GET = jsonRoute(GETHandler, 'health');

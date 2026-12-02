@@ -8,16 +8,19 @@
  * cached `report.json` of this run.
  *
  * A cached report is only valid for the same account, the same source and the
- * default period: switching either inside one browser, asking for an explicit
- * range or losing `report.json` (retention) must all force a fresh fetch.
- * Colour/font changes deliberately keep the cache so they never hit the
- * provider again.
+ * same period: switching either inside one browser, changing the selected
+ * month/range or losing `report.json` (retention) must all force a fresh fetch.
+ * Colour/font/module changes deliberately keep the cache so they never hit the
+ * provider again — which is why an explicit `from`/`to` is only a fetch trigger
+ * when it differs from the range the cached report was built from.
  */
 export function decideForceFetch({
   forceFetch = false,
   hasReportJson = false,
   from = '',
   to = '',
+  previousFrom = null,
+  previousTo = null,
   previousUsername = null,
   previousSource = null,
   username = '',
@@ -25,10 +28,16 @@ export function decideForceFetch({
 } = {}) {
   if (forceFetch) return true;
   if (!hasReportJson) return true;
-  if (from || to) return true;
+  if (normalizeRangePart(from) !== normalizeRangePart(previousFrom)) return true;
+  if (normalizeRangePart(to) !== normalizeRangePart(previousTo)) return true;
   if (previousUsername !== username) return true;
   if (previousSource !== source) return true;
   return false;
+}
+
+/** Trims a `YYYY-MM-DD` (or empty) range part so "  " and "" compare equal. */
+function normalizeRangePart(value) {
+  return String(value ?? '').trim();
 }
 
 /**

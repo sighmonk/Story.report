@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import ImportNote from './ImportNote';
+import { readJsonResponse } from '../lib/http-json';
 import { wrappedYearHref } from '../lib/wrapped';
 
 const yearSelectStyle = {
@@ -78,7 +79,12 @@ export default function Wrapped({ initialYear, years, slides }) {
           apiKey: source === 'lastfm' ? apiKey.trim() : '',
         }),
       });
-      const data = await response.json().catch(() => ({}));
+      const parsed = await readJsonResponse(response);
+      if (!parsed.ok) {
+        setStatus({ tone: 'error', text: parsed.error });
+        return;
+      }
+      const data = parsed.data;
       if (!response.ok || !data.ok) {
         setStatus({
           tone: 'error',

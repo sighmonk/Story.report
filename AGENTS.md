@@ -35,6 +35,9 @@ Primary runtime entrypoint:
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
 - web/lib/rate-limit.js (per-client token bucket for the public API routes)
 - web/lib/limits.js (JSON body cap and field-length validation)
+- web/lib/http-json.js (reads a response as JSON; readable error for an HTML body)
+- web/lib/route-error.js (turns an unexpected route exception into a JSON 500)
+- web/lib/fonts-cache.js (shared cache of the fonts Typst can render)
 - web/lib/disk-budget.js (REPORT_MAX_RUNS / REPORT_MAX_DISK_MB eviction before a render)
 - web/lib/turnstile.js (optional human verification; skipped without a secret)
 - web/lib/log.js (structured render logs without credentials)
@@ -288,9 +291,14 @@ credentials — a public deployment must not hand the owner's data to visitors.
   fonts required by the Typst `fontawesome` package (report icons).
 - `index.js` passes the fonts directory to Typst with `--font-path`; the directory
   defaults to `<repo>/fonts` and can be changed with `REPORT_FONTS_DIR`.
-- `web/app/api/fonts/route.js` lists renderable fonts (query `?refresh=1` bypasses the cache).
-- `web/app/api/fetch-fonts/route.js` triggers the download; the web UI button
-  "Download Google Fonts" calls it and then refreshes the catalog.
+- `web/app/api/fonts/route.js` lists renderable fonts (query `?refresh=1` bypasses the cache)
+  and reports `canDownload`/`canRefresh` so the UI only offers the button where it works.
+  The shared cache lives in `web/lib/fonts-cache.js`.
+- `web/app/api/fetch-fonts/route.js` triggers the download and clears the font cache on
+  success, so the web UI shows the new count without `ALLOW_FONT_REFRESH`.
+- JSON API routes are wrapped with `jsonRoute()` from `web/lib/route-error.js`, and the
+  client reads every response through `readJsonResponse()` (`web/lib/http-json.js`) so an
+  HTML error page never surfaces as a `JSON.parse` exception.
 - The font `<select>` previews bundled families in their own typeface via a
   Google Fonts CSS `<link>` (loaded on demand when the select is focused),
   separate from the server-side TTFs used by Typst.

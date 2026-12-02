@@ -51,9 +51,31 @@ describe('decideForceFetch', () => {
     assert.equal(decideForceFetch({ ...base, hasReportJson: false }), true);
   });
 
-  it('forces a fetch for an explicit date range', () => {
-    assert.equal(decideForceFetch({ ...base, from: '2026-11-01' }), true);
-    assert.equal(decideForceFetch({ ...base, to: '2026-11-30' }), true);
+  it('forces a fetch when the period differs from the cached one', () => {
+    const november = { from: '2026-11-01', to: '2026-11-30' };
+
+    // First render for that month: the cached report belongs to another range.
+    assert.equal(decideForceFetch({ ...base, ...november }), true);
+    assert.equal(decideForceFetch({ ...base, ...november, previousFrom: '', previousTo: '' }), true);
+    // A module/colour change keeps the same range: re-render from the cache.
+    assert.equal(
+      decideForceFetch({ ...base, ...november, previousFrom: '2026-11-01', previousTo: '2026-11-30' }),
+      false
+    );
+    // Same month selected again is the same range, not a new one.
+    assert.equal(
+      decideForceFetch({ ...base, ...november, previousFrom: ' 2026-11-01 ', previousTo: '2026-11-30 ' }),
+      false
+    );
+    // A different month (or clearing back to the default month) fetches again.
+    assert.equal(
+      decideForceFetch({ ...base, from: '2026-10-01', to: '2026-10-31', previousFrom: '2026-11-01', previousTo: '2026-11-30' }),
+      true
+    );
+    assert.equal(
+      decideForceFetch({ ...base, previousFrom: '2026-11-01', previousTo: '2026-11-30' }),
+      true
+    );
   });
 
   it('forces a fetch when the account changed', () => {

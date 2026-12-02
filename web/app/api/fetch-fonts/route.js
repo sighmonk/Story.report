@@ -1,7 +1,9 @@
 import { spawn } from 'child_process';
 import path from 'path';
 
+import { clearFontCache } from '../../../lib/fonts-cache';
 import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+import { jsonRoute } from '../../../lib/route-error';
 
 export const dynamic = 'force-dynamic';
 
@@ -81,7 +83,7 @@ function respond(result) {
   return Response.json(result.body, { status: result.status });
 }
 
-export async function POST(request) {
+async function POSTHandler(request) {
   if (process.env.ALLOW_FONT_DOWNLOAD !== 'true') {
     return Response.json(
       {
@@ -105,25 +107,27 @@ export async function POST(request) {
     );
   }
 
-  const cwd = path.resolve(process.cwd(), '..');
-
-  if (activeDownload) {
-    // Join the run in progress; the caller gets its result rather than a second
-    // concurrent writer in fonts/.
-    return respond(await activeDownload);
+  if (!activeDownload) {
+    let body = {};
+    try {
+      body = (await request.json()) || {};
+    } catch {
+      body = {};
+    }
+    const force = body.force === true && process.env.ALLOW_FONT_DOWNLOAD_FORCE === 'true';
+    const cwd = path.resolve(process.cwd(), '..');
+    activeDownload = runDownload({ cwd, force }).finally(() => {
+      activeDownload = null;
+    });
   }
 
-  let body = {};
-  try {
-    body = (await request.json()) || {};
-  } catch {
-    body = {};
-  }
-  const force = body.force === true && process.env.ALLOW_FONT_DOWNLOAD_FORCE === 'true';
-
-  activeDownload = runDownload({ cwd, force }).finally(() => {
-    activeDownload = null;
-  });
-
-  return respond(await activeDownload);
+  // A joined run returns the same result instead of starting a second writer.
+  const result = await activeDownload;
+  // The next /api/fonts listing must see the new files even when the operator
+  // did not allow a manual refresh.
+  if (result.status === 200) clearFontCache();
+  return respond(result);
 }
+
+export const POST = jsonRoute(POSTHandler, 'fetch-fonts');
+

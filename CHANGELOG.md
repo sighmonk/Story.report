@@ -299,6 +299,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A failed request shows a readable error instead of a JSON parse exception.**
+  When the server (or a proxy in front of it) answered with an HTML error page,
+  `resp.json()` threw and the panel printed `JSON.parse: unexpected character…`
+  while the real failure stayed hidden. `web/lib/http-json.js` reads the body
+  once and reports "The server could not complete the request (HTTP 500). Check
+  the server status.", the JSON API routes are wrapped by
+  `web/lib/route-error.js` so an unexpected exception answers `{ ok: false }`
+  instead of an HTML page, and every `fetch` in `Generator.jsx` and
+  `Wrapped.jsx` goes through the helper.
+- **The "needs fresh data" notice clears when the render ends.** It was only
+  reset on the success path, so a server error or a preview that failed to load
+  left the notice and the "out of date" pill behind. The terminal state of the
+  newest request now clears both, and a failed period change reports only the
+  progress panel.
+- **Changing a module no longer re-downloads the month.** `decideForceFetch()`
+  forced a provider fetch whenever `from`/`to` were present, which the client
+  always sends for a month tile. It now compares them with the range stored in
+  the run's `run.json`, so only an account, source or period change fetches
+  again; colours, fonts and modules re-render the cached `report.json`
+  (`web/lib/generate.js`, `web/app/api/generate/route.js`).
+- **Rapid option changes end on the last setting.** The replay after a running
+  render reused the stale closure of the request that happened to be in flight,
+  so the preview could show an earlier colour or module combination; a queued
+  `429` was also terminal. A ref now holds the newest `generateReport`, the
+  previous `/api/generate` is aborted when a newer change arrives, and a full
+  queue is retried (bounded) while the panel says it is waiting for the latest
+  settings (`web/components/Generator.jsx`).
+- **The font count and the Google Fonts button are honest.** A successful
+  download never refreshed the list (the `?refresh=1` call needs
+  `ALLOW_FONT_REFRESH`), and "25 of 66 fonts are renderable" read like an error.
+  The font cache now lives in `web/lib/fonts-cache.js`, `/api/fetch-fonts`
+  clears it on success, `/api/fonts` reports `canDownload`/`canRefresh`, and the
+  UI shows "N fonts available on this server" and only offers the download
+  button where the instance allows it.
+
 - **The listening time prints without the "estimated" suffix.** The header line
   under the scrobble count now shows only the duration (`3 days, 20 hours`);
   `summarizeListeningTime()` and `listeningTimeEstimated` stay in the data model

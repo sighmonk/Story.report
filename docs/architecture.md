@@ -453,9 +453,12 @@ machine. `scripts/fetch-fonts.js` downloads a curated set of OFL Google Fonts
 plus the Font Awesome Free desktop fonts (needed by the Typst `fontawesome`
 package for the report icons) into `fonts/` (git-ignored). `index.js` passes that directory to
 `typst compile --font-path`, and `web/app/api/fonts/route.js` passes it to
-`typst fonts` so the UI only offers renderable families. The user can trigger a
-download from the UI (the **Download Google Fonts** button → `/api/fetch-fonts`) or via
-`npm run fonts`. The Docker build bakes the fonts into the runtime image.
+`typst fonts` so the UI only offers renderable families. The listing is cached
+in `web/lib/fonts-cache.js` for ten minutes; a successful `/api/fetch-fonts`
+clears it, and the response carries `canDownload`/`canRefresh` so the UI only
+shows the **Download Google Fonts** button where the operator allowed it (or
+`npm run fonts` on a server without it). The Docker build bakes the fonts into
+the runtime image.
 
 ## Contributing
 
