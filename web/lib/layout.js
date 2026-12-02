@@ -14,6 +14,7 @@ export const LAYOUT_VERSION = 1;
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TEXT_COLOR_MODES = new Set(['auto', 'light', 'dark']);
+const TIME_UNITS = new Set(['auto', 'hours', 'minutes']);
 
 export const LAYOUT_LIMITS = {
   font: 100,
@@ -73,6 +74,7 @@ export function validateLayoutConfig(raw) {
   }
 
   if (TEXT_COLOR_MODES.has(raw.textColorMode)) config.textColorMode = raw.textColorMode;
+  if (TIME_UNITS.has(raw.timeUnits)) config.timeUnits = raw.timeUnits;
 
   if (typeof raw.customDateRange === 'boolean') config.customDateRange = raw.customDateRange;
   const from = typeof raw.from === 'string' && (raw.from === '' || ISO_DATE.test(raw.from)) ? raw.from : '';

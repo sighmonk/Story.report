@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
+import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
@@ -69,6 +70,8 @@ const REPORT_OVERRIDES = {
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
   enableWordCloud: process.env.REPORT_ENABLE_WORDCLOUD !== 'false',
   textColorMode: process.env.REPORT_TEXT_COLOR_MODE || 'auto',
+  // How the listening time is printed: auto (days + hours), hours or minutes.
+  timeUnits: normalizeTimeUnit(process.env.REPORT_TIME_UNITS || 'auto'),
   // Optional label shown in the report header instead of the Last.fm username.
   displayName: process.env.REPORT_DISPLAY_NAME || null,
 };
@@ -246,28 +249,6 @@ async function downloadImage(urls, baseFilename) {
   }
 
   return null;
-}
-
-/**
- * Format duration (minutes to days/hours with full words)
- */
-function formatDuration(minutes) {
-  const days = Math.floor(minutes / (24 * 60));
-  const hours = Math.floor((minutes % (24 * 60)) / 60);
-  const mins = minutes % 60;
-
-  const parts = [];
-  if (days > 0) {
-    parts.push(`${days} ${days === 1 ? 'day' : 'days'}`);
-  }
-  if (hours > 0) {
-    parts.push(`${hours} ${hours === 1 ? 'hour' : 'hours'}`);
-  }
-  if (mins > 0 && days === 0) {
-    parts.push(`${mins} ${mins === 1 ? 'minute' : 'minutes'}`);
-  }
-
-  return parts.join(', ') || '0 minutes';
 }
 
 /**
@@ -490,11 +471,9 @@ function generateTypstTemplate(data) {
     albumImagePath,
     trackImagePath,
     footerText,
+    listeningTime,
+    listeningTimeEstimated,
   } = data;
-
-  // Estimate listening time (assuming avg 3.5 min per track)
-  const listeningMinutes = monthlyScrobbles * 3.5;
-  const listeningTime = formatDuration(Math.round(listeningMinutes));
 
   // Use config for margins, fonts, icons and colors
   const { page, typography, icons } = config;
@@ -590,7 +569,7 @@ function generateTypstTemplate(data) {
 #v(-80pt)
 
 #text(size: 42pt, fill: rgb("${colors.secondary}"))[
-  ${listeningTime}
+  ${listeningTime}${listeningTimeEstimated ? ` #text(size: 18pt, fill: rgb("${colors.textMuted}"), font: font-secondary)[estimated]` : ''}
 ]
 
 #v(20pt)
@@ -900,8 +879,13 @@ async function fetchAndCacheReport(source) {
  * Build template data from a cached (or freshly fetched) JSON report
  */
 function buildTemplateData(jsonReport) {
-  const { userInfo, listeningData, topTags, topArtistsImages, images, monthRange } = jsonReport;
+  const { userInfo, listeningData, topTags, topArtistsImages, images, monthRange, listens } = jsonReport;
   const topArtist = listeningData.topArtists[0];
+
+  // Listening time: measured durations where the provider has them, one
+  // `UNKNOWN_TRACK_MINUTES` charge for every listen without one.
+  const listeningSummary = summarizeListeningTime(listens);
+  const listeningTime = formatListeningTime(listeningSummary.totalMs, REPORT_OVERRIDES.timeUnits);
   // The display name replaces the Last.fm username in the header. It is escaped
   // because it comes from the user and is inserted into Typst markup.
   const displayName = REPORT_OVERRIDES.displayName
@@ -924,6 +908,8 @@ function buildTemplateData(jsonReport) {
     albumImagePath: images.albumImagePath,
     trackImagePath: images.trackImagePath,
     footerText: REPORT_OVERRIDES.footerText || null,
+    listeningTime,
+    listeningTimeEstimated: listeningSummary.estimated,
   };
 }
 
@@ -950,7 +936,7 @@ function formatNumber(value) {
 }
 
 function formatListeningMs(totalMs) {
-  return formatDuration(Math.round((Number(totalMs) || 0) / 60000));
+  return formatListeningTime(totalMs, REPORT_OVERRIDES.timeUnits);
 }
 
 function loadCachedWrapped(dir, sourceId) {

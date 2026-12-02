@@ -34,6 +34,7 @@ const look = {
   enableTopItems: true,
   enableWordCloud: false,
   textColorMode: 'dark',
+  timeUnits: 'hours',
   customDateRange: true,
   from: '2026-10-01',
   to: '2026-10-31',
@@ -57,6 +58,7 @@ describe('validateLayoutConfig', () => {
       bg: 'red',
       accent: '#12345',
       textColorMode: 'sepia',
+      timeUnits: 'weeks',
       mosaicArtistCount: 99,
       enableMosaic: 'yes',
     });
@@ -65,6 +67,7 @@ describe('validateLayoutConfig', () => {
     assert.equal(config.bg, undefined);
     assert.equal(config.accent, undefined);
     assert.equal(config.textColorMode, undefined);
+    assert.equal(config.timeUnits, undefined);
     assert.equal(config.mosaicArtistCount, undefined);
     assert.equal(config.enableMosaic, undefined);
   });

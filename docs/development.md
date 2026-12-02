@@ -98,6 +98,7 @@ Optional overrides (the web UI sets them per run):
 | `REPORT_FONT` / `REPORT_FONT_SECONDARY` | Primary / secondary font family |
 | `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex) |
 | `REPORT_TEXT_COLOR_MODE` | `auto`, `light` or `dark` |
+| `REPORT_TIME_UNITS` | `auto` (default), `hours` or `minutes` |
 | `REPORT_FOOTER_TEXT` | Footer text (empty hides the footer) |
 | `REPORT_DISPLAY_NAME` | Label in the report header instead of the Last.fm username |
 | `REPORT_MOSAIC_ARTIST_COUNT` | Artists in the mosaic (2–10) |

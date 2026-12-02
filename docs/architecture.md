@@ -318,6 +318,7 @@ typst compile template.typ.example out.png
 - `REPORT_ENABLE_TOP_ITEMS` - Enable/disable top items section (default: true)
 - `REPORT_ENABLE_WORDCLOUD` - Enable/disable word cloud (default: true)
 - `REPORT_TEXT_COLOR_MODE` - Text color mode: 'auto' (default), 'light', 'dark'
+- `REPORT_TIME_UNITS` - Listening-time unit: 'auto' (default, days + hours), 'hours', 'minutes'
 - `REPORT_USERNAME` / `REPORT_API_KEY` - Credentials used for a single run. The
   web UI sets them from the form; the CLI falls back to the `.env` values.
 - `REPORT_LASTFM_USERNAME` / `REPORT_LASTFM_API_KEY` - Deprecated aliases of the

@@ -70,7 +70,7 @@ export async function POST(request) {
   const user = account.body.username;
   const key = account.body.apiKey;
   const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, textColorMode, displayName } = report.body;
-  const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud } = body;
+  const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, timeUnits } = body;
 
   const cwd = repoRoot();
   const runId = getRunId(request) || newRunId();
@@ -120,6 +120,7 @@ export async function POST(request) {
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);
   if (enableWordCloud !== undefined) env.REPORT_ENABLE_WORDCLOUD = String(enableWordCloud);
   if (textColorMode) env.REPORT_TEXT_COLOR_MODE = textColorMode;
+  if (timeUnits) env.REPORT_TIME_UNITS = timeUnits;
   // Label shown in the report header instead of the username.
   if (displayName) env.REPORT_DISPLAY_NAME = displayName;
   env.REPORT_SOURCE = sourceId;
