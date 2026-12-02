@@ -6,6 +6,7 @@ import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
+import { buildWrapped, yearRange } from './lib/wrapped.js';
 
 // Load environment variables
 dotenv.config();
@@ -40,7 +41,9 @@ function resolveCredentials(sourceId) {
 const GENERATED_DIR = process.env.REPORT_OUTPUT_DIR
   ? path.resolve(process.env.REPORT_OUTPUT_DIR)
   : path.join(process.cwd(), 'generated');
-const GENERATED_ASSETS_DIR = path.join(GENERATED_DIR, 'assets');
+// The yearly wrapped deck writes its artwork into its own assets/ directory, so
+// this is reassigned by runWrapped() before it downloads anything.
+let GENERATED_ASSETS_DIR = path.join(GENERATED_DIR, 'assets');
 const GENERATED_JSON_FILE = path.join(GENERATED_DIR, 'report.json');
 
 // Bundled Google Fonts (see scripts/fetch-fonts.js). Passed to Typst via
@@ -920,11 +923,395 @@ function buildTemplateData(jsonReport) {
 }
 
 /**
+ * Yearly wrapped deck: seven 1080x1920 slides rendered from one year of listens.
+ * The monthly report keeps its own template; this one only draws year figures.
+ */
+function resolveWrappedYear() {
+  const configured = Number.parseInt(process.env.REPORT_YEAR || '', 10);
+  const now = new Date();
+  if (Number.isInteger(configured) && configured >= 2005 && configured <= now.getFullYear()) {
+    return configured;
+  }
+  // Default: the previous full calendar year, like the monthly default.
+  return now.getFullYear() - 1;
+}
+
+function wrappedOutputDir(year) {
+  return path.join(GENERATED_DIR, 'wrapped', String(year));
+}
+
+function formatNumber(value) {
+  return new Intl.NumberFormat('en-GB').format(Number(value) || 0);
+}
+
+function formatListeningMs(totalMs) {
+  return formatDuration(Math.round((Number(totalMs) || 0) / 60000));
+}
+
+function loadCachedWrapped(dir, sourceId) {
+  const file = path.join(dir, 'report.json');
+  let cached;
+  try {
+    cached = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  } catch {
+    return null;
+  }
+  return cached && cached.source === sourceId ? cached : null;
+}
+
+async function fetchYearData(source, year) {
+  const range = yearRange(year);
+  console.log(`📅 Fetching listens for ${year}...`);
+  const listens = await source.getListens({
+    from: Math.floor(range.fromMs / 1000),
+    to: Math.floor(range.toMs / 1000),
+  });
+
+  if (!listens.length) {
+    throw new Error(`No listens found for ${year}`);
+  }
+
+  const listeningData = aggregateListeningData(listens, {
+    topArtistsLimit: 10,
+    topAlbumsLimit: 10,
+    topTracksLimit: 10,
+  });
+  const topTags = await source.getTopTags(listeningData.topArtists);
+
+  const safeArtwork = (promise) => promise.catch(() => []);
+  const topArtist = listeningData.topArtists[0];
+  const topArtistsImages = await Promise.all(
+    listeningData.topArtists.slice(0, 8).map(async (artist, index) => {
+      const providerArtwork = await safeArtwork(
+        source.getArtistArtwork({ name: artist.name, artistMbid: artist.artistMbids?.[0] })
+      );
+      const imagePath = await downloadImage(
+        uniqueUrls(
+          artworkFromListens(listens, (listen) => listen.artistKey, artist.key),
+          providerArtwork
+        ),
+        `artist-mosaic-${index}`
+      );
+      return { artist: artist.name, playcount: artist.playcount, imagePath };
+    })
+  );
+
+  const artistImagePath = topArtist
+    ? topArtistsImages.find((entry) => entry.artist === topArtist.name)?.imagePath || null
+    : null;
+
+  const totalMs = listens.reduce((sum, listen) => sum + (Number(listen.durationMs) || 0), 0);
+
+  return {
+    generatedAt: new Date().toISOString(),
+    source: source.id,
+    year,
+    range,
+    userInfo: await source.getUserInfo(),
+    listens,
+    listeningData,
+    topTags,
+    topArtistsImages,
+    images: { artistImagePath },
+    totalListenMs: totalMs,
+  };
+}
+
+function wrappedRows(items, { withArtist = false } = {}) {
+  return items
+    .map((item) => {
+      const name = JSON.stringify(item.name || '');
+      const meta = withArtist && item.artist
+        ? JSON.stringify(`${item.artist} · ${formatNumber(item.playcount)}`)
+        : JSON.stringify(formatNumber(item.playcount));
+      return `#rank-row("${item.rank}.", ${name}, ${meta})`;
+    })
+    .join('\n');
+}
+
+function generateWrappedTemplate(data) {
+  console.log('🎨 Generating the yearly wrapped deck...');
+
+  const { summary, userInfo, topArtistsImages, images, totalListenMs } = data;
+  const { typography } = config;
+  const primaryFontValue = REPORT_OVERRIDES.font || typography.font;
+  const secondaryFontValue =
+    REPORT_OVERRIDES.fontSecondary || typography.fontSecondary || primaryFontValue;
+  const fontSpec = resolveTypstFontSpec(primaryFontValue, typography.monoFont);
+  const secondarySpec = resolveTypstFontSpec(secondaryFontValue, typography.monoFont);
+
+  const bgColorHex = REPORT_OVERRIDES.bg || config.colors.background || '#0f0f0f';
+  const textColor = getTextColor(bgColorHex, REPORT_OVERRIDES.textColorMode);
+  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
+  const displayName = REPORT_OVERRIDES.displayName
+    ? escapeTypstMarkup(REPORT_OVERRIDES.displayName.trim())
+    : escapeTypstMarkup(userInfo?.username || '');
+
+  const monthMax = Math.max(1, ...summary.months.map((month) => month.count));
+  const monthBars = summary.months
+    .map((month) => {
+      const height = 24 + Math.round((month.count / monthMax) * 220);
+      return `box(width: 46pt, height: ${height}pt, fill: ${month.count ? `rgb("${accentColorHex}")` : 'rgb("#2a2a2a")'}, radius: 6pt),`;
+    })
+    .join('\n');
+
+  const monthLabels = summary.months
+    .map((month) => `[#text(size: 16pt, fill: ${month.month === summary.busiestMonth?.month ? `rgb("${accentColorHex}")` : 'rgb("#8a8a8a")'})[${month.short}]],`)
+    .join('\n');
+
+  const artistCovers = topArtistsImages
+    .filter((entry) => entry.imagePath)
+    .slice(0, 4)
+    .map((entry) => `image("${entry.imagePath}", width: 180pt, height: 180pt, fit: "cover"),`)
+    .join('\n');
+
+  const streakRange =
+    summary.streak?.days > 0
+      ? `${summary.streak.from} → ${summary.streak.to}`
+      : 'no streak';
+
+  return `#import "@preview/fontawesome:0.6.0": *
+
+#set page(
+  width: 1080pt,
+  height: 1920pt,
+  margin: 90pt,
+  fill: rgb("${bgColorHex}"),
+)
+#set text(font: ${fontSpec}, size: 28pt, fill: rgb("${textColor}"))
+#set par(leading: 0.7em)
+
+#let accent = rgb("${accentColorHex}")
+#let muted = rgb("#8a8a8a")
+#let secondary = ${secondarySpec}
+
+#let kicker(body) = {
+  set text(size: 18pt, fill: muted, tracking: 2pt)
+  body
+}
+#let slide-title(body) = {
+  set text(size: 54pt, weight: "bold")
+  body
+}
+#let stat(value, label) = [
+  #text(size: 64pt, weight: "bold")[#value]
+  #linebreak()
+  #text(size: 20pt, fill: muted)[#label]
+]
+#let rank-row(rank, name, meta) = {
+  grid(
+    columns: (1fr, auto),
+    column-gutter: 18pt,
+    align: horizon,
+    [#text(size: 22pt, fill: muted)[#rank] #text(size: 30pt)[#name]],
+    [#text(size: 24pt, fill: accent)[#meta]],
+  )
+  v(16pt)
+}
+
+// 1. Overview
+#kicker[Story.report · Yearly wrapped]
+#v(28pt)
+#text(size: 170pt, weight: "bold")[${summary.year}]
+#v(4pt)
+#text(size: 38pt, fill: rgb("${textColor}"))[${displayName}]
+#v(150pt)
+#text(size: 54pt, fill: accent)[${formatNumber(summary.plays)} plays]
+#v(12pt)
+#text(size: 34pt)[${formatListeningMs(totalListenMs)} of listening]
+#v(120pt)
+#grid(
+  columns: (1fr, 1fr, 1fr),
+  gutter: 24pt,
+  stat("${formatNumber(summary.uniqueArtists)}", "artists"),
+  stat("${formatNumber(summary.uniqueAlbums)}", "albums"),
+  stat("${formatNumber(summary.uniqueTracks)}", "tracks"),
+)
+#v(1fr)
+#text(size: 20pt, fill: muted)[Generated by Story.report]
+
+#pagebreak()
+
+// 2. Top artists
+#kicker[Top artists]
+#v(10pt)
+#slide-title[Your year in voices]
+#v(60pt)
+${wrappedRows(summary.topArtists)}
+#if ${artistCovers ? 'true' : 'false'} [
+  #v(40pt)
+  #grid(columns: (1fr, 1fr, 1fr, 1fr), gutter: 12pt, ${artistCovers})
+]
+#v(1fr)
+#text(size: 20pt, fill: muted)[Top ${Math.min(10, summary.topArtists.length)} of ${formatNumber(summary.uniqueArtists)} artists]
+
+#pagebreak()
+
+// 3. Top albums
+#kicker[Top albums]
+#v(10pt)
+#slide-title[The records on repeat]
+#v(60pt)
+${wrappedRows(summary.topAlbums, { withArtist: true })}
+#v(1fr)
+#text(size: 20pt, fill: muted)[Top ${Math.min(10, summary.topAlbums.length)} of ${formatNumber(summary.uniqueAlbums)} albums]
+
+#pagebreak()
+
+// 4. Top tracks
+#kicker[Top tracks]
+#v(10pt)
+#slide-title[Songs you wore out]
+#v(60pt)
+${wrappedRows(summary.topTracks, { withArtist: true })}
+#v(1fr)
+#text(size: 20pt, fill: muted)[Top ${Math.min(10, summary.topTracks.length)} of ${formatNumber(summary.uniqueTracks)} tracks]
+
+#pagebreak()
+
+// 5. Genres
+#kicker[Genres]
+#v(10pt)
+#slide-title[What the year sounded like]
+#v(60pt)
+${summary.topTags.slice(0, 10).map((tag) => `#rank-row("", ${JSON.stringify(tag.name)}, ${JSON.stringify(formatNumber(tag.count))})`).join('\n')}
+#v(1fr)
+#text(size: 20pt, fill: muted)[Weighted by the playcount of the artists they describe]
+
+#pagebreak()
+
+// 6. Rhythm
+#kicker[Rhythm]
+#v(10pt)
+#slide-title[When you listened]
+#v(60pt)
+#text(size: 30pt)[Busiest month: #text(fill: accent)[${summary.busiestMonth ? `${summary.busiestMonth.label} · ${formatNumber(summary.busiestMonth.count)} plays` : '—'}]]
+#v(18pt)
+#text(size: 30pt)[Longest streak: #text(fill: accent)[${summary.streak.days} ${summary.streak.days === 1 ? 'day' : 'days'}]] #text(size: 22pt, fill: muted)[${streakRange}]
+#v(18pt)
+#text(size: 30pt)[Favourite weekday: #text(fill: accent)[${summary.weekday.label}]]
+#v(18pt)
+#text(size: 30pt)[Peak hour: #text(fill: accent)[${String(summary.hour.hour).padStart(2, '0')}:00]]
+#v(90pt)
+#grid(
+  columns: (auto,) * 12,
+  column-gutter: 10pt,
+  align: bottom,
+  ${monthBars}
+)
+#v(8pt)
+#grid(
+  columns: (auto,) * 12,
+  column-gutter: 10pt,
+  ${monthLabels}
+)
+
+#pagebreak()
+
+// 7. Closing
+#kicker[Until next year]
+#v(40pt)
+#slide-title[${summary.topArtists[0] ? escapeTypstMarkup(summary.topArtists[0].name) : 'That was the year'}]
+#v(16pt)
+#text(size: 32pt, fill: muted)[was your top artist with ${summary.topArtists[0] ? formatNumber(summary.topArtists[0].playcount) : '0'} plays]
+#v(160pt)
+#text(size: 44pt)[${formatNumber(summary.plays)} plays · ${formatListeningMs(totalListenMs)} · ${formatNumber(summary.uniqueArtists)} artists]
+#v(220pt)
+#text(size: 26pt, fill: accent)[Make ${summary.year + 1} count too.]
+#v(1fr)
+#text(size: 20pt, fill: muted)[Generated by Story.report]
+`;
+}
+
+function compileWrappedDeck(typstFilePath, dir, slideCount) {
+  const fontPathArgs = getTypstFontPathArgs();
+  try {
+    execSync('typst --version', { stdio: 'pipe' });
+  } catch {
+    console.error('❌ Error: typst CLI not found. Please install Typst first.');
+    process.exit(1);
+  }
+
+  const pdfPath = path.join(dir, 'report.pdf');
+  console.log('🔨 Compiling the wrapped PDF...');
+  execSync(`typst compile ${fontPathArgs} "${typstFilePath}" "${pdfPath}"`, { stdio: 'inherit' });
+
+  for (let page = 1; page <= slideCount; page += 1) {
+    const imagePath = path.join(dir, `slide-${page}.png`);
+    execSync(
+      `typst compile --pages ${page} ${fontPathArgs} "${typstFilePath}" "${imagePath}"`,
+      { stdio: 'inherit' }
+    );
+  }
+
+  console.log(`✅ PDF and ${slideCount} slides written to ${dir}`);
+}
+
+async function runWrapped() {
+  const year = resolveWrappedYear();
+  const sourceId = resolveSourceName(process.env.REPORT_SOURCE);
+  const source = createSource(sourceId, {
+    ...resolveCredentials(sourceId),
+    cacheDir: process.env.REPORT_CACHE_DIR || path.join(process.cwd(), '.cache'),
+  });
+
+  const dir = wrappedOutputDir(year);
+  fs.mkdirSync(dir, { recursive: true });
+  // downloadImage writes into GENERATED_ASSETS_DIR; point it at this deck's dir
+  // so the Typst file can reference "assets/..." next to itself.
+  GENERATED_ASSETS_DIR = path.join(dir, 'assets');
+  fs.mkdirSync(GENERATED_ASSETS_DIR, { recursive: true });
+
+  let data = FORCE_FETCH ? null : loadCachedWrapped(dir, source.id);
+  if (data) {
+    console.log(`✅ Using cached wrapped report for ${year} — skipping API calls.\n`);
+  } else {
+    data = await fetchYearData(source, year);
+    data.summary = buildWrapped({
+      year,
+      listens: data.listens,
+      aggregate: data.listeningData,
+      topTags: data.topTags,
+      generatedAt: data.generatedAt,
+    });
+    // The full year of listens is only needed while rendering; persisting it
+    // would add tens of megabytes to the cache for no benefit.
+    const { listens, ...persisted } = data;
+    void listens;
+    fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(persisted, null, 2));
+    console.log(`✅ Wrapped JSON saved: ${path.join(dir, 'report.json')}`);
+  }
+
+  const summary = data.summary || buildWrapped({
+    year,
+    listens: data.listens,
+    aggregate: data.listeningData,
+    topTags: data.topTags,
+    generatedAt: data.generatedAt,
+  });
+
+  const typstTemplate = generateWrappedTemplate({ ...data, summary });
+  const typstFilePath = path.join(dir, 'wrapped.typ');
+  fs.writeFileSync(typstFilePath, typstTemplate);
+
+  const slideCount = 7;
+  compileWrappedDeck(typstFilePath, dir, slideCount);
+}
+
+/**
  * Main function
  */
 async function main() {
   try {
     console.log('\n🚀 Starting Story.report Generator...\n');
+
+    // REPORT_PERIOD=year renders the yearly wrapped deck instead of the story.
+    if (String(process.env.REPORT_PERIOD || '').toLowerCase() === 'year') {
+      ensureGeneratedDirectories();
+      await runWrapped();
+      return;
+    }
+
     ensureGeneratedDirectories();
 
     const sourceId = resolveSourceName(process.env.REPORT_SOURCE);

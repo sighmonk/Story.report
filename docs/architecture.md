@@ -129,6 +129,29 @@ period instead of inventing numbers — fetching arbitrary periods is phase 2. T
 view model reports local calendar dates (`localDayKey`) so the URL range compares
 equal to the cached `monthRange` in every timezone.
 
+### Yearly wrapped deck
+
+`REPORT_PERIOD=year` (with `REPORT_YEAR`) switches `index.js` from the monthly
+story to the yearly deck. It fetches one whole local year of listens, summarises
+them with `lib/wrapped.js` (monthly trend, busiest month, streak, weekday/hour
+peaks, top-5 concentration) plus the shared `lib/aggregate.js`, and renders seven
+1080×1920 Typst pages from the same typography and colours as the monthly
+report: overview, top artists, top albums, top tracks, genres, rhythm and a
+closing card. Typst compiles the pages to `report.pdf` and one `slide-N.png` per
+page (no `--pages 1` here — the deck is multi-page by design).
+
+The artefact directory is `generated/wrapped/<year>/` for the CLI and
+`generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck share the
+per-browser run id (and the retention sweep and disk budget) with the monthly
+report. `report.json` in that directory is a cache: a second render for the same
+year skips the fetch unless `--force` is used.
+
+`/wrapped` and `/api/wrapped` expose the deck: the POST validates the account,
+the year and optional Turnstile token, runs `index.js` through the same render
+queue and returns the slide count. `/api/wrapped-file` serves the caller's own
+`slide-N.png` and `report.pdf`, whitelisted by name and scoped to the `sr_run`
+cookie.
+
 ### Landing page hosting
 
 The landing page is static, so `npm run landing:export` extracts the prerendered

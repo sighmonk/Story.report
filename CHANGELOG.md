@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Yearly wrapped** (`/wrapped`): a deck of seven 1080×1920 slides for a whole
+  year — overview, top artists, top albums, top tracks, genres, rhythm
+  (busiest month, longest streak, peak hour, 12-month strip) and a closing card.
+  It reuses the monthly typography and colour settings, fetches one listen set
+  per year (cached per browser and year), and exports a multi-page PDF plus one
+  PNG per slide. `REPORT_PERIOD=year` / `REPORT_YEAR` do the same from the CLI.
 - The landing page now shows **real report renders** instead of CSS mockups: the
   hero phone frame holds an actual 1080×1920 report, the anatomy section uses
   crops of the real mosaic, statistics row and tag cloud, and a gallery shows the

@@ -15,6 +15,10 @@ Primary runtime entrypoint:
 - web/lib/stats-period.js (validated ?from&to resolution; cached-vs-fetch decision)
 - web/app/privacy/page.jsx (privacy note: no accounts, no analytics, retention)
 - web/app/terms/page.jsx (fair-use terms and the not-affiliated disclaimer)
+- web/app/wrapped/page.jsx (yearly wrapped deck: year picker, slide preview, PDF/PNG export)
+- web/app/api/wrapped/route.js (renders the deck through the render queue)
+- web/app/api/wrapped-file/route.js (cookie-scoped slide PNGs and the PDF)
+- web/components/Wrapped.jsx (client year picker, generate form and slide gallery)
 - web/components/SiteFooter.jsx (shared footer linking privacy, terms, GitHub and docs)
 - web/app/api/health/route.js (health probe)
 - web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
@@ -35,6 +39,8 @@ Primary runtime entrypoint:
 - web/lib/turnstile.js (optional human verification; skipped without a secret)
 - web/lib/log.js (structured render logs without credentials)
 - web/lib/metrics.js (in-memory render metrics exposed by /api/health)
+- lib/wrapped.js (yearly wrapped aggregates: year range, monthly trend, streak, peaks, concentration)
+- lib/wrapped.test.js (node:test coverage for the wrapped aggregates)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)
 - web/lib/storage.js (resolves run artefacts by run id; `local` driver only)
@@ -236,6 +242,8 @@ The web UI communicates with the generator through environment variables:
 - FONT_DOWNLOAD_TIMEOUT_MS / FONT_LIST_TIMEOUT_MS - child-process limits for the font endpoints
 - TURNSTILE_SECRET_KEY - runtime secret; when set, /api/generate requires a valid Turnstile token
 - NEXT_PUBLIC_TURNSTILE_SITE_KEY - build-time site key that renders the Turnstile widget
+- REPORT_PERIOD - set to `year` to render the yearly wrapped deck instead of the monthly story
+- REPORT_YEAR - year for REPORT_PERIOD=year (default: the previous calendar year)
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 

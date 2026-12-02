@@ -59,6 +59,9 @@ const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || '').trim() || '/app';
 // reused: "/app" -> "/stats", "https://app.example.com/app" -> ".../stats".
 const STATS_URL = `${APP_URL.replace(/\/+$/, '').replace(/\/app$/, '')}/stats`;
 
+// Yearly wrapped lives on the app origin next to /app and /stats.
+const WRAPPED_URL = `${APP_URL.replace(/\/+$/, '').replace(/\/app$/, '')}/wrapped`;
+
 export default function Home() {
   return (
     <main className="landing">
@@ -76,6 +79,7 @@ export default function Home() {
           <nav className="nav-links" aria-label="Sections">
             <a href="#features">Features</a>
             <a href="#how">How it works</a>
+            <a href={WRAPPED_URL}>Yearly wrapped</a>
             <a href="https://github.com/sighmonk/Story.report/tree/main/docs">Docs</a>
             <a href="https://github.com/sighmonk/Story.report">GitHub</a>
           </nav>
