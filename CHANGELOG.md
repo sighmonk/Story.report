@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A phone-sized render status card.** On viewports up to 1080 px the preview
+  column sits below the form, so a running render or a finished report was
+  invisible. A floating card in the corner now shows the phase with elapsed time
+  (`Rendering… 42s`), the finished thumbnail with a **Ready** badge, or the error,
+  and tapping it scrolls to the real preview (instantly under
+  `prefers-reduced-motion`); a small × dismisses it until the next render. It
+  hides while the preview is on screen (IntersectionObserver) and is never shown
+  on desktop (`web/components/MiniPreview.jsx`, `web/lib/mini-preview.js`).
 - **Tag cloud word count.** `REPORT_WORDCLOUD_TAG_COUNT` (and a sidebar slider
   visible only while *Word Cloud* is on) draws 1–50 words, default 30, instead
   of the fixed 20. The font range shrinks as the cloud grows, the ListenBrainz
