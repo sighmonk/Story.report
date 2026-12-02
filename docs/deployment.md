@@ -150,6 +150,69 @@ exit 1
 The CI job calls it non-interactively (`sudo -n /srv/story-report/deploy.sh`), so
 the deploy user needs a matching `sudoers` entry restricted to that script.
 
+## Go-live checklist
+
+Everything the application can enforce is already in the image; the items marked
+*(owner)* need the Cloudflare account, the host or the DNS zone and cannot be
+verified from the repository alone.
+
+**Hosting (owner)**
+
+- [ ] Tunnel hostname answers on HTTPS. In Cloudflare → SSL/TLS set **Full
+      (strict)** (the container serves HTTPS through the tunnel) and enable
+      **Always Use HTTPS** and **HSTS** (start with a short `max-age`).
+- [ ] Cache bypass for `/api/*` and `/api/report-image`, cache for
+      `/_next/static/*` (see
+      [cloudflare-tunnel.md](./cloudflare-tunnel.md#4-tune-caching-and-security)).
+- [ ] `docker compose` uses `restart: unless-stopped` and a pinned image tag
+      (`sha-<commit>`), so a rollback is a tag change.
+
+**Abuse protection (shipped + owner)**
+
+- [x] Application-side per-IP rate limits on `POST /api/generate` and
+      `POST /api/validate` answer 429 with `Retry-After`
+      (`web/lib/rate-limit.js`).
+- [x] Body caps, read-only disk budget, render timeout and queue cap
+      (`web/lib/limits.js`, `web/lib/disk-budget.js`, `web/lib/render-queue.js`).
+- [ ] *(owner)* Turnstile widget keys set on the public instance
+      (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build, `TURNSTILE_SECRET_KEY` at
+      runtime) — see **Human verification** below.
+- [ ] *(owner)* Cloudflare rate-limiting rules as an edge backstop.
+
+**Observability (shipped + owner)**
+
+- [x] `GET /api/health` returns queue, storage, limits and the last hour of
+      render metrics with `Cache-Control: no-store`.
+- [x] Structured render logs without credentials or usernames
+      (`web/lib/log.js`).
+- [ ] *(owner)* Uptime monitor on `/api/health`; alert when `ok` is false for
+      5 minutes, when `storage.freeBytes` drops, or when
+      `metrics.p95Ms` stays high.
+
+**Legal and privacy (shipped)**
+
+- [x] `/privacy` and `/terms`, linked from every footer including the static
+      landing bundle.
+- [x] The footer states the data sources and that the site is not affiliated
+      with MetaBrainz, Last.fm or Instagram.
+- [x] No analytics or third-party scripts.
+
+**Operations (owner)**
+
+- [ ] `.env` and `.cloudflared.env` live only on the server, backed up outside
+      the repository.
+- [ ] Rotate the Last.fm API key (when the legacy source is used) and the tunnel
+      token by replacing the values, restarting the container and the connector,
+      then confirming `/api/health` and one render.
+- [ ] Rehearse a rollback once: pull the previous `sha-` tag, `docker compose up
+      -d`, generate a report.
+
+`GET /api/health` is the fastest post-deploy check:
+
+```bash
+curl -fsS https://report.example.com/api/health | jq '{ok, queue, storage, metrics}'
+```
+
 ## Health endpoint
 
 `GET /api/health` returns the package version together with the live queue and

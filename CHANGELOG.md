@@ -180,6 +180,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Go-live checklist** in `docs/deployment.md`, mapping every
+  public-launch item (HTTPS/HSTS, cache bypass, rate limits, Turnstile, uptime
+  alerting, legal pages, secret rotation and a rollback rehearsal) to the code
+  that ships it or to the owner-only step that remains.
+
 - **Brand refresh** for the mark and the wordmark: the "r" got a rounder shoulder,
   the accent dot became a small cyan record (filled centre plus a thin ring) and
   the "o" of "Story" in `wordmark.svg` is now a vinyl record with the same outer
