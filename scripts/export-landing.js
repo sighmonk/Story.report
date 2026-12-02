@@ -58,6 +58,29 @@ if (iconFile) {
   fs.copyFileSync(path.join(mediaDir, iconFile), path.join(outDir, 'icon.svg'));
 }
 
+// Social preview and PNG icons live in web/public and are referenced from the
+// metadata in web/app/layout.jsx. Fail here instead of shipping a card-less page.
+const SOCIAL_ASSETS = ['opengraph-image.png', 'icon-512.png', 'apple-icon.png'];
+const missingSocial = SOCIAL_ASSETS.filter((name) => !fs.existsSync(path.join(outDir, name)));
+if (missingSocial.length > 0) {
+  console.error('❌ The social assets are missing from web/public:');
+  missingSocial.forEach((name) => console.error(`   ${name}`));
+  console.error('   Run `npm run social` to regenerate them.');
+  process.exit(1);
+}
+if (!html.includes('property="og:image"')) {
+  console.error('❌ The built landing page has no og:image tag; check web/app/layout.jsx.');
+  process.exit(1);
+}
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
+if (siteUrl) {
+  const expectedImage = new URL('opengraph-image.png', siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`).href;
+  if (!html.includes(expectedImage)) {
+    console.error(`❌ og:image is not absolute (${expectedImage}); rebuild with NEXT_PUBLIC_SITE_URL set.`);
+    process.exit(1);
+  }
+}
+
 // The prerendered HTML addresses assets with absolute /_next/... paths. Fail
 // loudly if a referenced file is missing, so a change in the build output layout
 // cannot silently ship a broken page.

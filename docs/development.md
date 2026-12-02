@@ -54,6 +54,23 @@ The logo is hand-written SVG — no embedded raster, no font references and no
 `npm run landing:export` copies `web/public` into `web-landing/dist`, so the
 `brand/` files ship with the static landing bundle.
 
+### Social preview assets
+
+`npm run social` (`scripts/build-social-assets.mjs`) renders three committed
+PNGs from the vectors and the showcase render:
+
+| File | Size | Used by |
+| --- | --- | --- |
+| `web/public/opengraph-image.png` | 1200×630 | `openGraph.images` and `twitter.images` in `web/app/layout.jsx` |
+| `web/public/icon-512.png` | 512×512 | `<link rel="icon">` PNG fallback for browsers without SVG support |
+| `web/public/apple-icon.png` | 180×180 | `apple-touch-icon` |
+
+The card is composed in Typst (`scripts/social/card.typ`) with the binary the
+report already needs, so no image library is added. The script verifies the PNG
+dimensions, fails when the card grows past 300 KB (WhatsApp and some crawlers
+drop heavy previews) and points at `npm run social` when an asset is missing.
+Re-run it after a brand change and commit the output.
+
 ## First run
 
 ```bash
