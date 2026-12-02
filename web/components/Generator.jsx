@@ -20,6 +20,7 @@ import {
 import { waitForReportImage } from '../lib/report-image';
 import RenderProgress from './RenderProgress';
 import MiniPreview from './MiniPreview';
+import ImportNote from './ImportNote';
 import SiteFooter from './SiteFooter';
 import Turnstile from './Turnstile';
 import {
@@ -1358,16 +1359,6 @@ export default function Generator({ cachedMonths = [] }) {
                 >
                   Create a Last.fm API key
                   <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
-                </a>{' '}
-                ·{' '}
-                <a
-                  href="https://listenbrainz.org/settings/import/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={noteLinkStyle}
-                >
-                  Import your Last.fm history into ListenBrainz
-                  <ExternalLink size="0.9em" style={{ display: 'inline-block', verticalAlign: '-0.1em', marginLeft: '3px' }} />
                 </a>
               </div>
             </div>
@@ -1393,6 +1384,8 @@ export default function Generator({ cachedMonths = [] }) {
                 );
               })}
             </div>
+
+            <ImportNote />
 
             <label style={labelStyle}>
               <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>

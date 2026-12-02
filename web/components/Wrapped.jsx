@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
+import ImportNote from './ImportNote';
 import { wrappedYearHref } from '../lib/wrapped';
 
 const yearSelectStyle = {
@@ -174,6 +175,8 @@ export default function Wrapped({ initialYear, years, slides }) {
             </button>
           ))}
         </div>
+
+        <ImportNote />
 
         <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
           {source === 'lastfm' ? 'Last.fm username' : 'ListenBrainz username'}

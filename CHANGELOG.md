@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Import guidance inside both generators.** A shared "Where do my listens come
+  from? Import your history" disclosure now sits under the source selector on
+  `/app` and `/wrapped`: Last.fm → ListenBrainz in three steps, Spotify via the
+  ListenBrainz connection or an Extended Streaming History upload (or via
+  Last.fm), and the duplicate-listen warning, with a link to the new
+  step-by-step FAQ section (`web/components/ImportNote.jsx`, `docs/faq.md`,
+  `docs/getting-started.md`).
 - **A phone-sized render status card.** On viewports up to 1080 px the preview
   column sits below the form, so a running render or a finished report was
   invisible. A floating card in the corner now shows the phase with elapsed time
