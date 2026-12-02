@@ -391,6 +391,18 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 16px;
 }
+
+/* The three looks share one page: the media column is sized by the 9:16 source
+   and a wrap in a caption title can no longer push its image out of line. */
+.gallery-grid .panel-media {
+  flex: 0 0 auto;
+}
+
+.gallery-grid .panel-media img {
+  aspect-ratio: 9 / 16;
+  object-fit: cover;
+  height: auto;
+}
 /* ---------- steps ---------- */
 
 .steps {

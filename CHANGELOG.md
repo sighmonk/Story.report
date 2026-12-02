@@ -285,6 +285,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The landing gallery keeps its cards in line.** The three "Same month, your
+  look" images now share the 9:16 source aspect ratio instead of flexing with
+  their caption, so a caption that wraps can no longer shift one image above the
+  others; the serif label is shorter so the three titles fit one line at every
+  breakpoint.
 - **The yearly wrapped page follows its URL.** `/wrapped` now opens on the
   current year instead of the previous one, the back link returns to the website
   with the monthly generator offered next to it, and a successful render of any
