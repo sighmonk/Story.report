@@ -4,7 +4,12 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import MonthPicker from './MonthPicker';
-import { lastMonths, rangeToMonths } from '../lib/months';
+import {
+  lastMonths,
+  monthsToRange,
+  rangeToMonths,
+  toggleMonthInMultiSelect,
+} from '../lib/months';
 
 const noticeStyle = {
   margin: 0,
@@ -39,6 +44,7 @@ export default function StatsPeriodPicker({ selectedRange, cachedRange, yearChoi
   const router = useRouter();
   // Built on the client so the server timezone cannot cause a hydration mismatch.
   const [months, setMonths] = useState([]);
+  const [multiSelect, setMultiSelect] = useState(false);
   const [customFrom, setCustomFrom] = useState(selectedRange.from);
   const [customTo, setCustomTo] = useState(selectedRange.to);
 
@@ -63,7 +69,15 @@ export default function StatsPeriodPicker({ selectedRange, cachedRange, yearChoi
     });
   }
 
-  function handleMonthSelect(key) {
+  function handleMonthSelect(key, { toggle = false } = {}) {
+    if (multiSelect && toggle) {
+      const next = toggleMonthInMultiSelect(selectedMonths, key);
+      // The page always renders a range, so the last month cannot be removed.
+      if (!next.length) return;
+      const range = monthsToRange(next);
+      go(range.from, range.to);
+      return;
+    }
     const month = months.find((entry) => entry.key === key);
     if (month) go(month.from, month.to);
   }
@@ -81,6 +95,8 @@ export default function StatsPeriodPicker({ selectedRange, cachedRange, yearChoi
         selected={selectedMonths}
         cachedMonths={cachedMonths}
         onSelect={handleMonthSelect}
+        multiSelect={multiSelect}
+        onToggleMultiSelect={() => setMultiSelect((value) => !value)}
       />
 
       <div style={{ ...fieldStyle, gap: '16px' }}>

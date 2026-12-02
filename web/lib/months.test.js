@@ -12,6 +12,7 @@ import {
   monthsBetween,
   monthsToRange,
   rangeToMonths,
+  toggleMonthInMultiSelect,
   toggleMonthSelection,
 } from './months.js';
 
@@ -116,6 +117,26 @@ describe('toggleMonthSelection', () => {
 
   it('ignores a malformed key', () => {
     assert.deepEqual(toggleMonthSelection(['2026-11'], 'November'), ['2026-11']);
+  });
+});
+
+describe('toggleMonthInMultiSelect', () => {
+  it('adds and removes months without a modifier', () => {
+    assert.deepEqual(toggleMonthInMultiSelect([], '2026-11'), ['2026-11']);
+    assert.deepEqual(toggleMonthInMultiSelect(['2026-11'], '2026-09'), ['2026-09', '2026-11']);
+    assert.deepEqual(toggleMonthInMultiSelect(['2026-09', '2026-11'], '2026-11'), ['2026-09']);
+    assert.deepEqual(toggleMonthInMultiSelect(['2026-11'], '2026-11'), []);
+  });
+
+  it('allows a gap and spans it through monthsToRange', () => {
+    const selected = toggleMonthInMultiSelect(['2026-01', '2026-03'], '2026-05');
+    assert.deepEqual(selected, ['2026-01', '2026-03', '2026-05']);
+    assert.deepEqual(monthsToRange(selected), { from: '2026-01-01', to: '2026-05-31' });
+  });
+
+  it('ignores duplicates and malformed keys', () => {
+    assert.deepEqual(toggleMonthInMultiSelect(['2026-11', '2026-11'], '2026-10'), ['2026-10', '2026-11']);
+    assert.deepEqual(toggleMonthInMultiSelect(['2026-11'], 'November'), ['2026-11']);
   });
 });
 

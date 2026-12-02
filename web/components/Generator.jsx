@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import ColorField from './ColorField';
 import MonthPicker from './MonthPicker';
-import { lastMonths, monthsToRange, rangeToMonths, toggleMonthSelection } from '../lib/months';
+import { lastMonths, monthsToRange, rangeToMonths, toggleMonthInMultiSelect, toggleMonthSelection } from '../lib/months';
 import { clearLayout, readLayout, saveLayout } from '../lib/layout';
 import { interpretGenerateResponse } from '../lib/generate-response';
 import { canStartCheck, isEnterKey } from '../lib/generator-form';
@@ -246,6 +246,8 @@ export default function Generator({ cachedMonths = [] }) {
   const [monthTiles, setMonthTiles] = useState([]);
   const [monthSelection, setMonthSelection] = useState([]);
   const [monthAnchor, setMonthAnchor] = useState(null);
+  // Touch-friendly multi-select: no modifier key needed, a tap toggles a month.
+  const [multiSelectMonths, setMultiSelectMonths] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [cachedMonthKeys, setCachedMonthKeys] = useState(cachedMonths);
   const [rememberCreds, setRememberCreds] = useState(false);
@@ -449,11 +451,16 @@ export default function Generator({ cachedMonths = [] }) {
   }, [customDateRange, from, to, monthTiles]);
 
   // A tile click selects one month; Shift/Ctrl/Cmd extends from the anchor into
-  // a contiguous range. Clearing the selection returns to the default month.
-  function selectMonths(key, { extend = false } = {}) {
-    const next = toggleMonthSelection(monthSelection, key, { extend, anchor: monthAnchor });
+  // a contiguous range; in "Select months" mode a tap toggles that month and the
+  // range spans the first and last selected month. Clearing returns to the
+  // default month.
+  function selectMonths(key, { extend = false, toggle = false } = {}) {
+    const next = toggle
+      ? toggleMonthInMultiSelect(monthSelection, key)
+      : toggleMonthSelection(monthSelection, key, { extend, anchor: monthAnchor });
     setMonthSelection(next);
-    setMonthAnchor(extend && next.length > 1 ? monthAnchor : key);
+    if (toggle) setMonthAnchor(next.includes(key) ? key : next[0] || null);
+    else setMonthAnchor(extend && next.length > 1 ? monthAnchor : key);
 
     if (next.length === 0) {
       setCustomDateRange(false);
@@ -465,6 +472,25 @@ export default function Generator({ cachedMonths = [] }) {
     setFrom(range.from);
     setTo(range.to);
     setCustomDateRange(true);
+  }
+
+  // Device-neutral hint: the modifier-key shortcut no longer has to be the only
+  // way to pick several months.
+  function periodHint() {
+    const selectionRange = monthsToRange(monthSelection);
+    const fromLabel = from || selectionRange.from;
+    const toLabel = to || selectionRange.to;
+
+    if (multiSelectMonths) {
+      if (monthSelection.length === 0) return 'Select months: tap a month to start.';
+      const count = monthSelection.length;
+      return `${count} ${count === 1 ? 'month' : 'months'} selected: ${fromLabel} → ${toLabel}. Tap a month to add or remove it; turn Select months off to keep the range.`;
+    }
+    if (customDateRange && from && to) {
+      return `Selected range: ${from} → ${to}. Use Select months (or Shift-click) to pick more than one month.`;
+    }
+    if (customDateRange) return 'Pick both dates in Advanced for a custom range.';
+    return 'Default: previous full calendar month. Use Select months to pick more than one month.';
   }
 
   // "Reset look" clears the remembered layout and restores the documented
@@ -486,6 +512,7 @@ export default function Generator({ cachedMonths = [] }) {
     setEnableWordCloud(true);
     setTextColorMode('auto');
     setTimeUnits('auto');
+    setMultiSelectMonths(false);
     setCustomDateRange(false);
     setFrom('');
     setTo('');
@@ -1520,15 +1547,13 @@ export default function Generator({ cachedMonths = [] }) {
                 selected={monthSelection}
                 cachedMonths={cachedMonthKeys}
                 onSelect={selectMonths}
+                multiSelect={multiSelectMonths}
+                onToggleMultiSelect={() => setMultiSelectMonths((value) => !value)}
               />
             </div>
 
             <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', display: 'block', marginTop: '6px' }}>
-              {customDateRange
-                ? from && to
-                  ? `Selected range: ${from} → ${to}. Shift-click a second tile to extend it.`
-                  : 'Pick both dates in Advanced for a custom range.'
-                : 'Default: previous full calendar month. Shift-click a second tile to extend the range.'}
+              {periodHint()}
             </span>
 
             {showAdvanced && (

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Select months** switch on the period picker, so phones and tablets can pick
+  more than one month without a modifier key: while it is on, a tap adds or
+  removes that month and the range spans the first and last selected month.
+  Turning it off keeps the range, and Shift/Ctrl/Cmd extend still works on a
+  keyboard. The same control is on the `/stats` period picker, and the hint no
+  longer tells touch users to Shift-click (`web/components/MonthPicker.jsx`,
+  `toggleMonthInMultiSelect` in `web/lib/months.js`).
 - **Listening-time unit** for the report. `REPORT_TIME_UNITS` (and a sidebar
   select) chooses **auto** (the existing `3 days, 21 hours` wording), **hours**
   (`1 234 h`, one decimal below ten) or **minutes** (`74 040 min`). The value is
