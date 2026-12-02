@@ -69,7 +69,18 @@ export function validateLayoutConfig(raw) {
     config.mosaicArtistCount = raw.mosaicArtistCount;
   }
 
-  for (const key of ['enableMosaic', 'enableStatistics', 'enableTopItems', 'enableWordCloud']) {
+  for (const key of [
+    'enableMosaic',
+    'enableStatistics',
+    'enableTopItems',
+    'enableWordCloud',
+    'enableBusiestDay',
+    'enableRhythm',
+    'enableWeekday',
+    'enableStreak',
+    'enableGenreBars',
+    'enableConcentration',
+  ]) {
     if (typeof raw[key] === 'boolean') config[key] = raw[key];
   }
 

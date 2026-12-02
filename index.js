@@ -1,11 +1,13 @@
 import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
+import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
@@ -69,6 +71,13 @@ const REPORT_OVERRIDES = {
   enableStatistics: process.env.REPORT_ENABLE_STATISTICS !== 'false',
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
   enableWordCloud: process.env.REPORT_ENABLE_WORDCLOUD !== 'false',
+  // Optional modules, off by default so existing reports look unchanged.
+  enableBusiestDay: process.env.REPORT_ENABLE_BUSIEST_DAY === 'true',
+  enableRhythm: process.env.REPORT_ENABLE_RHYTHM === 'true',
+  enableWeekday: process.env.REPORT_ENABLE_WEEKDAY === 'true',
+  enableStreak: process.env.REPORT_ENABLE_STREAK === 'true',
+  enableGenreBars: process.env.REPORT_ENABLE_GENRE_BARS === 'true',
+  enableConcentration: process.env.REPORT_ENABLE_CONCENTRATION === 'true',
   textColorMode: process.env.REPORT_TEXT_COLOR_MODE || 'auto',
   // How the listening time is printed: auto (days + hours), hours or minutes.
   timeUnits: normalizeTimeUnit(process.env.REPORT_TIME_UNITS || 'auto'),
@@ -257,7 +266,13 @@ async function downloadImage(urls, baseFilename) {
  * accentColor: hex color string (e.g., '#e8d5a3')
  * bgColor: hex background color string (e.g., '#0f0f0f')
  */
-function generateTagCloud(tagsWithCounts, maxTags = 20, accentColor = '#e8d5a3', bgColor = '#0f0f0f') {
+function generateTagCloud(
+  tagsWithCounts,
+  maxTags = 20,
+  accentColor = '#e8d5a3',
+  bgColor = '#0f0f0f',
+  { minSize = 24, maxSize = 72, height = 'auto' } = {}
+) {
   if (!tagsWithCounts || tagsWithCounts.length === 0) {
     return '';
   }
@@ -341,10 +356,10 @@ function generateTagCloud(tagsWithCounts, maxTags = 20, accentColor = '#e8d5a3',
     (words: (
       ${wordEntries}
     )),
-    height: auto,
+    height: ${height},
     width: 100%,
-    min-size: 24pt,
-    max-size: 72pt,
+    min-size: ${minSize}pt,
+    max-size: ${maxSize}pt,
     theme: (
       palette: (
         ${paletteEntries}
@@ -452,7 +467,154 @@ ${smallElements}
   }
 }
 
-function generateTypstTemplate(data) {
+/**
+ * Typst for the optional modules (busiest day, streak, concentration, hour and
+ * weekday strips, genre bars). Each block is skipped when its flag is off, so a
+ * report without the new flags is byte-identical to before.
+ *
+ * Density rule: the insight cards share one three-column row, the hour and
+ * weekday strips share one two-column row, and genre bars replace the word
+ * cloud when both are enabled — that keeps the page on a single 1080×1920 sheet.
+ */
+export function buildOptionalModules({ rhythm, topTags, colors, accent, fontSecondaryVar }) {
+  const muted = colors.textMuted;
+  const secondary = colors.secondary;
+
+  const card = (label, value, sub) => `
+    [
+      #box(width: 100%)[
+        #text(size: 18pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]
+        #v(1pt)
+        #text(size: 28pt, weight: "bold")[${value}]
+        #v(1pt)
+        #text(size: 18pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${sub}]
+      ]
+    ]`;
+
+  const cards = [];
+  if (REPORT_OVERRIDES.enableBusiestDay && rhythm.busiest) {
+    cards.push(
+      card(
+        'Busiest day',
+        escapeTypstMarkup(rhythm.busiest.label),
+        `${rhythm.busiest.plays} ${rhythm.busiest.plays === 1 ? 'play' : 'plays'}`
+      )
+    );
+  }
+  if (REPORT_OVERRIDES.enableStreak && rhythm.streak && rhythm.streak.days > 0) {
+    cards.push(
+      card(
+        'Longest streak',
+        `${rhythm.streak.days} ${rhythm.streak.days === 1 ? 'day' : 'days'}`,
+        rhythm.streak.fromLabel === rhythm.streak.toLabel
+          ? escapeTypstMarkup(rhythm.streak.fromLabel)
+          : `${escapeTypstMarkup(rhythm.streak.fromLabel)} – ${escapeTypstMarkup(rhythm.streak.toLabel)}`
+      )
+    );
+  }
+  if (REPORT_OVERRIDES.enableConcentration && rhythm.concentration) {
+    cards.push(
+      card(
+        'Your top 5 artists',
+        `${Math.round(rhythm.concentration.share * 100)}% of plays`,
+        `${rhythm.concentration.plays} of ${rhythm.concentration.total} plays`
+      )
+    );
+  }
+
+  const insights =
+    cards.length > 0
+      ? `#grid(
+  columns: (${Array(cards.length).fill('1fr').join(', ')}),
+  column-gutter: 24pt,
+  align: left,
+  ${cards.join(',\n')}
+)
+
+#v(14pt)
+`
+      : '';
+
+  const bars = (values, height) => {
+    const max = Math.max(...values, 1);
+    return values
+      .map((value, index) => {
+        const isPeak = value > 0 && value === max;
+        const barHeight = value ? Math.max(4, Math.round((value / max) * height)) : 2;
+        const fill = isPeak ? accent : secondary;
+        return `rect(width: 100%, height: ${barHeight}pt, radius: 2pt, fill: rgb("${fill}"))`;
+      })
+      .join(',\n');
+  };
+
+  const chart = (title, values, height, labels) => `
+  [
+    #text(size: 18pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${title}]
+    #v(3pt)
+    #grid(columns: (1fr,)*${values.length}, column-gutter: 3pt, align: bottom,
+      ${bars(values, height)}
+    )
+    #v(1pt)
+    #grid(columns: (1fr,)*${labels.length}, align: center,
+      ${labels.map((label) => `text(size: 12pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]`).join(',\n      ')}
+    )
+  ]`;
+
+  const charts = [];
+  if (REPORT_OVERRIDES.enableRhythm && rhythm.hours?.length === 24) {
+    const labels = Array.from({ length: 24 }, (_, hour) =>
+      ['00', '06', '12', '18', '23'].includes(String(hour).padStart(2, '0'))
+        ? String(hour).padStart(2, '0')
+        : ''
+    );
+    charts.push(chart('Plays by hour', rhythm.hours, 40, labels));
+  }
+  if (REPORT_OVERRIDES.enableWeekday && rhythm.weekdays?.length === 7) {
+    charts.push(chart('Plays by weekday', rhythm.weekdays, 40, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']));
+  }
+
+  const barsBlock =
+    charts.length > 0
+      ? `#grid(
+  columns: (${charts.map(() => '1fr').join(', ')}),
+  column-gutter: 28pt,
+  ${charts.join(',\n')}
+)
+
+      #v(14pt)
+`
+      : '';
+
+  const genrePeak = Math.max(...(Array.isArray(topTags) ? topTags : []).map((entry) => entry.count), 1);
+  const genreCells = (Array.isArray(topTags) ? topTags : [])
+    .slice(0, 4)
+    .flatMap((tag) => {
+      const percent = Math.max(4, Math.round((tag.count / genrePeak) * 100));
+      return [
+        `[#text(size: 20pt)[${escapeTypstMarkup(tag.name)}]]`,
+        `[#box(width: 100%)[#rect(width: ${percent}%, height: 10pt, radius: 5pt, fill: rgb("${accent}"))]]`,
+        `[#text(size: 18pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${tag.count}]]`,
+      ];
+    });
+
+  const genres =
+    REPORT_OVERRIDES.enableGenreBars && genreCells.length > 0
+      ? `#text(size: 22pt, weight: "bold", fill: rgb("${muted}"), font: ${fontSecondaryVar})[Top genres]
+
+#v(4pt)
+
+#grid(columns: (190pt, 1fr, 76pt), column-gutter: 14pt, row-gutter: 10pt, align: horizon,
+  ${genreCells.join(',\n  ')}
+)
+
+#v(8pt)
+`
+      : '';
+
+  return { insights, bars: barsBlock, genres };
+}
+
+export function generateTypstTemplate(data) {
   console.log('🎨 Generating Story.report Typst template...');
 
   const {
@@ -473,6 +635,7 @@ function generateTypstTemplate(data) {
     footerText,
     listeningTime,
     listeningTimeEstimated,
+    rhythm,
   } = data;
 
   // Use config for margins, fonts, icons and colors
@@ -496,32 +659,70 @@ function generateTypstTemplate(data) {
     secondary: REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3',
   };
 
+  // Optional modules need vertical room, so the base report tightens the top
+  // items and the word cloud when any of them is on (see the density rule above
+  // buildOptionalModules).
+  const optionalModulesEnabled = Boolean(
+    REPORT_OVERRIDES.enableBusiestDay ||
+      REPORT_OVERRIDES.enableRhythm ||
+      REPORT_OVERRIDES.enableWeekday ||
+      REPORT_OVERRIDES.enableStreak ||
+      REPORT_OVERRIDES.enableGenreBars ||
+      REPORT_OVERRIDES.enableConcentration
+  );
+  const optionalModuleCount = [
+    REPORT_OVERRIDES.enableBusiestDay,
+    REPORT_OVERRIDES.enableRhythm,
+    REPORT_OVERRIDES.enableWeekday,
+    REPORT_OVERRIDES.enableStreak,
+    REPORT_OVERRIDES.enableGenreBars,
+    REPORT_OVERRIDES.enableConcentration,
+  ].filter(Boolean).length;
+  // One module still fits next to the full mosaic; two or more switch to the
+  // compact layout (see the density rule below).
+  const denseModules = optionalModuleCount > 1;
+  const topItemImageWidth = optionalModulesEnabled ? 112 : 144;
+
+  // Density rule: optional modules need room, so with more than one enabled the
+  // mosaic shrinks to one row of four artists (the first row the user picked).
+  const mosaicCount = Math.min(
+    REPORT_OVERRIDES.mosaicArtistCount || 8,
+    denseModules ? 4 : 10
+  );
+
   // Build image elements - use relative paths directly
   let artistImageElement = '';
   if (artistImagePath) {
-    artistImageElement = `image("${artistImagePath}", width: 144pt),`;
+    artistImageElement = `image("${artistImagePath}", width: ${topItemImageWidth}pt),`;
   }
 
   let albumImageElement = '';
   if (albumImagePath) {
-    albumImageElement = `image("${albumImagePath}", width: 144pt),`;
+    albumImageElement = `image("${albumImagePath}", width: ${topItemImageWidth}pt),`;
   }
 
   let trackImageElement = '';
   if (trackImagePath) {
-    trackImageElement = `image("${trackImagePath}", width: 144pt),`;
+    trackImageElement = `image("${trackImagePath}", width: ${topItemImageWidth}pt),`;
   }
 
   // avatar support removed
 
   // Generate tag cloud (primaviz) with accent color
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
-  const tagCloud = generateTagCloud(topTags, 20, accentColorHex, bgColorHex);
+  const tagCloud = generateTagCloud(
+    topTags,
+    optionalModulesEnabled ? 12 : 20,
+    accentColorHex,
+    bgColorHex,
+    optionalModulesEnabled
+      ? { minSize: 16, maxSize: 40, height: denseModules ? '130pt' : '140pt' }
+      : undefined
+  );
 
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
   if (REPORT_OVERRIDES.enableMosaic) {
-    const mosaicCount = REPORT_OVERRIDES.mosaicArtistCount || 8;
     artistMosaic = generateArtistMosaic(topArtistsImages, mosaicCount, colors);
   }
 
@@ -530,6 +731,16 @@ function generateTypstTemplate(data) {
   if (footerText && typeof footerText === 'string' && footerText.trim()) {
     footerTextSafe = footerText.replace(/"/g, '\\"');
   }
+
+  // Optional modules share rows so they fit one page (see buildOptionalModules).
+  const modules = buildOptionalModules({
+    rhythm,
+    topTags,
+    colors,
+    accent: accentColorHex,
+    fontSecondaryVar: 'font-secondary',
+  });
+  const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
   const template = `#import "@preview/primaviz:0.6.0": word-cloud
 #import "@preview/fontawesome:0.6.0": *
@@ -613,7 +824,7 @@ ${REPORT_OVERRIDES.enableMosaic ? `
   ${artistMosaic}
 ]
 
-#v(40pt)
+${hasOptionalModules ? '#v(20pt)' : '#v(40pt)'}
 ` : ''}
 
 // Top items: artist, album, track
@@ -621,7 +832,7 @@ ${REPORT_OVERRIDES.enableTopItems ? `
 #grid(
   columns: (166pt, 1fr, 160pt),
   column-gutter: 24pt,
-  row-gutter: 28pt,
+  row-gutter: ${optionalModulesEnabled ? '24pt' : '28pt'},
   align: (left + horizon, left + horizon, center + horizon),
 
   // Top artist
@@ -652,11 +863,15 @@ ${REPORT_OVERRIDES.enableTopItems ? `
   ${trackImageElement}
 )
 
-#v(28pt)
+${hasOptionalModules ? '#v(16pt)' : '#v(28pt)'}
 ` : ''}
 
-// Top tags (word cloud), hidden when there is no tag data at all.
-${REPORT_OVERRIDES.enableWordCloud && topTags.length > 0 ? `
+// Optional modules: insight cards, hour/weekday strips, genre bars.
+${modules.insights}${modules.bars}${modules.genres}
+
+// Top tags (word cloud), hidden when there is no tag data at all. Genre bars
+// replace the cloud when both modules are enabled so the page keeps its height.
+${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && topTags.length > 0 ? `
 #text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[
   Top tags
 ]
@@ -862,6 +1077,8 @@ async function fetchAndCacheReport(source) {
     listeningData: listeningData,
     topTags: topTags,
     topArtistsImages: topArtistsImages,
+    // Time-shaped aggregates for the optional modules; /stats reuses them.
+    rhythm: buildRhythm(listens),
     images: {
       artistImagePath: artistImagePath,
       albumImagePath: albumImagePath,
@@ -878,7 +1095,7 @@ async function fetchAndCacheReport(source) {
 /**
  * Build template data from a cached (or freshly fetched) JSON report
  */
-function buildTemplateData(jsonReport) {
+export function buildTemplateData(jsonReport) {
   const { userInfo, listeningData, topTags, topArtistsImages, images, monthRange, listens } = jsonReport;
   const topArtist = listeningData.topArtists[0];
 
@@ -886,6 +1103,36 @@ function buildTemplateData(jsonReport) {
   // `UNKNOWN_TRACK_MINUTES` charge for every listen without one.
   const listeningSummary = summarizeListeningTime(listens);
   const listeningTime = formatListeningTime(listeningSummary.totalMs, REPORT_OVERRIDES.timeUnits);
+
+  // Optional modules: aggregates come from the cached report when present, so a
+  // cached month renders with the same numbers as /stats.
+  const rhythm = jsonReport.rhythm || buildRhythm(listens);
+  const concentration = topArtistConcentration(
+    listeningData.topArtists,
+    listeningData.monthlyScrobbles,
+    5
+  );
+  const dayFormatter = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
+  const dayLabel = (key) => {
+    if (!key) return '';
+    const [year, month, day] = key.split('-').map(Number);
+    return dayFormatter.format(new Date(year, month - 1, day));
+  };
+  const rhythmView = {
+    ...rhythm,
+    busiest: rhythm.busiestDays?.busiest
+      ? { label: dayLabel(rhythm.busiestDays.busiest.date), plays: rhythm.busiestDays.busiest.plays }
+      : null,
+    quietest: rhythm.busiestDays?.quietest
+      ? { label: dayLabel(rhythm.busiestDays.quietest.date), plays: rhythm.busiestDays.quietest.plays }
+      : null,
+    streak: {
+      ...rhythm.streak,
+      fromLabel: dayLabel(rhythm.streak?.from),
+      toLabel: dayLabel(rhythm.streak?.to),
+    },
+    concentration,
+  };
   // The display name replaces the Last.fm username in the header. It is escaped
   // because it comes from the user and is inserted into Typst markup.
   const displayName = REPORT_OVERRIDES.displayName
@@ -910,6 +1157,7 @@ function buildTemplateData(jsonReport) {
     footerText: REPORT_OVERRIDES.footerText || null,
     listeningTime,
     listeningTimeEstimated: listeningSummary.estimated,
+    rhythm: rhythmView,
   };
 }
 
@@ -1380,5 +1628,10 @@ async function main() {
   }
 }
 
-// Run the application
-main();
+// Run the application when executed directly; the exports above stay importable
+// for tests and for rendering a cached report without the CLI.
+const invokedDirectly =
+  Boolean(process.argv[1]) &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (invokedDirectly) main();
