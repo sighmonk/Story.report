@@ -11,6 +11,8 @@ Primary runtime entrypoint:
 - web/app/page.jsx (landing page)
 - web/app/app/page.jsx (generator route with page metadata)
 - web/app/stats/page.jsx (statistics view of the caller's cached report)
+- web/components/StatsPeriodPicker.jsx (month tiles, whole-year select and custom range for /stats)
+- web/lib/stats-period.js (validated ?from&to resolution; cached-vs-fetch decision)
 - web/app/privacy/page.jsx (privacy note: no accounts, no analytics, retention)
 - web/app/terms/page.jsx (fair-use terms and the not-affiliated disclaimer)
 - web/components/SiteFooter.jsx (shared footer linking privacy, terms, GitHub and docs)

@@ -96,8 +96,9 @@ status messages are icon + text rather than emoji.
 `stats.module.css` next to it). It reads the run id from the `sr_run` cookie
 (`web/lib/runs.js`), loads `report.json` through `web/lib/storage.js` and
 summarises it with the pure helpers in `web/lib/stats.js`. Nothing leaves the
-server and no data source is called again: the page has no API route and no
-client component, so the cached report is the single source. Without the cookie
+server and no data source is called again: the page has no API route and its
+only client component is the period picker, so the cached report is the single
+source. Without the cookie
 or without a `report.json` the page answers 200 with an empty state that links to
 `/app`.
 
@@ -116,6 +117,17 @@ and 7 weekday buckets in local time, and weighted tags from `topTags`. Artist
 grouping merges by display name like `lib/aggregate.js`, so the counts match the
 story image. The charts are hand-rolled CSS/SVG-free markup — no chart library —
 and every figure has an accessible name plus the values as text.
+
+**Period picker (phase 1).** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
+through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`
+reuses the generator's month tiles (last twelve complete months), a whole-year
+select and a custom range form, and pushes the selection into the URL so a view
+can be bookmarked and shared. A dot marks the month range already cached in this
+browser. When the requested range is not the cached report the resolver returns
+`notice: 'missing'` (or `'no-report'`) and the page explains how to generate that
+period instead of inventing numbers — fetching arbitrary periods is phase 2. The
+view model reports local calendar dates (`localDayKey`) so the URL range compares
+equal to the cached `monthRange` in every timezone.
 
 ### Landing page hosting
 

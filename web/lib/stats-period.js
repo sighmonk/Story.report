@@ -1,0 +1,109 @@
+/**
+ * URL state for the statistics page: `?from=YYYY-MM-DD&to=YYYY-MM-DD`.
+ *
+ * Phase 1 of the analytics module only reads the report already cached in this
+ * browser. A requested range that does not match that report cannot be computed
+ * without fetching (phase 2), so the resolver reports it instead of inventing
+ * numbers.
+ */
+
+import { monthKey, monthToRange, rangeToMonths } from './months.js';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+function firstValue(value) {
+  if (Array.isArray(value)) return value[0];
+  return value;
+}
+
+export function parseDateParam(value) {
+  const raw = firstValue(value);
+  if (typeof raw !== 'string' || !ISO_DATE.test(raw)) return null;
+  const date = new Date(`${raw}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== raw) return null;
+  return raw;
+}
+
+/** `{from, to}` when both params are valid dates in order, otherwise null. */
+export function resolveRequestedRange(searchParams = {}) {
+  const from = parseDateParam(searchParams.from);
+  const to = parseDateParam(searchParams.to);
+  if (!from || !to || from > to) return null;
+  return { from, to };
+}
+
+export function isWholeYear(from, to) {
+  return /^\d{4}-01-01$/.test(from || '') && /^\d{4}-12-31$/.test(to || '') && from.slice(0, 4) === to.slice(0, 4);
+}
+
+/** 'month' | 'months' | 'year' | 'custom' | 'none' */
+export function rangeKind(from, to) {
+  if (!from || !to) return 'none';
+  if (isWholeYear(from, to)) return 'year';
+  const months = rangeToMonths(from, to);
+  if (months.length === 1) return 'month';
+  if (months.length > 1) return 'months';
+  return 'custom';
+}
+
+export function sameRange(left, right) {
+  return Boolean(left && right && left.from === right.from && left.to === right.to);
+}
+
+/** Previous full calendar month in local time, matching the generator default. */
+export function defaultRange(now = new Date()) {
+  return monthToRange(monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
+}
+
+/** The last `count` complete years, newest first, as whole-year ranges. */
+export function yearOptions(now = new Date(), count = 5) {
+  const years = [];
+  for (let index = 1; index <= count; index += 1) {
+    const year = now.getFullYear() - index;
+    years.push({ year, label: String(year), from: `${year}-01-01`, to: `${year}-12-31` });
+  }
+  return years;
+}
+
+/**
+ * @param {{searchParams?: object, cachedRange?: {from: string, to: string} | null, now?: Date}} options
+ * @returns {{
+ *   requested: {from: string, to: string} | null,
+ *   effective: {from: string, to: string},
+ *   usesCached: boolean,
+ *   cachedRange: {from: string, to: string} | null,
+ *   notice: null | 'missing' | 'no-report',
+ * }}
+ */
+export function resolveStatsPeriod({ searchParams = {}, cachedRange = null, now = new Date() } = {}) {
+  const requested = resolveRequestedRange(searchParams);
+
+  if (requested) {
+    const usesCached = sameRange(requested, cachedRange);
+    return {
+      requested,
+      effective: requested,
+      usesCached,
+      cachedRange,
+      notice: usesCached ? null : cachedRange ? 'missing' : 'no-report',
+    };
+  }
+
+  if (cachedRange) {
+    return {
+      requested: null,
+      effective: cachedRange,
+      usesCached: true,
+      cachedRange,
+      notice: null,
+    };
+  }
+
+  return {
+    requested: null,
+    effective: defaultRange(now),
+    usesCached: false,
+    cachedRange: null,
+    notice: 'no-report',
+  };
+}
