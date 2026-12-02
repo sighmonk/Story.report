@@ -1,6 +1,9 @@
 import path from 'path';
 import { NextResponse } from 'next/server';
+import { enforceDiskBudget } from '../../../lib/disk-budget';
 import { decideForceFetch } from '../../../lib/generate';
+import { readJsonBody, validateAccountInput, validateReportInput } from '../../../lib/limits';
+import { checkRateLimit, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
 import { enqueueRender } from '../../../lib/render-queue';
 import { maybeSweepRuns } from '../../../lib/retention';
 import {
@@ -14,41 +17,61 @@ import { storage } from '../../../lib/storage';
 
 export const dynamic = 'force-dynamic';
 
+function rateLimited(result) {
+  return NextResponse.json(
+    {
+      ok: false,
+      error: `Too many requests. Please try again in ${result.retryAfterSeconds}s.`,
+    },
+    { status: 429, headers: { 'Retry-After': String(result.retryAfterSeconds) } }
+  );
+}
+
+function rejected(result) {
+  return NextResponse.json({ ok: false, error: result.error }, { status: result.status || 400 });
+}
+
 export async function POST(request) {
-  let body = {};
-  try {
-    body = (await request.json()) || {};
-  } catch {
-    body = {};
-  }
+  const limit = checkRateLimit({
+    name: 'generate',
+    headers: request.headers,
+    defaultMax: RATE_LIMIT_DEFAULTS.generate,
+  });
+  if (!limit.ok) return rateLimited(limit);
 
-  const { source, font, fontSecondary, bg, accent, from, to, footer, forceFetch, mosaicArtistCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, displayName, username, apiKey } = body;
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return rejected(parsed);
+  const body = parsed.body;
 
-  const sourceId = String(source || '').trim().toLowerCase() === 'lastfm' ? 'lastfm' : 'listenbrainz';
+  const sourceId = String(body.source || '').trim().toLowerCase() === 'lastfm' ? 'lastfm' : 'listenbrainz';
 
   // This endpoint is public, so a render always uses the visitor's own account.
   // Falling back to the server .env would hand the owner's data to anyone.
   // ListenBrainz needs only a username; Last.fm needs a Pro-backed API key.
-  const user = (username || '').trim();
-  const key = (apiKey || '').trim();
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: 'A username is required.' },
-      { status: 400 }
-    );
-  }
-  if (sourceId === 'lastfm' && !key) {
-    return NextResponse.json(
-      { ok: false, error: 'A Last.fm API key is required (it needs Last.fm Pro).' },
-      { status: 400 }
-    );
-  }
+  const account = validateAccountInput(body, { requireApiKey: sourceId === 'lastfm' });
+  if (!account.ok) return rejected(account);
+
+  const report = validateReportInput(body);
+  if (!report.ok) return rejected(report);
+
+  const user = account.body.username;
+  const key = account.body.apiKey;
+  const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, textColorMode, displayName } = report.body;
+  const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud } = body;
 
   const cwd = repoRoot();
   const runId = getRunId(request) || newRunId();
-  storage.ensureRunDir(runId);
-  // Housekeeping: drop run directories that outlived REPORT_RUN_TTL_HOURS.
+  // Housekeeping: drop run directories that outlived REPORT_RUN_TTL_HOURS, then
+  // enforce the hard budget before writing anything new for this caller.
   await maybeSweepRuns({ baseDir: storage.runsRoot(), keep: runId });
+  const budget = await enforceDiskBudget({ baseDir: storage.runsRoot(), keep: runId });
+  if (!budget.ok) {
+    return NextResponse.json(
+      { ok: false, error: budget.reason },
+      { status: 503, headers: { 'Retry-After': '60' } }
+    );
+  }
+  storage.ensureRunDir(runId);
 
   const meta = storage.readRunMeta(runId);
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;

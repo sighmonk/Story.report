@@ -212,6 +212,15 @@ The web UI communicates with the generator through environment variables:
 - RENDER_MAX_QUEUE - Pending renders before /api/generate answers 429 with Retry-After (default 4)
 - RENDER_TIMEOUT_MS - Hard limit per render; the index.js child process is killed when it elapses (default 120000)
 - REPORT_RUN_TTL_HOURS - Age at which generated/runs/<runId>/ is swept (default 24, 0 disables)
+- RATE_LIMIT_WINDOW_MS / RATE_LIMIT_MAX / RATE_LIMIT_<ROUTE>_MAX - token-bucket limits for
+  /api/generate (30/min), /api/validate (60/min), /api/fonts (10/min), ?refresh=1 (3/min)
+  and /api/fetch-fonts (3/min); 429 carries Retry-After
+- MAX_JSON_BYTES - Largest accepted JSON request body (default 8192); bigger bodies answer 400
+- REPORT_MAX_RUNS / REPORT_MAX_DISK_MB - Hard budget for generated/runs/; the oldest runs are
+  evicted and a render that still does not fit answers 503 (default 200 runs / 2048 MB, 0 disables)
+- ALLOW_FONT_DOWNLOAD / ALLOW_FONT_DOWNLOAD_FORCE / ALLOW_FONT_REFRESH - operator switches for
+  the font endpoints; all default to off on a public instance
+- FONT_DOWNLOAD_TIMEOUT_MS / FONT_LIST_TIMEOUT_MS - child-process limits for the font endpoints
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
 

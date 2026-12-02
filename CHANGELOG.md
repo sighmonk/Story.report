@@ -225,6 +225,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The public API is now bounded by environment variables instead of trusting every
+  caller. A per-client token bucket (`web/lib/rate-limit.js`) limits
+  `/api/generate`, `/api/validate`, `/api/fonts` and `/api/fetch-fonts` and answers
+  `429` with `Retry-After`; JSON bodies are capped at `MAX_JSON_BYTES` (8 KB) and
+  every field is length-bounded, so oversized or malformed payloads answer `400`
+  naming the limit. `POST /api/fetch-fonts` is disabled unless
+  `ALLOW_FONT_DOWNLOAD=true`, runs one download at a time and kills it on timeout;
+  `/api/fonts?refresh=1` needs `ALLOW_FONT_REFRESH=true` and no longer blocks the
+  event loop (`execFile` with a timeout instead of `execSync`). A hard
+  `REPORT_MAX_RUNS` / `REPORT_MAX_DISK_MB` budget evicts the oldest runs before a
+  render and answers `503` when the caller's own output cannot fit.
+- `/api/health` reports the number of runs, bytes on disk, free space and the
+  active limits, so an uptime monitor can alert before the host fills up.
 - Public instances no longer fall back to the server `.env` credentials:
   `/api/validate` and `/api/generate` require the visitor's own username and API
   key, so an anonymous request can neither validate nor render the owner's
