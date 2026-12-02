@@ -131,6 +131,65 @@ a {
 
 /* Month tiles (web/components/MonthPicker.jsx). Three columns at 360 px, more
    when the sidebar is wider; the selection maps to whole-month from/to values. */
+.month-picker-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.month-picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.month-multi-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid #3a3a3a;
+  border-radius: 7px;
+  background: #1b1b1b;
+  color: #bdb7ab;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.month-multi-toggle:hover {
+  border-color: #555;
+  color: #ececec;
+}
+
+.month-multi-toggle:focus-visible {
+  outline: 2px solid #00d9ff;
+  outline-offset: 2px;
+}
+
+.month-multi-toggle-dot {
+  width: 8px;
+  height: 8px;
+  border: 1px solid #8a8a8a;
+  border-radius: 50%;
+}
+
+.month-multi-toggle.is-active {
+  border-color: rgba(0, 217, 255, 0.7);
+  background: rgba(0, 217, 255, 0.14);
+  color: #ececec;
+}
+
+.month-multi-toggle.is-active .month-multi-toggle-dot {
+  border-color: #00d9ff;
+  background: #00d9ff;
+}
+
+.month-multi-hint {
+  color: #8a8a8a;
+  font-size: 12px;
+}
+
 .month-picker {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
@@ -143,6 +202,7 @@ a {
   align-items: center;
   justify-content: center;
   gap: 5px;
+  min-height: 38px;
   padding: 9px 8px;
   border: 1px solid #333;
   border-radius: 7px;
@@ -151,6 +211,7 @@ a {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .month-tile:hover {

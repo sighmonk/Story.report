@@ -8,8 +8,19 @@ import { useRef } from 'react';
  * Keyboard: arrows move between tiles (down/up by a row), Home/End jump to the
  * ends, Enter/Space select. Shift, Ctrl or Cmd extends the selection from the
  * previous anchor, which the parent turns into a contiguous range.
+ *
+ * With `onToggleMultiSelect` the grid gets a "Select months" switch for touch
+ * devices: while it is on, a plain tap adds or removes a month instead of
+ * replacing the whole selection.
  */
-export default function MonthPicker({ months = [], selected = [], cachedMonths = [], onSelect }) {
+export default function MonthPicker({
+  months = [],
+  selected = [],
+  cachedMonths = [],
+  onSelect,
+  multiSelect = false,
+  onToggleMultiSelect = null,
+}) {
   const containerRef = useRef(null);
   const selectedSet = new Set(selected);
   const cachedSet = new Set(cachedMonths);
@@ -41,12 +52,31 @@ export default function MonthPicker({ months = [], selected = [], cachedMonths =
   if (months.length === 0) return null;
 
   return (
-    <div
-      className="month-picker"
-      role="group"
-      aria-label="Report period"
-      ref={containerRef}
-    >
+    <div className="month-picker-block">
+      {onToggleMultiSelect && (
+        <div className="month-picker-toolbar">
+          <button
+            type="button"
+            className={`month-multi-toggle${multiSelect ? ' is-active' : ''}`}
+            aria-pressed={multiSelect}
+            onClick={onToggleMultiSelect}
+            title="Pick more than one month with plain taps"
+          >
+            <span className="month-multi-toggle-dot" aria-hidden="true" />
+            Select months
+          </button>
+          {multiSelect && (
+            <span className="month-multi-hint">Tap a month to add or remove it.</span>
+          )}
+        </div>
+      )}
+
+      <div
+        className="month-picker"
+        role="group"
+        aria-label="Report period"
+        ref={containerRef}
+      >
       {months.map((month, index) => {
         const isSelected = selectedSet.has(month.key);
         const isCached = cachedSet.has(month.key);
@@ -66,7 +96,10 @@ export default function MonthPicker({ months = [], selected = [], cachedMonths =
               .filter(Boolean)
               .join(' ')}
             onClick={(event) =>
-              onSelect(month.key, { extend: event.shiftKey || event.metaKey || event.ctrlKey })
+              onSelect(month.key, {
+                extend: event.shiftKey || event.metaKey || event.ctrlKey,
+                toggle: multiSelect,
+              })
             }
             onKeyDown={(event) => handleKeyDown(event, index)}
           >
@@ -80,6 +113,7 @@ export default function MonthPicker({ months = [], selected = [], cachedMonths =
           </button>
         );
       })}
+      </div>
     </div>
   );
 }
