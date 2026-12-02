@@ -230,6 +230,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The landing showcase is now real output.** The committed
+  `web/public/showcase/*.webp` pictures are renders of a real November 2026
+  report — real artwork, artists and numbers — with the username replaced by the
+  neutral alias `mixtape.fm`. `scripts/showcase/build.mjs --from <dir>` renders an
+  existing `report.json` plus its `assets/`, rewrites `userInfo.username` to the
+  alias and passes `REPORT_DISPLAY_NAME` to every render (default, serif, mono);
+  the synthetic fixture stays as a network-free fallback. Only the WebP files are
+  committed, the real report lives in the git-ignored
+  `scripts/showcase/.real/`, and the procedure plus a privacy checklist are in
+  `web/public/showcase/README.md`.
+
 - **A period or account change asks before it fetches.** The generator used to
   refetch from the provider silently 500 ms after every change, including a
   month tile or the account itself. Now only presentation changes (fonts,
