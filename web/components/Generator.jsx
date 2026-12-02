@@ -1200,6 +1200,11 @@ export default function Generator({ cachedMonths = [] }) {
         <a href="/" style={{ fontSize: '13px', color: '#8a8a8a', textDecoration: 'none' }}>
           ← Back to overview
         </a>
+        <p style={{ margin: '6px 0 0', fontSize: '13px' }}>
+          <Link href="/wrapped" style={{ color: '#e8d5a3', textDecoration: 'none' }}>
+            Yearly wrapped deck →
+          </Link>
+        </p>
         <h1 style={{ marginTop: '8px', marginBottom: '16px' }}>
           <img
             src="/brand/wordmark.svg"

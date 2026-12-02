@@ -41,6 +41,35 @@ function createLocalStorage() {
       return path.join(runDir(runId), 'run.json');
     },
 
+    // Yearly wrapped deck output: generated/runs/<runId>/wrapped/<year>/.
+    wrappedDir(runId, year) {
+      return path.join(runDir(runId), 'wrapped', String(Number.parseInt(year, 10) || ''));
+    },
+
+    wrappedReportPath(runId, year) {
+      return path.join(this.wrappedDir(runId, year), 'report.json');
+    },
+
+    wrappedFilePath(runId, year, name) {
+      return path.join(this.wrappedDir(runId, year), path.basename(name));
+    },
+
+    wrappedExists(runId, year) {
+      return fs.existsSync(path.join(this.wrappedDir(runId, year), 'report.pdf'));
+    },
+
+    wrappedSlides(runId, year) {
+      const dir = this.wrappedDir(runId, year);
+      try {
+        return fs
+          .readdirSync(dir)
+          .filter((name) => /^slide-\d+\.png$/.test(name))
+          .sort((left, right) => Number(left.match(/\d+/)[0]) - Number(right.match(/\d+/)[0]));
+      } catch {
+        return [];
+      }
+    },
+
     assetsDir(runId) {
       return path.join(runDir(runId), 'assets');
     },

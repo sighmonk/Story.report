@@ -1,0 +1,245 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+
+const yearSelectStyle = {
+  background: '#1b1b1b',
+  color: '#ececec',
+  border: '1px solid #3a3a3a',
+  borderRadius: '8px',
+  padding: '8px 10px',
+  fontSize: '14px',
+};
+
+const inputStyle = { ...yearSelectStyle, width: '100%' };
+
+const buttonStyle = {
+  background: '#e8d5a3',
+  color: '#101010',
+  border: '1px solid #e8d5a3',
+  borderRadius: '10px',
+  padding: '11px 16px',
+  fontSize: '14px',
+  fontWeight: 600,
+  cursor: 'pointer',
+};
+
+const linkButtonStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '6px',
+  background: 'transparent',
+  color: '#e8d5a3',
+  border: '1px solid #3a3a3a',
+  borderRadius: '8px',
+  padding: '7px 12px',
+  fontSize: '13px',
+  textDecoration: 'none',
+};
+
+export default function Wrapped({ initialYear, years, slides }) {
+  const router = useRouter();
+  const [year, setYear] = useState(initialYear);
+  const [source, setSource] = useState('listenbrainz');
+  const [username, setUsername] = useState('');
+  const [apiKey, setApiKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState(null);
+
+  async function generate(event) {
+    event.preventDefault();
+    if (busy || !username.trim()) return;
+    setBusy(true);
+    setStatus({ tone: 'progress', text: `Rendering ${year}… This can take a minute.` });
+    try {
+      const response = await fetch('/api/wrapped', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          year,
+          source,
+          username: username.trim(),
+          apiKey: source === 'lastfm' ? apiKey.trim() : '',
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.ok) {
+        setStatus({
+          tone: 'error',
+          text: data.error || `The render failed (HTTP ${response.status}).`,
+        });
+        return;
+      }
+      setStatus({ tone: 'success', text: `${year} is ready — ${data.slides} slides.` });
+      router.refresh();
+    } catch (error) {
+      setStatus({ tone: 'error', text: error.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // A deck for another year in this browser is not loaded until it is rendered;
+  // the slides prop always belongs to the year the server resolved.
+  const hasSlides = slides.length > 0 && year === initialYear;
+
+  return (
+    <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '40px 20px 20px' }}>
+      <a href="/app" style={{ color: '#8a8a8a', fontSize: '13px', textDecoration: 'none' }}>
+        ← Back to the generator
+      </a>
+      <h1 style={{ fontSize: 'clamp(28px, 5vw, 42px)', margin: '16px 0 8px' }}>
+        Yearly wrapped
+      </h1>
+      <p style={{ color: '#bdb7ab', maxWidth: '640px', lineHeight: 1.6, margin: '0 0 24px' }}>
+        A deck of seven 1080×1920 slides for a whole year: overview, top artists, albums and
+        tracks, genres, rhythm and a closing card. Export the PDF or post the PNGs as a carousel.
+      </p>
+
+      <form
+        onSubmit={generate}
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          maxWidth: '420px',
+          marginBottom: '32px',
+        }}
+      >
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
+          Year
+          <select
+            value={year}
+            onChange={(event) => setYear(Number(event.target.value))}
+            style={yearSelectStyle}
+          >
+            {years.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          {[
+            { id: 'listenbrainz', label: 'ListenBrainz' },
+            { id: 'lastfm', label: 'Last.fm' },
+          ].map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setSource(option.id)}
+              aria-pressed={source === option.id}
+              style={{
+                ...yearSelectStyle,
+                flex: 1,
+                cursor: 'pointer',
+                background: source === option.id ? '#e8d5a3' : '#2a2a2a',
+                color: source === option.id ? '#101010' : '#ddd',
+                border: `1px solid ${source === option.id ? '#e8d5a3' : '#333'}`,
+              }}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
+          {source === 'lastfm' ? 'Last.fm username' : 'ListenBrainz username'}
+          <input
+            type="text"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="e.g. your_username"
+            autoComplete="off"
+            style={inputStyle}
+          />
+        </label>
+
+        {source === 'lastfm' && (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
+            API key
+            <input
+              type="password"
+              value={apiKey}
+              onChange={(event) => setApiKey(event.target.value)}
+              autoComplete="off"
+              style={inputStyle}
+            />
+          </label>
+        )}
+
+        <button type="submit" style={buttonStyle} disabled={busy || !username.trim()}>
+          {busy ? 'Rendering…' : `Render ${year}`}
+        </button>
+
+        {status && (
+          <p
+            role="status"
+            style={{
+              margin: 0,
+              fontSize: '13px',
+              color: status.tone === 'error' ? '#ff9b9b' : status.tone === 'success' ? '#9be8b3' : '#8a8a8a',
+            }}
+          >
+            {status.text}
+          </p>
+        )}
+        <p style={{ margin: 0, fontSize: '12px', color: '#6f6f79', lineHeight: 1.5 }}>
+          Cached per browser and year: switching between years that were already rendered does not
+          fetch again until the retention window clears them.
+        </p>
+      </form>
+
+      {hasSlides ? (
+        <section aria-label={`${year} slides`} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <a
+              href={`/api/wrapped-file?year=${year}&name=report.pdf`}
+              style={linkButtonStyle}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Download PDF
+            </a>
+            {slides.map((slide) => (
+              <a
+                key={slide}
+                href={`/api/wrapped-file?year=${year}&name=${slide}`}
+                download={`story-report-${year}-${slide}`}
+                style={linkButtonStyle}
+              >
+                {slide.replace('slide-', 'PNG ').replace('.png', '')}
+              </a>
+            ))}
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
+              gap: '12px',
+            }}
+          >
+            {slides.map((slide) => (
+              <img
+                key={slide}
+                src={`/api/wrapped-file?year=${year}&name=${slide}`}
+                alt={`Slide ${slide.match(/\d+/)?.[0]} of the ${year} yearly wrapped deck`}
+                width="1080"
+                height="1920"
+                loading="lazy"
+                style={{ width: '100%', height: 'auto', borderRadius: '10px', border: '1px solid #2a2a2a' }}
+              />
+            ))}
+          </div>
+        </section>
+      ) : (
+        <p style={{ color: '#8a8a8a' }}>
+          No {year} deck in this browser yet. Render it above.
+        </p>
+      )}
+    </div>
+  );
+}
