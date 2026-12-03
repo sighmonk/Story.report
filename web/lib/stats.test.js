@@ -568,6 +568,30 @@ describe('richer analytics helpers', () => {
     assert.equal(buildGenreEvolution({ listens, artistTags: [] }), null);
   });
 
+  it('ranks the monthly genres by the tag vote, not by tag order', () => {
+    const listens = [
+      listen(localTime(2026, 11, 1, 9), { artist: 'A', artistKey: 'a' }),
+      listen(localTime(2026, 11, 2, 9), { artist: 'A', artistKey: 'a' }),
+    ];
+    const evolution = buildGenreEvolution({
+      listens,
+      artistTags: [
+        {
+          name: 'A',
+          tags: [
+            { name: 'disco', weight: 1 },
+            { name: 'acid jazz', weight: 11 },
+            { name: 'funk', weight: 6 },
+          ],
+        },
+      ],
+      limit: 2,
+    });
+    assert.deepEqual(evolution.tags, ['acid jazz', 'funk']);
+    // The table still counts plays, so the values stay whole numbers.
+    assert.deepEqual(evolution.months[0].values.map((value) => value.count), [2, 2]);
+  });
+
   it('lists artists that are new against the previous range', () => {
     const current = collectArtists([
       listen(localTime(2026, 11, 1, 9), { artist: 'A', artistKey: 'a' }),
