@@ -7,7 +7,7 @@ import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
-import { normalizeWordCloudTagCount } from './lib/wordcloud.js';
+import { buildCloudPalette, mergeCloudTags, normalizeWordCloudTagCount } from './lib/wordcloud.js';
 import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
@@ -69,8 +69,10 @@ const REPORT_OVERRIDES = {
   dateFrom: process.env.REPORT_DATE_FROM || null,
   dateTo: process.env.REPORT_DATE_TO || null,
   mosaicArtistCount: parseInt(process.env.REPORT_MOSAIC_ARTIST_COUNT || '8', 10),
-  // How many words the tag cloud draws (1…50, default 30).
+  // How many words the tag cloud draws (1…30, default 30).
   wordCloudTagCount: normalizeWordCloudTagCount(process.env.REPORT_WORDCLOUD_TAG_COUNT),
+  // Widen the cloud from genres to genres + the provider's non-genre tags.
+  includeTags: process.env.REPORT_WORDCLOUD_INCLUDE_TAGS === 'true',
   enableMosaic: process.env.REPORT_ENABLE_MOSAIC !== 'false',
   enableStatistics: process.env.REPORT_ENABLE_STATISTICS !== 'false',
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
@@ -267,15 +269,15 @@ async function downloadImage(urls, baseFilename) {
 /**
  * Generate the tag cloud with primaviz' spiral `word-cloud` (`@preview/primaviz`).
  *
- * The 24–72pt range keeps the spiral stretched across the full content width,
- * as in the first version of the report; a smaller range bunches the words into
- * an oval around the middle of the page. The block height is still pinned and
- * the cloud wrapped in a fixed-height Typst block, so the chart can never grow
- * past the space the page has left and push itself onto a second page (the
- * report is exported with `--pages 1`, which used to drop the cloud entirely
- * once a report had more than about ten tags). primaviz shrinks the words
- * proportionally until they fit, down to `min-size`; the `block` clips the rare
- * overflow instead of starting a new page.
+ * With `height: 'auto'` the spiral takes the rest of the row (the monthly story
+ * passes no height); the wrapped genres slide passes a fixed 160pt so it cannot
+ * grow past its slide. `color: auto` plus `buildCloudPalette()` brings back the
+ * first version's fade: the heaviest tags in the full accent, the rarest blended
+ * toward the page background. A single `color:` would paint every word the same.
+ *
+ * The 24–72pt range keeps the spiral stretched across the full content width;
+ * primaviz shrinks the words proportionally until they fit, down to `min-size`,
+ * and the `block` clips a rare overflow instead of starting a new page.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  */
@@ -284,7 +286,7 @@ function generateTagCloud(
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 24, maxSize = 72, height = 160 } = {}
+  { minSize = 24, maxSize = 72, height = 'auto' } = {}
 ) {
   const topTags = (Array.isArray(tagsWithCounts) ? tagsWithCounts : [])
     .slice(0, maxTags)
@@ -297,18 +299,31 @@ function generateTagCloud(
     .map((tag) => `(text: ${JSON.stringify(tag.name)}, weight: ${tag.count})`)
     .join(',\n    ');
 
-  return `#block(height: ${height}pt, clip: true)[
+  const palette = buildCloudPalette(accentColor, bgColor, topTags.length)
+    .map((color) => `rgb("${color}")`)
+    .join(',\n        ');
+
+  const autoHeight = height === 'auto';
+  const heightValue = autoHeight ? 'auto' : `${height}pt`;
+  const blockHeight = autoHeight ? '' : `height: ${height}pt, `;
+
+  return `#block(width: 100%, ${blockHeight}clip: true)[
   #word-cloud(
     (words: (
       ${words},
     )),
     width: 100%,
-    height: ${height}pt,
+    height: ${heightValue},
     min-size: ${minSize}pt,
     max-size: ${maxSize}pt,
     padding: 0pt,
-    color: rgb("${accentColor}"),
-    theme: (background: rgb("${bgColor}")),
+    color: auto,
+    theme: (
+      background: rgb("${bgColor}"),
+      palette: (
+        ${palette},
+      ),
+    ),
   )
 ]`;
 }
@@ -571,6 +586,7 @@ export function generateTypstTemplate(data) {
     topAlbum,
     topTrack,
     topTags,
+    cloudTags,
     topArtistsImages,
     dateRange,
     artistImagePath,
@@ -654,10 +670,12 @@ export function generateTypstTemplate(data) {
 
   // Generate the tag cloud with the accent color. The count comes from the
   // visitor (1…30, default 30) and does not change with the optional modules:
-  // the spiral cloud spans the full content width in every layout.
+  // the spiral cloud spans the full content width in every layout. `cloudTags`
+  // is the genre ranking, optionally widened with non-genre tags.
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
   const wordCloudCount = REPORT_OVERRIDES.wordCloudTagCount;
-  const tagCloud = generateTagCloud(topTags, wordCloudCount, accentColorHex, bgColorHex);
+  const cloudWords = Array.isArray(cloudTags) && cloudTags.length > 0 ? cloudTags : topTags;
+  const tagCloud = generateTagCloud(cloudWords, wordCloudCount, accentColorHex, bgColorHex);
 
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
@@ -810,12 +828,14 @@ ${modules.insights}${modules.bars}${modules.genres}
 
 // Top tags (word cloud), hidden when there is no tag data at all. Genre bars
 // replace the cloud when both modules are enabled so the page keeps its height.
-${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && topTags.length > 0 ? `
+// The negative gap makes the cloud ignore the label's height and take the rest
+// of the row, like the first version of the report.
+${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && cloudWords.length > 0 ? `
 #text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[
   Top tags
 ]
 
-#v(6pt)
+#v(-20pt)
 
 ${tagCloud}
 
@@ -921,6 +941,21 @@ function dominantAlbumKeyForTrack(listens, trackKey) {
   return best;
 }
 
+// Bumped when report.json starts carrying the non-genre tag pool. A cache
+// without it still renders genres-only; asking for tags forces one refetch.
+const TAG_POOL_VERSION = 1;
+
+async function loadTagPool(source, artists) {
+  if (typeof source.getTagPool === 'function') {
+    const pool = await source.getTagPool(artists);
+    return {
+      genres: Array.isArray(pool?.genres) ? pool.genres : [],
+      tags: Array.isArray(pool?.tags) ? pool.tags : [],
+    };
+  }
+  return { genres: await source.getTopTags(artists), tags: [] };
+}
+
 async function fetchAndCacheReport(source) {
   console.log('📊 Fetching user info...');
   const userInfo = await source.getUserInfo();
@@ -942,7 +977,8 @@ async function fetchAndCacheReport(source) {
     throw new Error('No top listening data available for the previous month');
   }
 
-  const topTags = await source.getTopTags(listeningData.topArtists);
+  const tagPool = await loadTagPool(source, listeningData.topArtists);
+  const topTags = tagPool.genres;
 
   console.log('🖼️  Downloading images...');
   // Artwork is optional: a provider that cannot answer must not fail the render.
@@ -1034,6 +1070,10 @@ async function fetchAndCacheReport(source) {
     listens: listens,
     listeningData: listeningData,
     topTags: topTags,
+    // Non-genre MusicBrainz tags: only the monthly cloud can opt into them, so
+    // `/stats`, the genre bars and the wrapped deck keep using `topTags`.
+    topTagsExtra: tagPool.tags,
+    tagPoolVersion: TAG_POOL_VERSION,
     topArtistsImages: topArtistsImages,
     // Time-shaped aggregates for the optional modules; /stats reuses them.
     rhythm: buildRhythm(listens),
@@ -1054,8 +1094,12 @@ async function fetchAndCacheReport(source) {
  * Build template data from a cached (or freshly fetched) JSON report
  */
 export function buildTemplateData(jsonReport) {
-  const { userInfo, listeningData, topTags, topArtistsImages, images, monthRange, listens } = jsonReport;
+  const { userInfo, listeningData, topTags, topTagsExtra, topArtistsImages, images, monthRange, listens } = jsonReport;
   const topArtist = listeningData.topArtists[0];
+  // The cloud can opt into the non-genre tags; everything else keeps the genres.
+  const cloudTags = REPORT_OVERRIDES.includeTags
+    ? mergeCloudTags(topTags, topTagsExtra)
+    : (Array.isArray(topTags) ? topTags : []);
 
   // Listening time: measured durations where the provider has them, one
   // `UNKNOWN_TRACK_MINUTES` charge for every listen without one.
@@ -1108,6 +1152,7 @@ export function buildTemplateData(jsonReport) {
     topAlbum: listeningData.topAlbum,
     topTrack: listeningData.topTrack,
     topTags: topTags,
+    cloudTags,
     topArtistsImages: topArtistsImages,
     dateRange: monthRange.label,
     artistImagePath: images.artistImagePath,
@@ -1406,7 +1451,8 @@ function generateWrappedTemplate(data) {
   theme: ${chartTheme},
 )`
     : '';
-  const tagCloud = generateTagCloud(genreTags, 24, accentColorHex, bgColorHex);
+  // The wrapped deck keeps a fixed height so the cloud cannot grow past its slide.
+  const tagCloud = generateTagCloud(genreTags, 24, accentColorHex, bgColorHex, { height: 160 });
 
   // 6. Months.
   const monthChart = months.length
@@ -1879,9 +1925,18 @@ async function main() {
       jsonReport = await fetchAndCacheReport(source);
     } else {
       const cached = loadCachedReport();
+      // The "also include tags" switch needs the non-genre pool; a cache from an
+      // older version only has the genre ranking, so fetch the pool once.
+      const needsTagPool =
+        Boolean(cached) &&
+        REPORT_OVERRIDES.includeTags &&
+        cached.tagPoolVersion !== TAG_POOL_VERSION;
       if (cached && cached.source !== source.id) {
         // A cached report from another provider would show the wrong numbers.
         console.log(`ℹ️  Cached report was built from ${cached.source || 'an older version'} — fetching from ${source.id}...\n`);
+        jsonReport = await fetchAndCacheReport(source);
+      } else if (needsTagPool) {
+        console.log('ℹ️  Cached report.json has no tag pool — fetching the tags once...\n');
         jsonReport = await fetchAndCacheReport(source);
       } else if (cached) {
         jsonReport = cached;

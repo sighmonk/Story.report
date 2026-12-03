@@ -269,6 +269,8 @@ export default function Generator({ cachedMonths = [] }) {
   const [mosaicArtistCount, setMosaicArtistCount] = useState(8);
   // Words drawn by the tag cloud; the generator clamps it to 1…30 as well.
   const [wordCloudTagCount, setWordCloudTagCount] = useState(30);
+  // Widen the cloud from genres to genres + the provider's non-genre tags.
+  const [wordCloudIncludeTags, setWordCloudIncludeTags] = useState(false);
   const [enableMosaic, setEnableMosaic] = useState(true);
   const [enableStatistics, setEnableStatistics] = useState(true);
   const [enableTopItems, setEnableTopItems] = useState(true);
@@ -423,7 +425,7 @@ export default function Generator({ cachedMonths = [] }) {
         clearTimeout(autoGenerateTimeoutRef.current);
       }
     };
-  }, [font, fontSecondary, useSecondaryFont, bg, accent, footer, displayName, mosaicArtistCount, wordCloudTagCount, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits, enableBusiestDay, enableRhythm, enableWeekday, enableStreak, enableGenreBars, enableConcentration]);
+  }, [font, fontSecondary, useSecondaryFont, bg, accent, footer, displayName, mosaicArtistCount, wordCloudTagCount, wordCloudIncludeTags, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, textColorMode, timeUnits, enableBusiestDay, enableRhythm, enableWeekday, enableStreak, enableGenreBars, enableConcentration]);
 
   // Elapsed timer and hint rotation for the progress panel. Both stop as soon
   // as the phase leaves the busy states, so an idle page never re-renders.
@@ -487,6 +489,9 @@ export default function Generator({ cachedMonths = [] }) {
     if (typeof saved.displayName === 'string') setDisplayName(saved.displayName);
     if (saved.mosaicArtistCount) setMosaicArtistCount(saved.mosaicArtistCount);
     if (saved.wordCloudTagCount) setWordCloudTagCount(saved.wordCloudTagCount);
+    if (typeof saved.wordCloudIncludeTags === 'boolean') {
+      setWordCloudIncludeTags(saved.wordCloudIncludeTags);
+    }
     if (typeof saved.enableMosaic === 'boolean') setEnableMosaic(saved.enableMosaic);
     if (typeof saved.enableStatistics === 'boolean') setEnableStatistics(saved.enableStatistics);
     if (typeof saved.enableTopItems === 'boolean') setEnableTopItems(saved.enableTopItems);
@@ -584,6 +589,7 @@ export default function Generator({ cachedMonths = [] }) {
     setDisplayName('');
     setMosaicArtistCount(8);
     setWordCloudTagCount(30);
+    setWordCloudIncludeTags(false);
     setEnableMosaic(true);
     setEnableStatistics(true);
     setEnableTopItems(true);
@@ -836,6 +842,7 @@ export default function Generator({ cachedMonths = [] }) {
           forceFetch,
           mosaicArtistCount,
           wordCloudTagCount,
+          wordCloudIncludeTags,
           enableMosaic,
           enableStatistics,
           enableTopItems,
@@ -915,6 +922,7 @@ export default function Generator({ cachedMonths = [] }) {
         displayName,
         mosaicArtistCount,
         wordCloudTagCount,
+        wordCloudIncludeTags,
         enableMosaic,
         enableStatistics,
         enableTopItems,
@@ -1803,25 +1811,41 @@ export default function Generator({ cachedMonths = [] }) {
             </label>
 
             {enableWordCloud && !enableGenreBars && (
-              <label style={{ ...labelStyle, marginTop: '8px' }}>
-                <span style={{ ...labelTextStyle, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px' }}>
-                  <span>Tag cloud words</span>
-                  <span aria-hidden="true" style={{ color: '#e8d5a3', fontSize: '14px' }}>
-                    {wordCloudTagCount}
+              <div>
+                <label style={{ ...labelStyle, marginTop: '8px' }}>
+                  <span style={{ ...labelTextStyle, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '12px' }}>
+                    <span>Tag cloud words</span>
+                    <span aria-hidden="true" style={{ color: '#e8d5a3', fontSize: '14px' }}>
+                      {wordCloudTagCount}
+                    </span>
                   </span>
+                  <input
+                    type="range"
+                    min={LAYOUT_LIMITS.wordCloudTagCountMin}
+                    max={LAYOUT_LIMITS.wordCloudTagCountMax}
+                    step={1}
+                    value={wordCloudTagCount}
+                    onChange={(e) => setWordCloudTagCount(Number(e.target.value))}
+                    aria-label="Tag cloud words"
+                    aria-valuetext={`${wordCloudTagCount} words`}
+                    style={{ width: '100%', accentColor: '#e8d5a3' }}
+                  />
+                </label>
+                <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+                  <input
+                    type="checkbox"
+                    checked={wordCloudIncludeTags}
+                    onChange={(e) => setWordCloudIncludeTags(e.target.checked)}
+                    style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                  />
+                  <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>
+                    Also include tags
+                  </span>
+                </label>
+                <span style={{ color: '#8a8a8a', fontSize: '12px', display: 'block', marginTop: '4px' }}>
+                  Off: genres only.
                 </span>
-                <input
-                  type="range"
-                  min={LAYOUT_LIMITS.wordCloudTagCountMin}
-                  max={LAYOUT_LIMITS.wordCloudTagCountMax}
-                  step={1}
-                  value={wordCloudTagCount}
-                  onChange={(e) => setWordCloudTagCount(Number(e.target.value))}
-                  aria-label="Tag cloud words"
-                  aria-valuetext={`${wordCloudTagCount} words`}
-                  style={{ width: '100%', accentColor: '#e8d5a3' }}
-                />
-              </label>
+              </div>
             )}
 
             <span style={{ ...labelTextStyle, display: 'block', marginTop: '14px' }}>More insights</span>
