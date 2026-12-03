@@ -368,6 +368,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   column took the width of its own content and the labels drifted away from the
   bars. All three now share twelve equal `1fr` columns and the bars fill their
   column.
+- **The tag cloud is a primaviz word cloud again.** The monthly report and the
+  wrapped genres slide now render `@preview/primaviz:0.12.1` `word-cloud`
+  instead of the text flow that replaced it. The new release shrinks the whole
+  cloud down to the smallest legible size before dropping a word, so every
+  requested tag stays and the heaviest tags keep the accent colour.
 - **A failed request shows a readable error instead of a JSON parse exception.**
   When the server (or a proxy in front of it) answered with an HTML error page,
   `resp.json()` threw and the panel printed `JSON.parse: unexpected character…`
