@@ -386,6 +386,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The Top tags label is no longer clipped and the cloud fills the row evenly.**
+  The negative gap under the label pulled the cloud container (which paints the
+  page background) over the label's line box, so the descender of the `g` was
+  cut. The label now keeps its own line, the gap only takes back the empty
+  descent half of that line box, and the spacer above the section gives the
+  height back. The monthly story also asks for a 28–92pt range instead of
+  24–72pt: primaviz sizes the words by fitting the canvas, and the wider range
+  makes the spiral reach both edges, so the cloud is centred (measured left and
+  right margins 12pt and 8pt instead of 42pt and 104pt) with larger type.
 - **The tag cloud keeps one accent hue at the legibility floor.** With a darker
   artwork accent (the November top track: `#a67e73` on `#0a0908`) the OKLCH ramp
   dipped below primaviz' 3:1 threshold, and `legible()` lifted the rare words
