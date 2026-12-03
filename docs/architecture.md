@@ -208,7 +208,12 @@ new artists, but no listen array or API key — is cached twice:
 
 A cached period renders from disk with no network call. A cold year fetch can
 take a while (ListenBrainz paging plus the MusicBrainz 1 req/s genre lookup), so
-the form shows progress and the shared render queue is not involved. The listen
+the form shows progress and the shared render queue is not involved: the status
+line ticks an elapsed clock (`Fetching … · 0:42`) and a hint advances through
+honest, time-based stages (paging the provider, resolving genres at one request
+per second, still working). The stages are elapsed-time hints, not server
+events — `/api/stats` answers once, so no percentage is invented — and both stop
+when the request settles (`web/lib/fetch-progress.js`). The listen
 cap (`STATS_MAX_LISTENS`, 100k) marks the entry `truncated` instead of silently
 dropping data.
 
