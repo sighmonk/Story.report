@@ -151,7 +151,14 @@ artist and album treemaps whose tiles carry the row's artwork under a dark scrim
 (light labels, colour tiles only when an artist or album has no image), a
 previous-vs-current dumbbell, a 10×10 active-days
 waffle and per-row spark bars sit alongside the existing heatmaps and bar
-charts.
+charts. Both treemaps size every tile against all plays in the range and fold
+the rows outside the top list into one neutral `Other artists` / `Other albums`
+tile, so the shares add up to the whole catalogue instead of to the drawn rows.
+The plays-per-day calendar is drawn GitHub-contributions style:
+`buildHeatmapWeeks()` buckets the dense series into one column per Monday-first
+week with month labels across the top and weekday initials down the left, so a
+year fills the card width as a short strip instead of a 53-row column, while a
+short range stays a compact block.
 
 The monthly report draws its tag cloud with primaviz 0.12.1's `word-cloud`
 (`@preview/primaviz`): a spiral placement where the heaviest tags are largest and
@@ -215,6 +222,14 @@ new artists, but no listen array or API key — is cached twice:
   the caller's own range through `web/lib/storage.js` without the account, and
   the `sr_run` cookie remains the only access control.
 
+Both copies are versioned by `STATS_CACHE_VERSION`: the shared cache folds it
+into the key and checks it on read, and `storage.readStats()` rejects any
+per-run file whose `version` does not match, while `writeStats()` stamps it.
+Bumping the version therefore retires an entry written by an older build and
+the page falls back to the fetch notice instead of rendering its old ranking.
+The Genres and tags card also sorts its rows through `sortTags()`, so even a
+hand-edited entry cannot put the heaviest tag in the middle.
+
 A cached period renders from disk with no network call. A cold year fetch can
 take a while (ListenBrainz paging plus the MusicBrainz 1 req/s genre lookup), so
 the form shows progress and the shared render queue is not involved: the status
@@ -241,6 +256,9 @@ The enlarged chart is rendered by the server component and handed to the client
 wrapper as a prop, so the wrapper adds only the overlay behaviour — a `<dialog>`
 with Escape, backdrop click, a close button, scroll lock and focus moved in and
 back to the trigger — and the page still renders every chart without JavaScript.
+The dialog is portaled to `document.body` and the trigger stops its click from
+reaching the card's `<summary>`, so the zoom opens without toggling the card and
+still works while the card is collapsed.
 The large view shows more than the card: all genre and tag rows, twelve treemap
 tiles, y-axis ticks on the cumulative line and the open values list. Bar rows,
 genre/tag rows, treemap tiles and donut legend entries open the shared
@@ -249,6 +267,14 @@ dense heatmap and hour-by-weekday cells carry a `<title>` instead, because one
 client component per cell would cost more than it explains. The header and the
 footer repeat the landing page navigation (`Home`, `Create report`, `Yearly
 wrapped`), so `/stats` is not a dead end.
+
+Every analytics chart card and the three top tables is a native
+`<details open>` built by `CollapsibleCard`, with the title, note and Expand
+control inside the `<summary>`, a CSS chevron that rotates on `[open]` and a
+focus ring for keyboard users. Everything starts expanded, so the page looks
+unchanged until a reader collapses a card, and the disclosure needs no client
+JavaScript; the summary tiles, artist map, how-connected, year, discovery and
+comparison cards stay open.
 
 **Album genres and track tags.** The stats route also asks the adapter for the
 tags of the range's top five releases and recordings (`getAlbumTags` /

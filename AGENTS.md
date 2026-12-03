@@ -68,7 +68,9 @@ Primary runtime entrypoint:
 - lib/wrapped.test.js (node:test coverage for the wrapped aggregates)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)
-- web/lib/storage.js (resolves run artefacts by run id; `local` driver only)
+- web/lib/storage.js (resolves run artefacts by run id; version-guards the
+  per-run stats cache; `local` driver only)
+- web/lib/storage.test.js (node:test coverage for the stats version guard)
 - web/lib/render-queue.test.js, web/lib/retention.test.js (queue and retention unit tests)
 - web/lib/share.js (share text, X intent, download filenames)
 - web/lib/share.test.js (unit tests run by `npm --prefix web test`)
