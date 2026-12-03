@@ -35,6 +35,7 @@ Primary runtime entrypoint:
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
 - web/components/Generator.jsx (client component, `'use client'`)
 - web/components/ColorField.jsx (background/accent swatch + `react-colorful` popover picker)
+- web/components/ChartZoom.jsx (per-card expand dialog for the `/stats` charts)
 - web/components/RenderProgress.jsx (render stage panel: elapsed time, hints, retry)
 - web/components/icons.jsx (inline SVG icon set; inherits `currentColor`, sized in `em`)
 - web/lib/runs.js (per-browser run id; maps it to `generated/runs/<runId>`)
