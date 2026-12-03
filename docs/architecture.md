@@ -147,13 +147,16 @@ charts.
 
 The monthly report draws its tag cloud with primaviz 0.12.1's `word-cloud`
 (`@preview/primaviz`): a spiral placement where the heaviest tags are largest and
-in the accent colour, the rarest at 28% of the accent's lightness (same hue and
-saturation) from `buildCloudPalette()`, and the whole cloud shrinks until every
-requested tag fits. `container-inset: 0pt` and `height: auto` with the negative
-gap under the **Top tags** label make the cloud hug the label and take the rest
-of the row; the 24–72pt range stretches the spiral across the full content
-width. The wrapped genres slide passes a fixed 160pt instead, so it cannot grow
-past its slide. The cloud is wrapped in a Typst
+in the accent colour, the rarest at 28% of the accent's lightness with the
+chroma damped to a 0.03 floor from `buildCloudPalette()`, and the whole cloud
+shrinks until every requested tag fits. Every colour is clamped to 3.05:1
+against the page in the same hue, so primaviz' `legible()` never lifts a rare
+word into a second colour (`Text Color Mode` is unrelated). `container-inset:
+0pt` and `height: auto` with the negative gap under the **Top tags** label make
+the cloud hug the label and take the rest of the row; the 24–72pt range
+stretches the spiral across the full content width. The wrapped genres slide
+passes a fixed 160pt instead, so it cannot grow past its slide. The cloud is
+wrapped in a Typst
 `block(…, clip: true)`: without that wrapper a report with more than about ten
 tags pushed the cloud onto a second page, which `--pages 1` then dropped (an
 empty cloud).
