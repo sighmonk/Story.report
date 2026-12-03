@@ -64,19 +64,23 @@ function fixtureListens() {
   return listens;
 }
 
-const TAG_CLOUD = (tags, { height }) => `#block(width: 100%, height: ${height}pt, clip: true)[
+const TAG_CLOUD = (tags, { height, minSize = 24, maxSize = 72 }) => {
+  const heightValue = height === 'auto' ? 'auto' : `${height}pt`;
+  const blockHeight = height === 'auto' ? '' : `height: ${height}pt, `;
+  return `#block(width: 100%, ${blockHeight}clip: true)[
   #word-cloud(
     (words: (${tags
       .map((tag) => `(text: ${JSON.stringify(tag.name)}, weight: ${Number(tag.count) || 0})`)
       .join(', ')})),
     width: 100%,
-    height: ${height}pt,
-    min-size: 24pt,
-    max-size: 48pt,
+    height: ${heightValue},
+    min-size: ${minSize}pt,
+    max-size: ${maxSize}pt,
     padding: 0pt,
     color: auto,
   )
 ]`;
+};
 
 function main() {
   const listens = fixtureListens();
@@ -90,6 +94,14 @@ function main() {
     { name: 'ambient', count: 32 },
     { name: 'electronic', count: 24 },
     { name: 'trip-hop', count: 18 },
+    { name: 'downtempo', count: 15 },
+    { name: 'experimental', count: 12 },
+    { name: 'house', count: 10 },
+    { name: 'jazz', count: 8 },
+    { name: 'soul', count: 7 },
+    { name: 'hip hop', count: 6 },
+    { name: 'alternative rock', count: 5 },
+    { name: 'synth-pop', count: 4 },
   ];
   const summary = buildWrapped({ year: YEAR, listens, aggregate, topTags });
 

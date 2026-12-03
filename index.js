@@ -13,6 +13,7 @@ import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
 import { buildWrappedTypst, WRAPPED_SLIDE_COUNT } from './lib/wrapped-template.js';
+import { buildMonthlyStoryBody, generateArtistMosaic } from './lib/monthly-template.js';
 import { escapeTypstMarkup } from './lib/typst-text.js';
 import { buildDiscovery } from './lib/discovery.js';
 
@@ -269,18 +270,19 @@ async function downloadImage(urls, baseFilename) {
  * Generate the tag cloud with primaviz' spiral `word-cloud` (`@preview/primaviz`).
  *
  * With `height: 'auto'` the spiral takes the rest of the row (the monthly story
- * passes no height); the wrapped genres slide passes a fixed 160pt so it cannot
- * grow past its slide. `color: auto` plus `buildCloudPalette()` brings back the
- * first version's fade: the heaviest tags in the full accent, the rarest at a
- * darker, slightly desaturated shade of the same hue. A single `color:` would
+ * and the deck's monthly-style slide pass no fixed height); the wrapped genres
+ * slide passes the height of its own canvas so the cloud fills it without
+ * growing past the slide. `color: auto` plus `buildCloudPalette()` brings back
+ * the first version's fade: the heaviest tags in the full accent, the rarest at
+ * a darker, slightly desaturated shade of the same hue. A single `color:` would
  * paint every word the same.
  *
  * The size range keeps the spiral stretched across the full content width;
  * primaviz shrinks the words proportionally until they fit, down to `min-size`,
  * and the `block` clips a rare overflow instead of starting a new page. A wider
- * range (the monthly story asks for 28–92pt) makes the words big enough that the
- * spiral reaches both edges, which is what keeps the left and right margins even.
- * The wrapped genres slide keeps the 24–72pt default for its 160pt canvas.
+ * range (28–92pt for the story, up to 110pt for the deck) makes the words big
+ * enough that the spiral reaches both edges, which is what keeps the left and
+ * right margins even.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  */
@@ -330,104 +332,6 @@ function generateTagCloud(
     ),
   )
 ]`;
-}
-
-/**
- * Generate mosaic layout for top artists
- * Returns Typst grid code
- */
-function generateArtistMosaic(topArtistsImages, mosaicCount, colors) {
-  if (!topArtistsImages || topArtistsImages.length === 0) {
-    return '';
-  }
-
-  const artists = topArtistsImages.slice(0, mosaicCount);
-  if (artists.length === 0) {
-    return '';
-  }
-
-  // Determine grid layout dynamically
-  let cols = 4;
-  let rows = 2;
-
-  const cellSize = '1fr';
-  const columnDef = Array(cols).fill(cellSize).join(', ');
-
-  let mosaicElements = '';
-
-  if (mosaicCount === 5) {
-    // 5 artists pattern: outer grid with 2 columns, inner grid with 2x2 cells
-    const bigArtist = artists[0];
-    let bigArtistElement = '';
-    
-    if (bigArtist && bigArtist.imagePath) {
-      bigArtistElement = `[#box(
-    width: 100%,
-    height: auto,
-    clip: false,
-  )[ #image("${bigArtist.imagePath}", width: 100%, height: auto, fit: "contain") ]]`;
-    } else {
-      bigArtistElement = `[#box(width: 100%, height: auto, fill: rgb("${colors.secondary}"), stroke: 1pt + rgb("${colors.secondary}"))]`;
-    }
-
-    let smallElements = '';
-    for (let i = 1; i < 5; i++) {
-      const artist = artists[i];
-      if (artist && artist.imagePath) {
-        smallElements += `
-    [#box(
-      width: 100%,
-      height: auto,
-      clip: false,
-    )[ #image("${artist.imagePath}", width: 100%, height: auto, fit: "contain") ]],`;
-      } else {
-        smallElements += `
-    [#box(width: 100%, height: auto, fill: rgb("${colors.secondary}"), stroke: 1pt + rgb("${colors.secondary}"))],`;
-      }
-    }
-
-    return `#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 8pt,
-  ${bigArtistElement},
-  grid(
-    columns: (1fr, 1fr),
-    column-gutter: 8pt,
-    row-gutter: 8pt,
-${smallElements}
-  )
-)`;
-
-  } else {
-    // 8 artists pattern (default) or other counts
-    for (const artist of artists) {
-      if (artist.imagePath) {
-        mosaicElements += `
-        [#box(
-          width: 100%,
-          height: auto,
-          clip: false,
-        )[ #image("${artist.imagePath}", width: 100%, fit: "contain") ]],`;
-      } else {
-        mosaicElements += `
-  [#box(width: 100%, height: 100%, fill: rgb("${colors.secondary}"), stroke: 1pt + rgb("${colors.secondary}"))],`;
-      }
-    }
-
-    // Add empty cells if needed to fill grid
-    const totalCells = cols * rows; // currently fixed to 4x2 = 8
-    for (let i = artists.length; i < totalCells; i++) {
-      mosaicElements += `
-  [],`;
-    }
-
-    return `#grid(
-  columns: (${columnDef}),
-  column-gutter: 8pt,
-  row-gutter: 8pt,
-  ${mosaicElements}
-)`;
-  }
 }
 
 /**
@@ -691,7 +595,9 @@ export function generateTypstTemplate(data) {
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
   if (REPORT_OVERRIDES.enableMosaic) {
-    artistMosaic = generateArtistMosaic(topArtistsImages, mosaicCount, colors);
+    artistMosaic = generateArtistMosaic(topArtistsImages, mosaicCount, {
+      secondaryColorHex: colors.secondary,
+    });
   }
 
   // Process footer text - preserve empty/null values
@@ -708,7 +614,6 @@ export function generateTypstTemplate(data) {
     accent: accentColorHex,
     fontSecondaryVar: 'font-secondary',
   });
-  const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
   const template = `#import "@preview/fontawesome:0.6.0": *
 #import "@preview/primaviz:0.12.1": word-cloud, bar-chart
@@ -727,142 +632,42 @@ export function generateTypstTemplate(data) {
 #set text(font: ${font}, fill: rgb("${colors.text}"))
 #let font-secondary = ${secondaryFont}
 
-// Header: Username and date range
-#align(right)[
-  #text(size: 32pt, fill: rgb("${colors.textMuted}"), font: font-secondary)[
-    ${dateRange},
-    #linebreak()
-    ${username}
-  ]
-]
-
-#v(-116pt)
-
-// Main stat: Monthly scrobbles
-#text(size: 108pt, weight: "bold")[
-  ${monthlyScrobbles} 
-  #h(-20pt) 
-  #text(size: 42pt, weight: "regular", fill: rgb("${colors.textMuted}"), font: font-secondary)[scrobbles]
-]
-
-#v(-80pt)
-
-#text(size: 42pt, fill: rgb("${colors.secondary}"))[
-  ${listeningTime}
-]
-
-#v(20pt)
-
-// Statistics: artists, albums, tracks count
-${REPORT_OVERRIDES.enableStatistics ? `
-#grid(
-  columns: (1fr, 1fr, 1fr),
-  column-gutter: 24pt,
-  align: (left + horizon, left + horizon, left + horizon),
-
-  [
-    #text(size: 32pt, weight: "bold", fill: rgb("${colors.secondary}"))[#fa-star(solid: true)]
-    #v(0pt)
-    #text(size: 32pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${uniqueArtists} artists]
-  ],
-
-  [
-    #text(size: 32pt, weight: "bold", fill: rgb("${colors.secondary}"))[#fa-compact-disc()]
-    #v(0pt)
-    #text(size: 32pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${uniqueAlbums} albums]
-  ],
-
-  [
-    #text(size: 32pt, weight: "bold", fill: rgb("${colors.secondary}"))[#fa-music()]
-    #v(0pt)
-    #text(size: 32pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${uniqueTracks} tracks]
-  ],
-)
-
-#v(15pt)
-` : ''}
-
-#line(length: 100%, stroke: 1pt + rgb("${colors.secondary}"))
-
-#v(15pt)
-
-// Top artists mosaic (with max height constraint to 1/4 of page)
-${REPORT_OVERRIDES.enableMosaic ? `
-#box(width: 100%, height: auto, clip: false)[
-  ${artistMosaic}
-]
-
-${hasOptionalModules ? '#v(20pt)' : '#v(40pt)'}
-` : ''}
-
-// Top items: artist, album, track
-${REPORT_OVERRIDES.enableTopItems ? `
-#grid(
-  columns: (166pt, 1fr, 160pt),
-  column-gutter: 24pt,
-  row-gutter: ${optionalModulesEnabled ? '24pt' : '28pt'},
-  align: (left + horizon, left + horizon, center + horizon),
-
-  // Top artist
-  text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[Top artist],
-  [
-    #text(size: 36pt, weight: "bold")[${topArtist.name}]
-    #v(0pt)
-    #text(size: 29pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${topArtist.playcount} scrobbles]
-  ],
-  ${artistImageElement}
-
-  // Top album
-  text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[Top album],
-  [
-    #text(size: 36pt, weight: "bold")[${topAlbum.name}]
-    #v(0pt)
-    #text(size: 29pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${topAlbum.artist} · ${topAlbum.playcount} scrobbles]
-  ],
-  ${albumImageElement}
-
-  // Top track
-  text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[Top track],
-  [
-    #text(size: 36pt, weight: "bold")[${topTrack.name}]
-    #v(0pt)
-    #text(size: 29pt, fill: rgb("${colors.secondary}"), font: font-secondary)[${topTrack.artist} · ${topTrack.playcount} scrobbles]
-  ],
-  ${trackImageElement}
-)
-
-${hasOptionalModules ? '#v(12pt)' : '#v(6pt)'}
-` : ''}
-
-// Optional modules: insight cards, hour/weekday strips, genre bars.
-${modules.insights}${modules.bars}${modules.genres}
-
-// Top tags (word cloud), hidden when there is no tag data at all. Genre bars
-// replace the cloud when both modules are enabled so the page keeps its height.
-// The label is a line of its own above the cloud. The negative gap only takes
-// back the empty descent/leading half of the label's line box; the cloud
-// container starts about 11pt below the bottom of the glyphs, so the descender
-// of the "g" stays visible (a larger negative gap used to paint the container
-// over it).
-${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && cloudWords.length > 0 ? `
-#text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[
-  Top tags
-]
-
-#v(-12pt)
-
-${tagCloud}
-
-#v(1fr)
-` : `#v(1fr)`}
-
-// Footer
-${footerTextSafe ? `#align(center)[
-  #text(size: 20pt, fill: rgb("${colors.textMuted}"), font: font-secondary)[ 
-    ${footerTextSafe}
-  ]
-]` : ''}
-
+${buildMonthlyStoryBody(
+  {
+    username,
+    dateRange,
+    plays: monthlyScrobbles,
+    unitLabel: 'scrobbles',
+    listeningTime,
+    uniqueArtists,
+    uniqueAlbums,
+    uniqueTracks,
+    topArtist,
+    topAlbum,
+    topTrack,
+    artistImagePath,
+    albumImagePath,
+    trackImagePath,
+    artistMosaic,
+    tagCloud,
+    modules,
+    footerText: footerTextSafe,
+    flags: {
+      statistics: REPORT_OVERRIDES.enableStatistics,
+      mosaic: REPORT_OVERRIDES.enableMosaic,
+      topItems: REPORT_OVERRIDES.enableTopItems,
+      wordCloud: REPORT_OVERRIDES.enableWordCloud,
+      genreBars: REPORT_OVERRIDES.enableGenreBars,
+      optionalModules: optionalModulesEnabled,
+    },
+  },
+  {
+    textMutedHex: colors.textMuted,
+    secondaryHex: colors.secondary,
+    fontSecondaryVar: 'font-secondary',
+    topItemImageWidth,
+  }
+)}
 `;
 
   return template;
@@ -1186,7 +991,7 @@ export function buildTemplateData(jsonReport) {
  * The deck version is stored in the cached report.json: a cache written by an
  * older template is ignored (and refetched once) so the new fields always exist.
  */
-const WRAPPED_DECK_VERSION = 5;
+const WRAPPED_DECK_VERSION = 6;
 
 function resolveWrappedYear() {
   const configured = Number.parseInt(process.env.REPORT_YEAR || '', 10);
@@ -1366,7 +1171,7 @@ function generateWrappedTemplate(data) {
       : data.userInfo?.username || '',
     formatListening: (ms) => formatListeningTime(ms, REPORT_OVERRIDES.timeUnits),
     renderTagCloud: (tags, options) =>
-      generateTagCloud(tags, 24, accentColorHex, bgColorHex, options),
+      generateTagCloud(tags, 30, accentColorHex, bgColorHex, options),
   });
 }
 

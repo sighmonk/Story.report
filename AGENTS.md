@@ -20,7 +20,9 @@ Primary runtime entrypoint:
 - web/app/api/wrapped-file/route.js (cookie-scoped slide PNGs and the PDF)
 - web/app/api/stats/route.js (fetches and aggregates a month/year/custom range)
 - web/app/api/stats-export/route.js (CSV tables and SVG charts from the run cache)
-- web/components/Wrapped.jsx (client year picker, generate form and slide gallery)
+- web/components/Wrapped.jsx (client year picker, generate form and slide grid)
+- web/components/SlideGallery.jsx (full-size slide viewer: prev/next, keyboard
+  arrows, download and Escape/backdrop close)
 - web/components/ArtworkDemo.jsx (landing artwork-colour demo with cross-fading WebP looks)
 - web/components/StatsAccountForm.jsx (account form + Fetch this period on /stats)
 - web/components/StatsExport.jsx (CSV/SVG/PNG downloads and copy-link on /stats)
@@ -53,6 +55,9 @@ Primary runtime entrypoint:
   time, concentration)
 - lib/wrapped-template.js (pure yearly deck builder; `WRAPPED_SLIDE_COUNT`)
 - lib/wrapped-template.test.js (node:test coverage for the deck template)
+- lib/monthly-template.js (monthly story body and artist mosaic shared by the
+  monthly report and the yearly deck's monthly-style slide)
+- lib/monthly-template.test.js (node:test coverage for the shared monthly body)
 - lib/typst-text.js (shared Typst markup escaping)
 - lib/discovery.js (pure discovery selection plus the optional adapter calls for
   the `/stats` card and the wrapped slide)
@@ -84,6 +89,8 @@ Primary runtime entrypoint:
 - web/lib/stats-export.js (pure CSV tables and SVG charts)
 - web/lib/showcase-demo.js (shared manifest for the landing artwork demo)
 - web/lib/stats.test.js (unit tests run by `npm --prefix web test`)
+- web/lib/gallery.js (wrap-around index arithmetic for the wrapped slide viewer)
+- web/lib/gallery.test.js (unit tests run by `npm --prefix web test`)
 - web/public/brand/ (hand-written logo SVGs: mark.svg, mark-mono.svg, wordmark.svg)
 - web/public/opengraph-image.png (1200x630 social card; regenerate with `npm run social`)
 - web/public/icon-512.png, web/public/apple-icon.png (PNG icons for the same assets)

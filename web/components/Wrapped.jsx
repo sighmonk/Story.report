@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import ImportNote from './ImportNote';
 import ForgetAccountButton from './ForgetAccountButton';
+import SlideGallery from './SlideGallery';
 import { migrateLegacyAccount, forgetAccount, saveAccount } from '../lib/account';
 import { readJsonResponse } from '../lib/http-json';
 import { wrappedYearHref } from '../lib/wrapped';
@@ -44,11 +45,12 @@ const linkButtonStyle = {
   textDecoration: 'none',
 };
 
-// The deck order is fixed by index.js; the labels only describe the slides the
-// server already wrote, so a mismatch can never hide a file.
+// The deck order is fixed by lib/wrapped-template.js; the labels only describe
+// the slides the server already wrote, so a mismatch can never hide a file.
 const SLIDE_LABELS = [
   'Cover',
   'Year in numbers',
+  'Monthly summary',
   'Top artists',
   'Top albums',
   'Top tracks',
@@ -74,6 +76,7 @@ export default function Wrapped({ initialYear, years, slides }) {
   const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
+  const [openSlide, setOpenSlide] = useState(null);
 
   const username = usernames[source];
 
@@ -197,10 +200,11 @@ export default function Wrapped({ initialYear, years, slides }) {
         Yearly wrapped
       </h1>
       <p style={{ color: '#bdb7ab', maxWidth: '640px', lineHeight: 1.6, margin: '0 0 24px' }}>
-        A deck of eleven 1080×1920 slides for a whole year: a cover collage of your top artists,
-        artists, albums and tracks with their artwork, genres, month by month, your listening clock
-        with a day-by-day heatmap, the year&apos;s records and a closing card made to stand alone.
-        Export the PDF or post the PNGs as a carousel.
+        A deck of twelve 1080×1920 slides for a whole year: a cover collage of your top artists, a
+        year in numbers, the default monthly report drawn for the whole year, artists with a share
+        map, albums and tracks with their artwork, discovery picks, genres, month by month, your
+        listening clock with a day-by-day heatmap, the year&apos;s records and a closing card made to
+        stand alone. Export the PDF or post the PNGs as a carousel.
       </p>
 
       <form
@@ -346,6 +350,9 @@ export default function Wrapped({ initialYear, years, slides }) {
               </a>
             ))}
           </div>
+          <p style={{ margin: 0, color: '#8a8a8a', fontSize: '13px' }}>
+            Click any slide to view it full size and browse the deck with the arrow keys.
+          </p>
           <div
             style={{
               display: 'grid',
@@ -353,18 +360,41 @@ export default function Wrapped({ initialYear, years, slides }) {
               gap: '12px',
             }}
           >
-            {slides.map((slide) => (
-              <img
+            {slides.map((slide, index) => (
+              <button
                 key={slide}
-                src={`/api/wrapped-file?year=${year}&name=${slide}`}
-                alt={`${slideLabel(slide)} slide of the ${year} yearly wrapped deck`}
-                width="1080"
-                height="1920"
-                loading="lazy"
-                style={{ width: '100%', height: 'auto', borderRadius: '10px', border: '1px solid #2a2a2a' }}
-              />
+                type="button"
+                onClick={() => setOpenSlide(index)}
+                aria-haspopup="dialog"
+                aria-label={`View slide ${index + 1}: ${slideLabel(slide)} full size`}
+                style={{
+                  padding: 0,
+                  border: '1px solid #2a2a2a',
+                  borderRadius: '10px',
+                  background: 'transparent',
+                  cursor: 'zoom-in',
+                  lineHeight: 0,
+                  overflow: 'hidden',
+                }}
+              >
+                <img
+                  src={`/api/wrapped-file?year=${year}&name=${slide}`}
+                  alt={`${slideLabel(slide)} slide of the ${year} yearly wrapped deck`}
+                  width="1080"
+                  height="1920"
+                  loading="lazy"
+                  style={{ width: '100%', height: 'auto', display: 'block' }}
+                />
+              </button>
             ))}
           </div>
+          <SlideGallery
+            year={year}
+            slides={slides}
+            labels={slides.map(slideLabel)}
+            openIndex={openSlide}
+            onClose={() => setOpenSlide(null)}
+          />
         </section>
       ) : (
         <p style={{ color: '#8a8a8a' }}>
