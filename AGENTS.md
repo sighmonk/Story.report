@@ -211,6 +211,12 @@ ListenBrainz (`lib/sources/listenbrainz.js`, default) — no key required:
   up to four artists per request (search results carry `tags`). Only tags that
   appear in the committed genre vocabulary (`lib/sources/musicbrainz-genres.json`)
   are used. 1 req/s, cached; repeated `429`/`5xx` puts the endpoint on cooldown
+- MusicBrainz `GET /ws/2/release/{mbid}?inc=tags` and
+  `GET /ws/2/recording/{mbid}?inc=tags` for the album genres and track tags of the
+  top five releases/recordings of a range (`/stats` only). Entities without an
+  MBID are skipped, answers are cached for 30 days in
+  `.cache/musicbrainz-{album,track}-tags.json`, and a failed lookup drops that
+  entity instead of the ranking
 - Apple `GET /search?term=NAME&entity=musicArtist` for `primaryGenreName`, the
   broad genre that covers artists MusicBrainz has no data for (top 10 artists,
   cached)

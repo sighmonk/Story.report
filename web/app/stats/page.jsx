@@ -1362,6 +1362,8 @@ export default async function StatisticsPage({ searchParams }) {
             truncated={statsEntry?.truncated === true}
             artistMap={statsEntry?.artistMap || null}
             coherence={statsEntry?.coherence || null}
+            albumTags={statsEntry?.albumTags || []}
+            trackTags={statsEntry?.trackTags || []}
           />
         </>
       )}
@@ -1378,6 +1380,8 @@ function StatisticsBody({
   truncated,
   artistMap,
   coherence,
+  albumTags = [],
+  trackTags = [],
 }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
@@ -1409,6 +1413,8 @@ function StatisticsBody({
   const artistShareNote = 'the biggest acts, sized by their share of all plays';
   const albumShareNote = 'the records, sized by their share of all plays';
   const tagNote = 'weighted by the playcount of the artists they describe';
+  const albumNote = 'weighted by how often you played each release';
+  const trackNote = 'weighted by how often you played each recording';
   const tagRows = stats.tags.map((tag, index) => (
     <Tooltip
       key={tag.name}
@@ -1666,9 +1672,9 @@ function StatisticsBody({
 
         {stats.tagBars?.length ? (
           <figure className={styles.card}>
-            <CardCaption title="Genres" note={tagNote}>
+            <CardCaption title="Artist genres" note={tagNote}>
               <ChartZoom
-                title="Genres"
+                title="Artist genres"
                 note={tagNote}
                 large={
                   <div className={styles.zoomLarge}>
@@ -1678,6 +1684,40 @@ function StatisticsBody({
               />
             </CardCaption>
             <GenreBars tags={stats.tagBars} />
+          </figure>
+        ) : null}
+
+        {albumTags.length ? (
+          <figure className={styles.card}>
+            <CardCaption title="Album genres" note={albumNote}>
+              <ChartZoom
+                title="Album genres"
+                note={albumNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <GenreBars tags={albumTags} limit={albumTags.length} />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <GenreBars tags={albumTags} />
+          </figure>
+        ) : null}
+
+        {trackTags.length ? (
+          <figure className={styles.card}>
+            <CardCaption title="Track tags" note={trackNote}>
+              <ChartZoom
+                title="Track tags"
+                note={trackNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <GenreBars tags={trackTags} limit={trackTags.length} />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <GenreBars tags={trackTags} />
           </figure>
         ) : null}
 
