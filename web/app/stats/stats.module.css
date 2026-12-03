@@ -647,6 +647,16 @@
   color: var(--text);
 }
 
+.tagLink {
+  text-decoration: none;
+}
+
+.tagLink:hover,
+.tagLink:focus-visible {
+  color: var(--sand);
+  text-decoration: underline;
+}
+
 .genreTrack {
   height: 10px;
   border-radius: 5px;

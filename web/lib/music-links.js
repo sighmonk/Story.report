@@ -92,3 +92,9 @@ export function profileUrl(source, username) {
   if (source === 'listenbrainz') return `https://listenbrainz.org/user/${encodeURIComponent(user)}/`;
   return null;
 }
+
+/** The MusicBrainz tag page for a genre name (`acid jazz` →`/tag/acid%20jazz`). */
+export function tagUrl(name) {
+  const tag = text(name);
+  return tag ? `${MUSICBRAINZ}/tag/${encodeURIComponent(tag)}` : null;
+}

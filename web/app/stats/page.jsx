@@ -6,7 +6,7 @@ import StatsAccountForm from '../../components/StatsAccountForm';
 import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import { getRunId } from '../../lib/runs.js';
-import { entityLinks, profileUrl } from '../../lib/music-links.js';
+import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
 import {
   buildShareSegments,
   buildStatsView,
@@ -191,7 +191,15 @@ function GenreBars({ tags }) {
       <ul className={styles.genreBars}>
         {tags.slice(0, 8).map((tag) => (
           <li key={tag.name} className={styles.genreRow}>
-            <span className={styles.genreName}>{tag.name}</span>
+            <a
+              className={`${styles.genreName} ${styles.tagLink}`}
+              href={tagUrl(tag.name)}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={`Open ${tag.name} on MusicBrainz`}
+            >
+              {tag.name}
+            </a>
             <span className={styles.genreTrack}>
               <span
                 className={styles.genreFill}
@@ -1061,7 +1069,15 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
                 <span className={styles.tagRankNumber} aria-hidden="true">
                   {index + 1}
                 </span>
-                <span className={styles.tagRankName}>{tag.name}</span>
+                <a
+                  className={`${styles.tagRankName} ${styles.tagLink}`}
+                  href={tagUrl(tag.name)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${tag.name} on MusicBrainz`}
+                >
+                  {tag.name}
+                </a>
                 <span className={styles.tagRankTrack} aria-hidden="true">
                   <span
                     className={styles.tagRankFill}

@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `REPORT_WORDCLOUD_INCLUDE_TAGS`, and an **Also include tags** checkbox that
   starts checked; untick it for genres only). Last.fm uses its artist tags as the
   pool.
+- **A ranked genre list on `/stats`, with every name linked.** `/stats` replaces
+  the unreadable HTML tag cloud with ordered rows — rank, tag, a weight bar and
+  the count — and each name in the ranking and in the genre bars opens its
+  MusicBrainz tag page in a new tab.
 - **primaviz charts in the yearly wrapped deck and matching `/stats`
   visualizations.** The months slide is now a primaviz `bar-chart`, the genres
   slide a `horizontal-bar-chart` plus the tag cloud, and the listening-clock
