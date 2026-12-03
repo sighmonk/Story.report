@@ -118,6 +118,12 @@ grouping merges by display name like `lib/aggregate.js`, so the counts match the
 story image. The charts are hand-rolled CSS/SVG-free markup — no chart library —
 and every figure has an accessible name plus the values as text.
 
+Both clouds (the monthly/wrapped report and `/stats`) use the same
+`orderCloudWords()` helper from `lib/wordcloud.js`: tags are ranked by count and
+then laid out centre-out (rank 1 at the centre, lighter tags alternating outward),
+so the heaviest genres sit where the eye lands first. The order is deterministic
+for the same data and never drops a word.
+
 **Period picker (phase 1).** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`
 reuses the generator's month tiles (last twelve complete months), a whole-year

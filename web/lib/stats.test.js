@@ -308,4 +308,30 @@ describe('buildTags', () => {
     assert.equal(buildTags([]).length, 0);
     assert.equal(buildTags(null).length, 0);
   });
+
+  it('orders the cloud centre-out instead of by count', () => {
+    const tags = buildTags([
+      { name: 'dream pop', count: 50 },
+      { name: 'shoegaze', count: 40 },
+      { name: 'ambient', count: 30 },
+      { name: 'indie', count: 20 },
+      { name: 'folk', count: 10 },
+    ]);
+
+    assert.deepEqual(
+      tags.map((tag) => tag.name),
+      ['folk', 'ambient', 'dream pop', 'shoegaze', 'indie']
+    );
+    assert.equal(tags[2].weight, 1);
+    assert.deepEqual(
+      buildTags([
+        { name: 'ambient', count: 4 },
+        { name: 'idm', count: 2 },
+      ]).map((tag) => [tag.weight, tag.name]),
+      [
+        [1, 'ambient'],
+        [0.5, 'idm'],
+      ]
+    );
+  });
 });
