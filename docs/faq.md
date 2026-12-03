@@ -167,6 +167,12 @@ In the **Preview** panel use **Copy** to copy the PNG to the clipboard or **Down
 ### How do I export a custom date range?
 The report covers the previous full calendar month by default. Click a month tile to pick one month, turn on **Select months** to add or remove months with plain taps, Shift-click another tile to extend the range, or open **Advanced** for the `Date From` / `Date To` inputs. The tiles show which months already have a cached report for this browser.
 
+### What is the artist map on the statistics page?
+`/stats` groups the top artists that have genre tags by how similar their genres are: two artists with nearly the same tags end up close together, a shared tag family forms a coloured cluster, and the legend names each cluster after its two strongest genres. The map is computed from your own range's listens and the public genre data of the providers, so the same range always draws the same picture. It needs at least five artists with genre data, so a very short range, or a period whose artists carry no tags, shows a note instead. Hovering a node (or reading the legend) gives the exact plays and genres.
+
+### What do the "How connected" numbers mean?
+They describe how the range flows from one artist to the next, using only neighbouring plays by different artists inside the range. **Transition similarity** is how alike consecutive artists are on average, **stays in a cluster** is the share of those jumps that stay inside one cluster of the artist map, **dominant genre** is the biggest share of your play-weighted tags, and **genre spread** is their Shannon entropy in bits. They describe the listening you actually did — not a recommendation or a score.
+
 ### How do I report a bug or suggest a feature?
 Use **Report a bug** in the footer — the landing page, the generator, the statistics page, the yearly wrapped deck and the legal pages all carry it. It opens the GitHub issue chooser, so a bug report starts from the bug template and a feature request from the feature one. Security problems belong in the private advisory link the chooser shows, not in a public issue.
 
