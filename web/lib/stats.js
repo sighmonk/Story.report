@@ -170,6 +170,45 @@ export function buildPerDay(fromMs, toMs, listens) {
   }));
 }
 
+/**
+ * Buckets the dense per-day series into Monday-first calendar columns: one
+ * column per week and seven cells per column, so a year grows sideways instead
+ * of down. Padding slots are `null`; `label` names the week that starts a new
+ * month so the calendar can carry a month header.
+ */
+export function buildHeatmapWeeks(perDay) {
+  const days = Array.isArray(perDay) ? perDay : [];
+  const weekdays = WEEKDAY_ORDER.map((weekday) => ({
+    weekday,
+    label: WEEKDAY_LABELS[weekday],
+    short: WEEKDAY_LABELS[weekday].slice(0, 3),
+  }));
+  if (!days.length) return { weeks: [], weekdays };
+
+  const weeks = [];
+  let week = null;
+  let previousColumn = null;
+  let lastMonth = null;
+
+  for (const day of days) {
+    const column = (Number(day.weekday) + 6) % 7;
+    // The series is dense and chronological, so a column that does not move
+    // forward starts the next week.
+    if (!week || column <= previousColumn) {
+      week = { key: `week-${weeks.length}`, label: '', days: new Array(DAYS_PER_WEEK).fill(null) };
+      weeks.push(week);
+    }
+    week.days[column] = day;
+    previousColumn = column;
+    if (day.month !== lastMonth) {
+      week.label = MONTH_LABELS[(Number(day.month) || 1) - 1] || '';
+      lastMonth = day.month;
+    }
+  }
+
+  return { weeks, weekdays };
+}
+
 export function bucketHours(listens) {
   const counts = new Array(HOURS_PER_DAY).fill(0);
   for (const listen of listens) {

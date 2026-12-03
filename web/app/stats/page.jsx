@@ -10,6 +10,7 @@ import Tooltip from '../../components/Tooltip';
 import { getRunId } from '../../lib/runs.js';
 import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
 import {
+  buildHeatmapWeeks,
   buildShareSegments,
   buildStatsView,
   buildTreemap,
@@ -427,28 +428,49 @@ function TreemapBody({ rows, title, limit = 8, expanded = false, total, otherLab
   );
 }
 
-function HeatmapBody({ perDay, weekStart, label, expanded = false }) {
+function HeatmapBody({ perDay, label, expanded = false }) {
   const playedDays = perDay.filter((day) => day.count > 0);
+  const { weeks, weekdays } = buildHeatmapWeeks(perDay);
 
   return (
     <>
-      <div className={styles.heatmap} role="img" aria-label={label}>
-        <div className={styles.heatmapWeekdays} aria-hidden="true">
-          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
-            <span key={`${day}-${index}`}>{day}</span>
-          ))}
+      <div
+        className={styles.heatmap}
+        role="img"
+        aria-label={label}
+        style={{ '--heatmap-weeks': String(Math.max(1, weeks.length)) }}
+      >
+        <div className={styles.heatmapMonthRow} aria-hidden="true">
+          <span />
+          <div className={styles.heatmapMonths}>
+            {weeks.map((week) => (
+              <span key={week.key} className={styles.heatmapMonth}>
+                {week.label}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className={styles.heatmapGrid} aria-hidden="true">
-          {Array.from({ length: weekStart }, (_, index) => (
-            <span key={`offset-${index}`} className={styles.heatCellEmpty} />
-          ))}
-          {perDay.map((day) => (
-            <span
-              key={day.date}
-              className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
-              title={`${day.date} · ${numberFormatter.format(day.count)} ${day.count === 1 ? 'play' : 'plays'}`}
-            />
-          ))}
+        <div className={styles.heatmapBody} aria-hidden="true">
+          <div className={styles.heatmapWeekdays}>
+            {weekdays.map((day) => (
+              <span key={day.weekday}>{day.short.slice(0, 1)}</span>
+            ))}
+          </div>
+          <div className={styles.heatmapGrid}>
+            {weeks.map((week) =>
+              week.days.map((day, index) =>
+                day ? (
+                  <span
+                    key={`${week.key}-${day.date}`}
+                    className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
+                    title={`${day.date} · ${numberFormatter.format(day.count)} ${day.count === 1 ? 'play' : 'plays'}`}
+                  />
+                ) : (
+                  <span key={`${week.key}-empty-${index}`} className={styles.heatCellEmpty} />
+                )
+              )
+            )}
+          </div>
         </div>
       </div>
       <div className={styles.legend} aria-hidden="true">
@@ -1469,7 +1491,6 @@ function StatisticsBody({
 }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
-  const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
   const heatmapLabel = stats.range.busiestDay
     ? `Calendar heatmap of plays per day. Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays.`
     : 'Calendar heatmap of plays per day.';
@@ -1684,7 +1705,6 @@ function StatisticsBody({
                 <div className={styles.zoomLarge}>
                   <HeatmapBody
                     perDay={stats.perDay}
-                    weekStart={weekStart}
                     label={heatmapLabel}
                     expanded
                   />
@@ -1692,7 +1712,7 @@ function StatisticsBody({
               }
             />
           </CardCaption>
-          <HeatmapBody perDay={stats.perDay} weekStart={weekStart} label={heatmapLabel} />
+          <HeatmapBody perDay={stats.perDay} label={heatmapLabel} />
         </figure>
 
         <figure className={`${styles.card} ${styles.cumulativeCard}`}>

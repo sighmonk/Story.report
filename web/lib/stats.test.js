@@ -8,6 +8,7 @@ import {
   buildComparison,
   buildCumulative,
   buildGenreEvolution,
+  buildHeatmapWeeks,
   buildPerDay,
   buildShareSegments,
   buildStatsView,
@@ -219,6 +220,50 @@ describe('buildPerDay', () => {
 
   it('is empty without a usable range', () => {
     assert.deepEqual(buildPerDay(null, null, [listen(localTime(2026, 2, 3))]), []);
+  });
+});
+
+describe('buildHeatmapWeeks', () => {
+  it('draws one column per Monday-first week and pads the edges', () => {
+    // 1 February 2026 is a Sunday and 28 February is a Saturday.
+    const days = buildPerDay(FEBRUARY_FROM * 1000, FEBRUARY_TO * 1000, []);
+    const { weeks, weekdays } = buildHeatmapWeeks(days);
+
+    assert.equal(weeks.length, 5);
+    assert.deepEqual(
+      weekdays.map((day) => day.label),
+      ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+    );
+    assert.ok(weeks[0].days.slice(0, 6).every((day) => day === null));
+    assert.equal(weeks[0].days[6].date, '2026-02-01');
+    assert.equal(weeks.at(-1).days.filter(Boolean).length, 6);
+
+    for (const week of weeks) {
+      week.days.forEach((day, index) => {
+        if (day) assert.equal((day.weekday + 6) % 7, index);
+      });
+    }
+    assert.equal(
+      weeks.reduce((sum, week) => sum + week.days.filter(Boolean).length, 0),
+      28
+    );
+  });
+
+  it('labels the week that starts a new month', () => {
+    const from = Math.floor(new Date(2026, 1, 1, 0, 0, 0).getTime() / 1000);
+    const to = Math.floor(new Date(2026, 2, 31, 23, 59, 59).getTime() / 1000);
+    const { weeks } = buildHeatmapWeeks(buildPerDay(from * 1000, to * 1000, []));
+
+    assert.deepEqual(weeks.map((week) => week.label).filter(Boolean), ['Feb', 'Mar']);
+    assert.ok(
+      weeks.find((week) => week.label === 'Mar')?.days.some((day) => day?.date === '2026-03-01')
+    );
+  });
+
+  it('handles an empty series', () => {
+    assert.deepEqual(buildHeatmapWeeks([]).weeks, []);
+    assert.equal(buildHeatmapWeeks([]).weekdays.length, 7);
+    assert.deepEqual(buildHeatmapWeeks(null).weeks, []);
   });
 });
 
