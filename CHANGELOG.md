@@ -45,7 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the previous-year comparison. CSV tables, SVG charts, a client-side SVG→PNG
   download and a copy-link action are served by `/api/stats-export` from the
   run-scoped cache (falling back to `report.json` for the monthly view). Cold
-  year fetches show progress; cached periods answer from disk with no network.
+  year fetches show an elapsed clock and honest stage hints; cached periods
+  answer from disk with no network.
 - **An interactive artwork-colour demo on the landing page.** Three synthetic
   `mixtape.fm` months (5- and 8-artist mosaics, different font pairings and
   backgrounds) are each rendered in three accent variants by

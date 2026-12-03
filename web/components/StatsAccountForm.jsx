@@ -7,6 +7,7 @@ import ImportNote from './ImportNote';
 import Turnstile from './Turnstile';
 import ForgetAccountButton from './ForgetAccountButton';
 import { forgetAccount, migrateLegacyAccount, saveAccount } from '../lib/account';
+import { fetchStage, formatElapsed } from '../lib/fetch-progress';
 import { readJsonResponse } from '../lib/http-json';
 import styles from './StatsAccountForm.module.css';
 
@@ -36,6 +37,7 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
   const [showApiKey, setShowApiKey] = useState(false);
   const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
   const [status, setStatus] = useState(null);
   const [retryAfter, setRetryAfter] = useState(null);
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -67,6 +69,16 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
     setHasRememberedAccount(false);
     setStatus(null);
   }
+
+  // A cold year can take a minute; a ticking clock is the difference between
+  // "still working" and "the page is broken".
+  useEffect(() => {
+    if (!busy) return undefined;
+    const startedAt = Date.now();
+    setElapsedMs(0);
+    const id = setInterval(() => setElapsedMs(Date.now() - startedAt), 500);
+    return () => clearInterval(id);
+  }, [busy]);
 
   async function submit(event) {
     event.preventDefault();
@@ -203,9 +215,12 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
           className={`${styles.status}${status.tone === 'error' ? ` ${styles.statusError}` : ''}${status.tone === 'success' ? ` ${styles.statusSuccess}` : ''}`}
         >
           {status.text}
+          {busy ? ` · ${formatElapsed(elapsedMs)}` : ''}
           {retryAfter ? ` Try again in about ${retryAfter}s.` : ''}
         </p>
       )}
+
+      {busy && <p className={styles.hint}>{fetchStage(elapsedMs)}</p>}
 
       <p className={styles.note}>
         The fetch uses your own account and runs on this server. It is cached for a few hours, so
