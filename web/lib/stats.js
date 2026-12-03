@@ -343,15 +343,19 @@ function rank(items, totalPlays, limit = TOP_ITEM_LIMIT) {
     }));
 }
 
-export function buildTags(topTags, limit = 24) {
-  const entries = (Array.isArray(topTags) ? topTags : [])
-    .map((tag) => ({ name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
+/** Heaviest tag first; ties stay alphabetical so the list is stable. */
+export function sortTags(tags) {
+  return (Array.isArray(tags) ? tags : [])
+    .map((tag) => ({ ...tag, name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
     .filter((tag) => tag.name && tag.count > 0)
     .sort(
       (left, right) =>
         right.count - left.count || left.name.localeCompare(right.name, 'en')
-    )
-    .slice(0, limit);
+    );
+}
+
+export function buildTags(topTags, limit = 24) {
+  const entries = sortTags(topTags).slice(0, limit);
 
   const peak = entries.reduce((max, tag) => Math.max(max, tag.count), 0);
   // Plain rank order: the page lists the tags top-down, heaviest first.

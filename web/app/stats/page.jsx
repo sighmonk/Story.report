@@ -15,6 +15,7 @@ import {
   buildTreemap,
   formatListeningTime,
   formatPercent,
+  sortTags,
 } from '../../lib/stats.js';
 import {
   defaultRange,
@@ -1496,34 +1497,39 @@ function StatisticsBody({
   const tagNote = 'weighted by the playcount of the artists they describe';
   const albumNote = 'weighted by how often you played each release';
   const trackNote = 'weighted by how often you played each recording';
-  const tagRows = stats.tags.map((tag, index) => (
-    <Tooltip
-      key={tag.name}
-      label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(tag.weight)} of the top tag`}
-    >
-      <li className={styles.tagRankRow}>
-        <span className={styles.tagRankNumber} aria-hidden="true">
-          {index + 1}
-        </span>
-        <a
-          className={`${styles.tagRankName} ${styles.tagLink}`}
-          href={tagUrl(tag.name)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${tag.name} on MusicBrainz`}
-        >
-          {tag.name}
-        </a>
-        <span className={styles.tagRankTrack} aria-hidden="true">
-          <span
-            className={styles.tagRankFill}
-            style={{ width: `${Math.round(tag.weight * 100)}%` }}
-          />
-        </span>
-        <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
-      </li>
-    </Tooltip>
-  ));
+  const sortedTags = sortTags(stats.tags);
+  const tagPeak = sortedTags.reduce((max, tag) => Math.max(max, tag.count), 0);
+  const tagRows = sortedTags.map((tag, index) => {
+    const weight = Number.isFinite(tag.weight) ? tag.weight : tagPeak ? tag.count / tagPeak : 0;
+    return (
+      <Tooltip
+        key={tag.name}
+        label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(weight)} of the top tag`}
+      >
+        <li className={styles.tagRankRow}>
+          <span className={styles.tagRankNumber} aria-hidden="true">
+            {index + 1}
+          </span>
+          <a
+            className={`${styles.tagRankName} ${styles.tagLink}`}
+            href={tagUrl(tag.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${tag.name} on MusicBrainz`}
+          >
+            {tag.name}
+          </a>
+          <span className={styles.tagRankTrack} aria-hidden="true">
+            <span
+              className={styles.tagRankFill}
+              style={{ width: `${Math.round(weight * 100)}%` }}
+            />
+          </span>
+          <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
+        </li>
+      </Tooltip>
+    );
+  });
 
   return (
     <>

@@ -25,6 +25,7 @@ import {
   formatPercent,
   hourWeekdayMatrix,
   monthlyBuckets,
+  sortTags,
   yearMonthSeries,
 } from './stats.js';
 
@@ -436,6 +437,36 @@ describe('buildTags', () => {
         [0.5, 'idm'],
       ]
     );
+  });
+});
+
+describe('sortTags', () => {
+  it('orders the heaviest tag first even when the stored list is unsorted', () => {
+    const stored = [
+      { name: 'pop', count: 449, weight: 1 },
+      { name: 'hip hop', count: 1249, weight: 1 },
+      { name: 'acid jazz', count: 873, weight: 1 },
+    ];
+
+    assert.deepEqual(
+      sortTags(stored).map((tag) => tag.name),
+      ['hip hop', 'acid jazz', 'pop']
+    );
+    assert.equal(stored[0].name, 'pop', 'the input list is not mutated');
+  });
+
+  it('breaks ties alphabetically and drops empty or count-less tags', () => {
+    assert.deepEqual(
+      sortTags([
+        { name: 'zeta', count: 5 },
+        { name: 'alpha', count: 5 },
+        { name: 'broken', count: 0 },
+        { name: '  ', count: 9 },
+        null,
+      ]).map((tag) => tag.name),
+      ['alpha', 'zeta']
+    );
+    assert.deepEqual(sortTags(null), []);
   });
 });
 
