@@ -372,6 +372,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tag cloud spans the full content width again.** The spiral was drawn
+  with a 14–40pt range inside the fixed 160pt block, which bunched the words
+  into an oval in the middle of the page. `generateTagCloud()` restores the
+  original 24–72pt range, so the words spread edge to edge like the first README
+  screenshot while every requested tag still fits.
 - **Month labels sit under their bars on the wrapped months slide.** The bars,
   counts and month names were three separate grids with `auto` columns, so each
   column took the width of its own content and the labels drifted away from the

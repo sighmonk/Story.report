@@ -147,7 +147,9 @@ charts.
 The monthly and wrapped reports draw their tag cloud with primaviz 0.12.1's
 `word-cloud` (`@preview/primaviz`): a spiral placement where the heaviest tags
 are largest and in the accent colour, lighter ones fading toward the background,
-and the whole cloud shrinks until every requested tag fits. The block is pinned
+and the whole cloud shrinks until every requested tag fits. The 24–72pt type
+range stretches the spiral across the full content width instead of bunching the
+words into an oval around the middle. The block is pinned
 to a fixed height and wrapped in a Typst `block(height: …, clip: true)`, so the
 chart can never grow past the space the page has left: without that wrapper a
 report with more than about ten tags pushed the cloud onto a second page, which

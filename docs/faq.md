@@ -209,9 +209,9 @@ The catalog includes Roboto, Open Sans, Montserrat, Poppins, Inter, Playfair Dis
 In the web UI, open **Color Presets from Image** and click `Top Artist`, `Top Album`, or `Top Track`. The report downsamples the artwork, runs median-cut quantization to build a palette, then proposes two colors: a **background** (dominant color, darkened when dark) and an **accent** (most vibrant color distinct from the background). The accent is then adjusted (lightened on dark backgrounds, darkened on light ones) until it reaches a **WCAG AA contrast ratio of at least 4.5:1** against the background, so accent-colored text stays clearly readable. Both colors are applied to the form and the report regenerates automatically.
 
 ### What are the tag cloud sizes?
-Tags are displayed with primaviz' `word-cloud`: a spiral cloud that spans the
-full width of the page. The most played genre is drawn at up to **40pt**, the
-least played at **14pt** (both shrink further as you ask for more words so every
+Tags are displayed with primaviz' `word-cloud`: a spiral cloud laid out across
+the full width of the page. The most played genre is drawn at up to **72pt**, the
+least played at **24pt** (both shrink further as you ask for more words so every
 tag still fits the fixed-height area), in shades of your accent colour: brighter
 and bolder for the bigger genres, deeper and dimmer for the smaller ones.
 
