@@ -70,6 +70,12 @@ The registry ships two providers:
   - tag fallback: when MusicBrainz and Apple both yield nothing, Deezer genres
     fill the word cloud — `/search/artist` → `/artist/{id}/albums` → `genre_id`
     mapped through the cached `/genre` list;
+  - album and track tags: `/stats` asks for the tags of the top five releases and
+    recordings of the range with `/ws/2/release/{mbid}?inc=tags` and
+    `/ws/2/recording/{mbid}?inc=tags`. The MBID comes from the listens themselves
+    (an entity without one is skipped, never searched for), the answer is cached
+    for 30 days, and the ranking is recomputed from the cached tags with the same
+    `combineTagWeights` weighting as the artists;
   - with no tag data at all the word cloud section is hidden rather than showing
     a placeholder;
   - `duration_ms` is optional and only used when the submitting client sent it.
@@ -243,6 +249,14 @@ dense heatmap and hour-by-weekday cells carry a `<title>` instead, because one
 client component per cell would cost more than it explains. The header and the
 footer repeat the landing page navigation (`Home`, `Create report`, `Yearly
 wrapped`), so `/stats` is not a dead end.
+
+**Album genres and track tags.** The stats route also asks the adapter for the
+tags of the range's top five releases and recordings (`getAlbumTags` /
+`getTrackTags`), keeps genres for the album ranking and every non-noise tag for
+the tracks, and combines them with `combineTagWeights` so a tag recurring across
+the top items outweighs a stray one. A source without the methods (Last.fm), a
+failed lookup or an entity without an MBID leaves just the artist ranking — the
+two extra cards simply do not render.
 
 **Artist map and listening coherence.** `/api/stats` already resolves per-artist genres
 (`source.getArtistTags`) for the genre-evolution table; the same tags feed

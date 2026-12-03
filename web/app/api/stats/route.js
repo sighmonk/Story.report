@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 
 import { aggregateListeningData } from '../../../../lib/aggregate.js';
 import { analyseArtists } from '../../../../lib/artist-similarity.js';
+import { isGenreTag } from '../../../../lib/sources/genres.js';
+import { combineTagWeights } from '../../../../lib/sources/tag-weights.js';
 import { buildWrapped } from '../../../../lib/wrapped.js';
 import { createSource } from '../../../../lib/sources/index.js';
 import { readJsonBody, validateAccountInput } from '../../../lib/limits';
@@ -62,6 +64,8 @@ function publicEntry(entry, cached) {
     newArtists: entry.newArtists || [],
     artistMap: entry.artistMap || null,
     coherence: entry.coherence || null,
+    albumTags: entry.albumTags || [],
+    trackTags: entry.trackTags || [],
     truncated: entry.truncated === true,
   };
 }
@@ -76,6 +80,22 @@ async function readSource({ sourceId, username, apiKey }) {
     apiKey,
     cacheDir: path.join(repoRoot(), '.cache'),
   });
+}
+
+// Release and recording tags need the MusicBrainz id, which the aggregate does
+// not keep; the listens of the range carry it.
+function withMbids(items, listens, keyField, mbidField) {
+  const byKey = new Map();
+  for (const listen of listens) {
+    const mbid = listen?.[mbidField];
+    if (mbid && !byKey.has(listen[keyField])) byKey.set(listen[keyField], mbid);
+  }
+  return (items || []).map((item) => ({ ...item, mbid: byKey.get(item.key) || null }));
+}
+
+function rankEntityTags(entries, { genresOnly = false } = {}) {
+  const ranked = combineTagWeights(entries, null, 40);
+  return (genresOnly ? ranked.filter((tag) => isGenreTag(tag.name)) : ranked).slice(0, 12);
 }
 
 async function fetchRange({ source, sourceId, username, range, kind, includeTags = true }) {
@@ -94,6 +114,19 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     includeTags && listens.length && source.getArtistTags
       ? await source.getArtistTags(aggregate.topArtists)
       : [];
+  // Album genres and track tags come from the same MusicBrainz pool, bounded
+  // and cached by the adapter. They are optional: a source without the methods,
+  // a failed lookup or an entity without an MBID only drops that ranking.
+  const albumTagEntries =
+    includeTags && source.getAlbumTags
+      ? await source.getAlbumTags(withMbids(aggregate.topAlbums, listens, 'albumKey', 'albumMbid'))
+      : [];
+  const trackTagEntries =
+    includeTags && source.getTrackTags
+      ? await source.getTrackTags(withMbids(aggregate.topTracks, listens, 'trackKey', 'trackMbid'))
+      : [];
+  const albumTags = rankEntityTags(albumTagEntries, { genresOnly: true });
+  const trackTags = rankEntityTags(trackTagEntries);
   // The map and the coherence numbers are derived here, once per fetch, from
   // the per-artist genres and the range's own listens, then cached with the
   // entry. The view model stays I/O-free.
@@ -128,7 +161,19 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     year.monthly = yearMonthSeries(Number(range.from.slice(0, 4)), monthlyBuckets(listens));
   }
 
-  return { listens, aggregate, topTags, artistTags, stats, year, generatedAt, truncated, analysis };
+  return {
+    listens,
+    aggregate,
+    topTags,
+    artistTags,
+    albumTags,
+    trackTags,
+    stats,
+    year,
+    generatedAt,
+    truncated,
+    analysis,
+  };
 }
 
 async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true }) {
@@ -178,6 +223,8 @@ async function buildStatsEntry({ sourceId, username, apiKey, range, compare = tr
     newArtists,
     artistMap: current.analysis.map,
     coherence: current.analysis.coherence,
+    albumTags: current.albumTags,
+    trackTags: current.trackTags,
     truncated: current.truncated,
   };
 }
