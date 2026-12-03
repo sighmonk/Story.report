@@ -639,6 +639,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
       key: String(row?.key ?? row?.name ?? ''),
       label: String(row?.name ?? ''),
       value: Number(row?.playcount) || 0,
+      artwork: String(row?.artworkUrl ?? '') || null,
     }))
     .filter((row) => row.label && row.value > 0)
     .slice(0, Math.max(1, limit));
@@ -676,6 +677,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           key: item.key,
           label: item.label,
           value: item.value,
+          artwork: item.artwork,
           share: item.value / total,
           x: free.x,
           y,
@@ -695,6 +697,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           key: item.key,
           label: item.label,
           value: item.value,
+          artwork: item.artwork,
           share: item.value / total,
           x,
           y: free.y,

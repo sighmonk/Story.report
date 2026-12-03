@@ -308,13 +308,20 @@ function TreemapChart({ rows, title, note, limit = 8 }) {
         {items.map((item, index) => (
           <span
             key={`${item.key}-${index}`}
-            className={styles.treemapCell}
+            className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}`}
             style={{
               left: `${item.x}%`,
               top: `${item.y}%`,
               width: `${item.w}%`,
               height: `${item.h}%`,
               background: SHARE_COLORS[index % SHARE_COLORS.length],
+              ...(item.artwork
+                ? {
+                    backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.78)), url("${item.artwork}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                : {}),
             }}
           >
             <span className={styles.treemapLabel}>{item.label}</span>

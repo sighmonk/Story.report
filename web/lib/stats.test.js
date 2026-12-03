@@ -135,6 +135,18 @@ describe('buildTreemap', () => {
     assert.ok(items.some((item) => item.w < 99 && item.h < 99));
   });
 
+  it('carries the artwork url of each row for the tile background', () => {
+    const { items } = buildTreemap(
+      [
+        { key: 'a', name: 'A', playcount: 5, artworkUrl: 'assets/a.jpg' },
+        { key: 'b', name: 'B', playcount: 3 },
+      ],
+      { limit: 2 }
+    );
+    assert.equal(items[0].artwork, 'assets/a.jpg');
+    assert.equal(items[1].artwork, null);
+  });
+
   it('limits the rows and handles empty input', () => {
     const { items } = buildTreemap(rows, { limit: 2 });
     assert.deepEqual(items.map((item) => item.key), ['a', 'b']);
