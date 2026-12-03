@@ -11,7 +11,7 @@ import path from 'path';
  * route; this module owns the shared `generated/stats/` directory.
  */
 
-export const STATS_CACHE_VERSION = 2;
+export const STATS_CACHE_VERSION = 3;
 export const DEFAULT_STATS_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const DEFAULT_STATS_CACHE_MAX_FILES = 500;
 

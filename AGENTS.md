@@ -51,6 +51,12 @@ Primary runtime entrypoint:
 - lib/wrapped.js (yearly wrapped aggregates: year range, monthly trend, per-day
   series, busiest day/month, streak, weekday/hour peaks and strips, listening
   time, concentration)
+- lib/wrapped-template.js (pure yearly deck builder; `WRAPPED_SLIDE_COUNT`)
+- lib/wrapped-template.test.js (node:test coverage for the deck template)
+- lib/typst-text.js (shared Typst markup escaping)
+- lib/discovery.js (pure discovery selection plus the optional adapter calls for
+  the `/stats` card and the wrapped slide)
+- lib/discovery.test.js (node:test coverage for the discovery rules)
 - lib/artist-similarity.js (pure artist map for `/stats`: genre vectors, cosine
   similarity, deterministic MDS layout, clusters and listening coherence)
 - lib/artist-similarity.test.js (node:test coverage for the artist map)
@@ -167,6 +173,7 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - npm --prefix web test (node:test unit tests for web/lib helpers)
 - npm run example (renders generated/report.png from bundled sample data)
 - Ensure generated/report.png is created.
+- npm run wrapped:fixture (renders the yearly deck from synthetic data and fails on a page spill)
 - Confirm date range in output matches previous full month.
 
 5. CI/CD
@@ -221,8 +228,15 @@ ListenBrainz (`lib/sources/listenbrainz.js`, default) — no key required:
   broad genre that covers artists MusicBrainz has no data for (top 10 artists,
   cached)
 - Deezer `GET /search/artist`, `GET /genre` and `GET /artist/{id}/albums` for
-  pictures and for the genre fallback when the other two have nothing
+  pictures, discovery albums and for the genre fallback when the other two have
+  nothing
 - Cover Art Archive `GET /release/{mbid}/front-250` for album artwork
+- Discovery suggestions (`/stats` and the wrapped slide), all public, no token,
+  cached and capped to one short attempt: Labs
+  `POST /similar-artists/json` (batched, up to five seed MBIDs),
+  `GET /1/cf/recommendation/user/{user}/recording` (204 means an empty slot),
+  `GET /1/lb-radio/artist/{mbid}?pop_begin=0&pop_end=100` (fallback), and
+  `GET /1/metadata/recording/?recording_mbids=…` for titles and cover art
 
 Last.fm (`lib/sources/lastfm.js`, legacy) — every method below needs a Pro-backed key:
 

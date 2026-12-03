@@ -14,6 +14,7 @@ import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
 import { buildWrappedTypst, WRAPPED_SLIDE_COUNT } from './lib/wrapped-template.js';
 import { escapeTypstMarkup } from './lib/typst-text.js';
+import { buildDiscovery } from './lib/discovery.js';
 
 // Load environment variables
 dotenv.config();
@@ -1179,13 +1180,13 @@ export function buildTemplateData(jsonReport) {
 }
 
 /**
- * Yearly wrapped deck: ten 1080x1920 slides rendered from one year of listens.
+ * Yearly wrapped deck: eleven 1080x1920 slides rendered from one year of listens.
  * The monthly report keeps its own template; this one only draws year figures.
  *
  * The deck version is stored in the cached report.json: a cache written by an
  * older template is ignored (and refetched once) so the new fields always exist.
  */
-const WRAPPED_DECK_VERSION = 4;
+const WRAPPED_DECK_VERSION = 5;
 
 function resolveWrappedYear() {
   const configured = Number.parseInt(process.env.REPORT_YEAR || '', 10);
@@ -1227,7 +1228,7 @@ async function fetchYearData(source, year) {
   }
 
   const listeningData = aggregateListeningData(listens, {
-    topArtistsLimit: 12,
+    topArtistsLimit: 24,
     topAlbumsLimit: 12,
     topTracksLimit: 12,
   });
@@ -1308,6 +1309,23 @@ async function fetchYearData(source, year) {
 
   const totalMs = listens.reduce((sum, listen) => sum + (Number(listen.durationMs) || 0), 0);
 
+  // Suggestions for the deck's discovery slide. ListenBrainz only; the block is
+  // skipped for a source without the optional methods, and every image is
+  // downloaded next to the slides because Typst cannot fetch remote URLs.
+  let discovery = null;
+  try {
+    discovery = await buildDiscovery({ source, aggregate: listeningData, listens });
+  } catch {
+    discovery = null;
+  }
+  const discoverySuggestions = [];
+  for (const [index, suggestion] of (discovery?.suggestions || []).entries()) {
+    const imagePath = suggestion.imageUrl
+      ? await downloadImage([suggestion.imageUrl], `discovery-${suggestion.kind}-${index}`)
+      : null;
+    discoverySuggestions.push({ ...suggestion, imagePath });
+  }
+
   return {
     deckVersion: WRAPPED_DECK_VERSION,
     generatedAt: new Date().toISOString(),
@@ -1321,6 +1339,7 @@ async function fetchYearData(source, year) {
     topArtistsImages,
     albumCovers,
     trackCovers,
+    discovery: discoverySuggestions.length ? { suggestions: discoverySuggestions } : null,
     images: { artistImagePath },
     totalListenMs: totalMs,
   };

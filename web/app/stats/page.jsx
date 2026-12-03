@@ -32,7 +32,7 @@ export const dynamic = 'force-dynamic';
 export const metadata = {
   title: 'Story.report — listening statistics',
   description:
-    'A standalone statistics view for a month, a year or a custom range: plays per day, hour and weekday, genres, top artists, albums and tracks, comparisons and CSV/SVG exports.',
+    'A standalone statistics view for a month, a year or a custom range: plays per day, hour and weekday, genres, top artists, albums and tracks, comparisons, discovery suggestions and CSV/SVG exports.',
 };
 
 const numberFormatter = new Intl.NumberFormat('en-GB');
@@ -1079,6 +1079,85 @@ function FetchNotice({ notice, range, cachedRange, meta }) {
   );
 }
 
+const DISCOVERY_KINDS = { artist: 'Artist', album: 'Album', track: 'Track' };
+
+// Honest suggestions: these come from ListenBrainz similarity and
+// collaborative-filtering data, never from the range's own plays.
+function DiscoverySection({ discovery }) {
+  const suggestions = Array.isArray(discovery?.suggestions)
+    ? discovery.suggestions.filter((suggestion) => suggestion?.name)
+    : [];
+  if (!suggestions.length) return null;
+
+  return (
+    <section className={styles.card} aria-labelledby="discovery-heading">
+      <h2 id="discovery-heading" className={styles.cardTitle}>
+        Beyond your rotation
+      </h2>
+      <p className={styles.cardNote}>
+        Suggestions from ListenBrainz similarity and collaborative-filtering data — not plays in
+        this range.
+      </p>
+      <ul className={styles.discoveryGrid}>
+        {suggestions.map((suggestion) => {
+          const links = entityLinks(suggestion.kind, {
+            name: suggestion.name,
+            artist: suggestion.artist,
+            mbid: suggestion.mbid,
+            deezerId: suggestion.deezerId,
+          });
+          const meta = [
+            suggestion.artist && suggestion.artist !== suggestion.name ? suggestion.artist : null,
+            suggestion.year || suggestion.release,
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <li key={`${suggestion.kind}-${suggestion.name}`} className={styles.discoveryTile}>
+              {suggestion.imageUrl ? (
+                <img
+                  className={styles.discoveryArt}
+                  src={suggestion.imageUrl}
+                  alt=""
+                  loading="lazy"
+                />
+              ) : (
+                <div
+                  className={`${styles.discoveryArt} ${styles.discoveryArtFallback}`}
+                  aria-hidden="true"
+                >
+                  {suggestion.name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+              <p className={styles.discoveryKind}>
+                {DISCOVERY_KINDS[suggestion.kind] || 'Suggestion'}
+              </p>
+              <p className={styles.discoveryName}>{suggestion.name}</p>
+              {meta ? <p className={styles.discoveryMeta}>{meta}</p> : null}
+              <p className={styles.discoveryReason}>{suggestion.reason}</p>
+              {links.length ? (
+                <p className={styles.discoveryLinks}>
+                  {links.map((link) => (
+                    <a
+                      key={link.service}
+                      className={styles.footerLink}
+                      href={link.href}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {link.label}
+                    </a>
+                  ))}
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
 function ComparisonSection({ comparison }) {
   if (!comparison) return null;
   return (
@@ -1364,6 +1443,7 @@ export default async function StatisticsPage({ searchParams }) {
             coherence={statsEntry?.coherence || null}
             albumTags={statsEntry?.albumTags || []}
             trackTags={statsEntry?.trackTags || []}
+            discovery={statsEntry?.discovery || null}
           />
         </>
       )}
@@ -1382,6 +1462,7 @@ function StatisticsBody({
   coherence,
   albumTags = [],
   trackTags = [],
+  discovery = null,
 }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
@@ -1539,6 +1620,8 @@ function StatisticsBody({
           busiestWeek={stats.busiestWeek}
         />
       ) : null}
+
+      <DiscoverySection discovery={discovery} />
 
       <ComparisonSection comparison={comparison} />
 

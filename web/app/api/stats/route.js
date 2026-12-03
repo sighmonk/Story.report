@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 
 import { aggregateListeningData } from '../../../../lib/aggregate.js';
 import { analyseArtists } from '../../../../lib/artist-similarity.js';
+import { buildDiscovery } from '../../../../lib/discovery.js';
 import { isGenreTag } from '../../../../lib/sources/genres.js';
 import { combineTagWeights } from '../../../../lib/sources/tag-weights.js';
 import { buildWrapped } from '../../../../lib/wrapped.js';
@@ -66,6 +67,7 @@ function publicEntry(entry, cached) {
     coherence: entry.coherence || null,
     albumTags: entry.albumTags || [],
     trackTags: entry.trackTags || [],
+    discovery: entry.discovery || null,
     truncated: entry.truncated === true,
   };
 }
@@ -98,7 +100,15 @@ function rankEntityTags(entries, { genresOnly = false } = {}) {
   return (genresOnly ? ranked.filter((tag) => isGenreTag(tag.name)) : ranked).slice(0, 12);
 }
 
-async function fetchRange({ source, sourceId, username, range, kind, includeTags = true }) {
+async function fetchRange({
+  source,
+  sourceId,
+  username,
+  range,
+  kind,
+  includeTags = true,
+  includeDiscovery = false,
+}) {
   const listens = await source.getListens({
     from: toSeconds(range.from),
     to: toSeconds(range.to),
@@ -161,6 +171,18 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     year.monthly = yearMonthSeries(Number(range.from.slice(0, 4)), monthlyBuckets(listens));
   }
 
+  // Suggestions are metadata, never plays: they are built for the current range
+  // only, every slot fails soft, and a source without the optional methods hides
+  // the whole block (Last.fm).
+  let discovery = null;
+  if (includeDiscovery && listens.length) {
+    try {
+      discovery = await buildDiscovery({ source, aggregate, listens });
+    } catch (error) {
+      logEvent('warn', 'stats.discovery_failed', { source: sourceId, status: error?.status || 0 });
+    }
+  }
+
   return {
     listens,
     aggregate,
@@ -170,6 +192,7 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     trackTags,
     stats,
     year,
+    discovery,
     generatedAt,
     truncated,
     analysis,
@@ -178,7 +201,14 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
 
 async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true }) {
   const source = await readSource({ sourceId, username, apiKey });
-  const current = await fetchRange({ source, sourceId, username, range, kind: range.kind });
+  const current = await fetchRange({
+    source,
+    sourceId,
+    username,
+    range,
+    kind: range.kind,
+    includeDiscovery: true,
+  });
 
   let previous = null;
   if (compare) {
@@ -225,6 +255,7 @@ async function buildStatsEntry({ sourceId, username, apiKey, range, compare = tr
     coherence: current.analysis.coherence,
     albumTags: current.albumTags,
     trackTags: current.trackTags,
+    discovery: current.discovery,
     truncated: current.truncated,
   };
 }

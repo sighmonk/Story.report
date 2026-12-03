@@ -31,6 +31,10 @@ const ARTISTS = [
   ['Portishead', 'Dummy', ['Roads', 'Sour Times', 'Glory Box']],
   ['Burial', 'Untrue', ['Archangel', 'Near Dark', 'Etched Headplate']],
   ['Four Tet', 'There Is Love in You', ['Angel Echoes', 'Love Cry', 'Sing']],
+  ['A Tribe Called Quest', 'The Low End Theory', ['Excursions', 'Check the Rhime', 'Verses from the Abstract']],
+  ['Jamiroquai', 'Travelling Without Moving', ['Virtual Insanity', 'Cosmic Girl', 'Alright']],
+  ['Sade', 'Love Deluxe', ['No Ordinary Love', 'Kiss of Life', 'Cherish the Day']],
+  ['Nujabes', 'Modal Soul', ['Feather', 'Luv(sic) Part 3', 'Ordinary Joe']],
 ];
 
 function fixtureListens() {
@@ -90,7 +94,17 @@ function main() {
   const summary = buildWrapped({ year: YEAR, listens, aggregate, topTags });
 
   const typst = buildWrappedTypst(
-    { summary, userInfo: { username: 'fixture listener' } },
+    {
+      summary,
+      userInfo: { username: 'fixture listener' },
+      discovery: {
+        suggestions: [
+          { kind: 'artist', name: 'Nirvana', reason: 'Similar to Autechre' },
+          { kind: 'album', name: 'Bleach', artist: 'Nirvana', year: 1989, reason: 'From Nirvana' },
+          { kind: 'track', name: 'Lithium', artist: 'Nirvana', reason: 'Recommended for you' },
+        ],
+      },
+    },
     {
       fontSpec: '"Inter"',
       secondarySpec: '"Inter"',
