@@ -173,6 +173,9 @@ The report covers the previous full calendar month by default. Click a month til
 ### What do the "How connected" numbers mean?
 They describe how the range flows from one artist to the next, using only neighbouring plays by different artists inside the range. **Transition similarity** is how alike consecutive artists are on average, **stays in a cluster** is the share of those jumps that stay inside one cluster of the artist map, **dominant genre** is the biggest share of your play-weighted tags, and **genre spread** is their Shannon entropy in bits. They describe the listening you actually did — not a recommendation or a score.
 
+### How do I report a bug or suggest a feature?
+Use **Report a bug** in the footer — the landing page, the generator, the statistics page, the yearly wrapped deck and the legal pages all carry it. It opens the GitHub issue chooser, so a bug report starts from the bug template and a feature request from the feature one. Security problems belong in the private advisory link the chooser shows, not in a public issue.
+
 ## Customization
 
 ### Which modules can I disable?

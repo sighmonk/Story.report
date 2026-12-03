@@ -345,6 +345,9 @@ export default function Home() {
             <a href="https://github.com/sighmonk/Story.report/blob/main/LICENSE">MIT License</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
+            <a href="https://github.com/sighmonk/Story.report/issues/new/choose">
+              Report a bug
+            </a>
           </nav>
           <p className="footer-note">
             Data comes from ListenBrainz and MusicBrainz, or from the Last.fm API when the
