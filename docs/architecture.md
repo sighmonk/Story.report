@@ -465,6 +465,15 @@ text and the intent URL and is covered by `npm --prefix web test`. Below the
 share row, once a report exists, a **Statistics** link opens `/stats` in the same
 tab.
 
+Interactive hints (source, advanced range, reset, share actions, retry) use the
+shared `web/components/Tooltip.jsx` layer, not the browser's `title` tooltip:
+the component clones its trigger, adds `aria-describedby`/`role="tooltip"`, and
+positions a portal with `@floating-ui/dom` (`offset`, `flip`, `shift`, `size`).
+It opens on hover, keyboard focus and touch long-press, closes on Escape or a
+pointer down outside, and only fades under `prefers-reduced-motion`. Static
+counts that are already visible in text (the `/stats` heatmap day list and tag
+counts) keep no tooltip at all.
+
 The rendered PNG is fetched into a ref right after a successful render so both
 file-sharing actions (**Share** and **Instagram Story**) can call
 `navigator.share()` synchronously inside the click gesture — iOS Safari rejects

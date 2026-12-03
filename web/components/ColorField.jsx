@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { HexColorPicker } from 'react-colorful';
 
+import Tooltip from './Tooltip';
+
 // Hex colours only: the API validates `#rrggbb`, so the field never forwards a
 // half-typed value or a named colour.
 const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
@@ -69,20 +71,21 @@ export default function ColorField({ label, value, onChange }) {
         {label}
       </span>
       <div className="colour-field-row">
-        <button
-          type="button"
-          ref={triggerRef}
-          className="colour-swatch"
-          style={{
-            background: value,
-            boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)',
-          }}
-          onClick={() => setOpen((current) => !current)}
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
-          aria-label={`${label}: ${value}. Open colour picker`}
-          title="Open colour picker"
-        />
+        <Tooltip label="Open colour picker">
+          <button
+            type="button"
+            ref={triggerRef}
+            className="colour-swatch"
+            style={{
+              background: value,
+              boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.14)',
+            }}
+            onClick={() => setOpen((current) => !current)}
+            aria-expanded={open}
+            aria-controls={open ? panelId : undefined}
+            aria-label={`${label}: ${value}. Open colour picker`}
+          />
+        </Tooltip>
         <input
           type="text"
           value={draft}

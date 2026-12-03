@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
 import ColorField from './ColorField';
 import MonthPicker from './MonthPicker';
+import Tooltip from './Tooltip';
 import { lastMonths, monthsToRange, rangeToMonths, toggleMonthInMultiSelect, toggleMonthSelection } from '../lib/months';
 import { LAYOUT_LIMITS, clearLayout, readLayout, saveLayout } from '../lib/layout';
 import { dataSignature } from '../lib/generate';
@@ -1446,20 +1447,20 @@ export default function Generator({ cachedMonths = [] }) {
               {SOURCE_OPTIONS.map((option) => {
                 const active = source === option.id;
                 return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() => setSource(option.id)}
-                    style={{
-                      ...presetButtonStyle,
-                      background: active ? '#e8d5a3' : '#2a2a2a',
-                      color: active ? '#0a0a0a' : '#ddd',
-                      border: `1px solid ${active ? '#e8d5a3' : '#333'}`,
-                    }}
-                    title={option.hint}
-                  >
-                    {option.label}
-                  </button>
+                  <Tooltip key={option.id} label={option.hint}>
+                    <button
+                      type="button"
+                      onClick={() => setSource(option.id)}
+                      style={{
+                        ...presetButtonStyle,
+                        background: active ? '#e8d5a3' : '#2a2a2a',
+                        color: active ? '#0a0a0a' : '#ddd',
+                        border: `1px solid ${active ? '#e8d5a3' : '#333'}`,
+                      }}
+                    >
+                      {option.label}
+                    </button>
+                  </Tooltip>
                 );
               })}
             </div>
@@ -1510,28 +1511,29 @@ export default function Generator({ cachedMonths = [] }) {
                     aria-label="API Key"
                     enterKeyHint="go"
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowApiKey((v) => !v)}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '10px 12px',
-                      borderRadius: '6px',
-                      border: '1px solid #333',
-                      background: '#2a2a2a',
-                      color: '#aaa',
-                      cursor: 'pointer',
-                      fontSize: '14px',
-                      fontWeight: '600',
-                    }}
-                    title={showApiKey ? 'Hide key' : 'Show key'}
-                    aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
-                    aria-pressed={showApiKey}
-                  >
-                    {showApiKey ? <EyeOff /> : <Eye />}
-                  </button>
+                  <Tooltip label={showApiKey ? 'Hide key' : 'Show key'}>
+                    <button
+                      type="button"
+                      onClick={() => setShowApiKey((v) => !v)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        padding: '10px 12px',
+                        borderRadius: '6px',
+                        border: '1px solid #333',
+                        background: '#2a2a2a',
+                        color: '#aaa',
+                        cursor: 'pointer',
+                        fontSize: '14px',
+                        fontWeight: '600',
+                      }}
+                      aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
+                      aria-pressed={showApiKey}
+                    >
+                      {showApiKey ? <EyeOff /> : <Eye />}
+                    </button>
+                  </Tooltip>
                 </div>
               </label>
             )}
@@ -1645,16 +1647,17 @@ export default function Generator({ cachedMonths = [] }) {
             )}
             {canDownloadFonts ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={fetchGoogleFonts}
-                  style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
-                  disabled={fontFetching}
-                  title="Optional: bundles the Google Fonts into fonts/ on this server. Not needed when the deployment already ships them (Docker does)."
-                >
-                  {fontFetching ? <Spinner /> : <Download />}
-                  {fontFetching ? 'Downloading…' : 'Download Google Fonts'}
-                </button>
+                <Tooltip label="Optional: bundles the Google Fonts into fonts/ on this server. Not needed when the deployment already ships them (Docker does).">
+                  <button
+                    type="button"
+                    onClick={fetchGoogleFonts}
+                    style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
+                    disabled={fontFetching}
+                  >
+                    {fontFetching ? <Spinner /> : <Download />}
+                    {fontFetching ? 'Downloading…' : 'Download Google Fonts'}
+                  </button>
+                </Tooltip>
                 <StatusLine
                   message={fontFetchStatus}
                   style={{ fontSize: '12px', fontWeight: '400' }}
@@ -1698,15 +1701,16 @@ export default function Generator({ cachedMonths = [] }) {
           <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
               <span style={labelTextStyle}>Report Period</span>
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((value) => !value)}
-                aria-expanded={showAdvanced}
-                title="Type an arbitrary date range"
-                style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
-              >
-                {showAdvanced ? 'Hide advanced' : 'Advanced'}
-              </button>
+              <Tooltip label="Type an arbitrary date range">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((value) => !value)}
+                  aria-expanded={showAdvanced}
+                  style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
+                >
+                  {showAdvanced ? 'Hide advanced' : 'Advanced'}
+                </button>
+              </Tooltip>
             </div>
 
             <div style={{ marginTop: '8px' }}>
@@ -1873,15 +1877,16 @@ export default function Generator({ cachedMonths = [] }) {
               </label>
             ))}
 
-            <button
-              type="button"
-              onClick={resetLook}
-              title="Restore the default fonts, colours and modules"
-              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px', marginTop: '10px' }}
-            >
-              <Refresh />
-              Reset look
-            </button>
+            <Tooltip label="Restore the default fonts, colours and modules">
+              <button
+                type="button"
+                onClick={resetLook}
+                style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px', marginTop: '10px' }}
+              >
+                <Refresh />
+                Reset look
+              </button>
+            </Tooltip>
           </div>
 
           {/* Listening time unit */}
@@ -1916,26 +1921,28 @@ export default function Generator({ cachedMonths = [] }) {
                 placeholder="Leave empty for no footer"
                 aria-label="Footer Text"
               />
-              <button
-                onClick={() => setFooter('')}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '10px 12px',
-                  borderRadius: '6px',
-                  border: '1px solid #333',
-                  background: '#2a2a2a',
-                  color: '#aaa',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                }}
-                title="Clear footer text"
-                aria-label="Clear footer text"
-              >
-                <Close />
-              </button>
+              <Tooltip label="Clear footer text">
+                <button
+                  type="button"
+                  onClick={() => setFooter('')}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '10px 12px',
+                    borderRadius: '6px',
+                    border: '1px solid #333',
+                    background: '#2a2a2a',
+                    color: '#aaa',
+                    cursor: 'pointer',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                  }}
+                  aria-label="Clear footer text"
+                >
+                  <Close />
+                </button>
+              </Tooltip>
             </div>
           </label>
 
@@ -1955,16 +1962,17 @@ export default function Generator({ cachedMonths = [] }) {
               This change needs fresh data from {sourceLabel}. Fetching it can take a moment.
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => generateReport(true)}
-            style={pendingDataChange ? buttonStyle : buttonSecondaryStyle}
-            disabled={isLoading}
-            title={`Fetch fresh data from ${sourceLabel} and render again`}
-          >
-            <Refresh />
-            {pendingDataChange ? 'Fetch new data & regenerate' : 'Fetch new data'}
-          </button>
+          <Tooltip label={`Fetch fresh data from ${sourceLabel} and render again`}>
+            <button
+              type="button"
+              onClick={() => generateReport(true)}
+              style={pendingDataChange ? buttonStyle : buttonSecondaryStyle}
+              disabled={isLoading}
+            >
+              <Refresh />
+              {pendingDataChange ? 'Fetch new data & regenerate' : 'Fetch new data'}
+            </button>
+          </Tooltip>
 
           {/* Status: failures are shown by the progress panel, which also
               carries the Retry action, so they are not duplicated here. */}
@@ -1980,9 +1988,11 @@ export default function Generator({ cachedMonths = [] }) {
               Preview
             </h2>
             {pendingDataChange && (
-              <span
-                title={`The preview was rendered from other data. Fetch ${sourceLabel} data to update it.`}
-                style={{
+              <Tooltip
+                label={`The preview was rendered from other data. Fetch ${sourceLabel} data to update it.`}
+              >
+                <span
+                  style={{
                   padding: '2px 8px',
                   borderRadius: '999px',
                   border: '1px solid #00d9ff55',
@@ -1994,44 +2004,47 @@ export default function Generator({ cachedMonths = [] }) {
                   textTransform: 'uppercase',
                   whiteSpace: 'nowrap',
                 }}
-              >
-                Out of date
-              </span>
+                >
+                  Out of date
+                </span>
+              </Tooltip>
             )}
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              type="button"
-              onClick={copyReportImage}
-              disabled={!imageUrl || isLoading}
-              title={imageUrl ? 'Copy image to clipboard' : 'Generate an image first'}
-              style={{
-                ...buttonSecondaryStyle,
+            <Tooltip label={imageUrl ? 'Copy image to clipboard' : 'Generate an image first'}>
+              <button
+                type="button"
+                onClick={copyReportImage}
+                aria-disabled={!imageUrl || isLoading}
+                style={{
+                  ...buttonSecondaryStyle,
+                  fontSize: '13px',
+                  padding: '8px 12px',
+                  opacity: imageUrl && !isLoading ? 1 : 0.5,
+                  cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
+                }}
+            >
+                <Copy />
+                Copy
+              </button>
+            </Tooltip>
+            <Tooltip label={imageUrl ? 'Download image (PNG)' : 'Generate an image first'}>
+              <button
+                type="button"
+                onClick={downloadReportImage}
+                aria-disabled={!imageUrl || isLoading}
+                style={{
+                  ...buttonStyle,
                 fontSize: '13px',
                 padding: '8px 12px',
                 opacity: imageUrl && !isLoading ? 1 : 0.5,
                 cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
               }}
             >
-              <Copy />
-              Copy
-            </button>
-            <button
-              type="button"
-              onClick={downloadReportImage}
-              disabled={!imageUrl || isLoading}
-              title={imageUrl ? 'Download image (PNG)' : 'Generate an image first'}
-              style={{
-                ...buttonStyle,
-                fontSize: '13px',
-                padding: '8px 12px',
-                opacity: imageUrl && !isLoading ? 1 : 0.5,
-                cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
-              }}
-            >
-              <Download />
-              Download
-            </button>
+                <Download />
+                Download
+              </button>
+            </Tooltip>
           </div>
         </div>
         {/* Share row — only with a rendered report */}
@@ -2039,56 +2052,60 @@ export default function Generator({ cachedMonths = [] }) {
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
             <span style={{ ...labelTextStyle, fontSize: '11px' }}>Share</span>
             {canNativeShare && (
+              <Tooltip label="Share the PNG with another app">
+                <button
+                  type="button"
+                  onClick={shareNative}
+                  disabled={isLoading}
+                  style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+                >
+                  <Share />
+                  Share
+                </button>
+              </Tooltip>
+            )}
+            <Tooltip label="Share the PNG through the system share sheet and pick Instagram">
               <button
                 type="button"
-                onClick={shareNative}
+                onClick={shareToInstagram}
                 disabled={isLoading}
-                title="Share the PNG with another app"
                 style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
               >
-                <Share />
-                Share
+                <Instagram />
+                Instagram Story
               </button>
-            )}
-            <button
-              type="button"
-              onClick={shareToInstagram}
-              disabled={isLoading}
-              title="Share the PNG through the system share sheet and pick Instagram"
-              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
-            >
-              <Instagram />
-              Instagram Story
-            </button>
-            <button
-              type="button"
-              onClick={shareToX}
-              disabled={isLoading}
-              title="Open the X post dialog"
-              style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
-            >
-              <X />
-              Post on X
-            </button>
+            </Tooltip>
+            <Tooltip label="Open the X post dialog">
+              <button
+                type="button"
+                onClick={shareToX}
+                disabled={isLoading}
+                style={{ ...buttonSecondaryStyle, fontSize: '13px', padding: '8px 12px' }}
+              >
+                <X />
+                Post on X
+              </button>
+            </Tooltip>
           </div>
         )}
         {/* /stats reads the same cached report, so the link only makes sense
             once something has been rendered in this browser. */}
         {imageUrl && (
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <Link
-              href="/stats"
-              title="Charts and top lists for the report you just generated"
-              style={{
-                ...buttonSecondaryStyle,
-                fontSize: '13px',
-                padding: '8px 12px',
-                textDecoration: 'none',
-              }}
-            >
-              <Chart />
-              Statistics
-            </Link>
+            <Tooltip label="Charts and top lists for the report you just generated">
+              <Link
+                href="/stats"
+                style={{
+                  ...buttonSecondaryStyle,
+                  fontSize: '13px',
+                  padding: '8px 12px',
+                  textDecoration: 'none',
+                }}
+              >
+                <Chart />
+                Statistics
+              </Link>
+            </Tooltip>
           </div>
         )}
         {copyStatus && (
