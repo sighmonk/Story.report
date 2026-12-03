@@ -362,8 +362,10 @@ the three insight cards share one row, the hour and weekday strips share one
 row, and genre bars replace the tag cloud instead of stacking below it. As soon
 as one module is enabled, the top-item artwork shrinks to 112 pt and the cloud
 is capped at 140 pt; from the second module the artist mosaic also shrinks to one
-row of four artists. Each aggregate is computed once in `lib/rhythm.js`, stored in
-`report.json`, and reused by `/stats`.
+row of four artists. Supporting text keeps a readable floor: insight-card labels
+are 22 pt and their values 20 pt, strip labels 18 pt (fewer labels rather than
+smaller ones), and genre names/counts 22/20 pt. Each aggregate is computed once
+in `lib/rhythm.js`, stored in `report.json`, and reused by `/stats`.
 - `REPORT_TEXT_COLOR_MODE` - Text color mode: 'auto' (default), 'light', 'dark'
 - `REPORT_TIME_UNITS` - Listening-time unit: 'auto' (default, days + hours), 'hours', 'minutes'
 - `REPORT_USERNAME` / `REPORT_API_KEY` - Credentials used for a single run. The

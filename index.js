@@ -488,11 +488,11 @@ export function buildOptionalModules({ rhythm, topTags, colors, accent, fontSeco
   const card = (label, value, sub) => `
     [
       #box(width: 100%)[
-        #text(size: 18pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]
+        #text(size: 22pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]
         #v(1pt)
-        #text(size: 28pt, weight: "bold")[${value}]
+        #text(size: 30pt, weight: "bold")[${value}]
         #v(1pt)
-        #text(size: 18pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${sub}]
+        #text(size: 20pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${sub}]
       ]
     ]`;
 
@@ -554,14 +554,14 @@ export function buildOptionalModules({ rhythm, topTags, colors, accent, fontSeco
 
   const chart = (title, values, height, labels) => `
   [
-    #text(size: 18pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${title}]
+    #text(size: 22pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${title}]
     #v(3pt)
     #grid(columns: (1fr,)*${values.length}, column-gutter: 3pt, align: bottom,
       ${bars(values, height)}
     )
     #v(1pt)
     #grid(columns: (1fr,)*${labels.length}, align: center,
-      ${labels.map((label) => `text(size: 12pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]`).join(',\n      ')}
+      ${labels.map((label) => `text(size: 18pt, fill: rgb("${muted}"), font: ${fontSecondaryVar})[${label}]`).join(',\n      ')}
     )
   ]`;
 
@@ -596,9 +596,9 @@ export function buildOptionalModules({ rhythm, topTags, colors, accent, fontSeco
     .flatMap((tag) => {
       const percent = Math.max(4, Math.round((tag.count / genrePeak) * 100));
       return [
-        `[#text(size: 20pt)[${escapeTypstMarkup(tag.name)}]]`,
-        `[#box(width: 100%)[#rect(width: ${percent}%, height: 10pt, radius: 5pt, fill: rgb("${accent}"))]]`,
-        `[#text(size: 18pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${tag.count}]]`,
+        `[#text(size: 22pt)[${escapeTypstMarkup(tag.name)}]]`,
+        `[#box(width: 100%)[#rect(width: ${percent}%, height: 12pt, radius: 6pt, fill: rgb("${accent}"))]]`,
+        `[#text(size: 20pt, fill: rgb("${secondary}"), font: ${fontSecondaryVar})[${tag.count}]]`,
       ];
     });
 
@@ -1559,12 +1559,12 @@ function generateWrappedTemplate(data) {
     })
     .join(',\n  ');
   const monthCounts = months
-    .map((month) => `[#text(size: 16pt, fill: muted)[${month.count}]]`)
+    .map((month) => `[#text(size: 20pt, fill: muted)[${month.count}]]`)
     .join(',\n  ');
   const monthLabels = months
     .map(
       (month) =>
-        `[#text(size: 18pt, fill: ${month.month === busiestMonthNumber ? `rgb("${accentColorHex}")` : 'rgb("#8a8a8a")'})[${month.short}]]`
+        `[#text(size: 20pt, fill: ${month.month === busiestMonthNumber ? `rgb("${accentColorHex}")` : 'rgb("#8a8a8a")'})[${month.short}]]`
     )
     .join(',\n  ');
 
@@ -1578,7 +1578,7 @@ function generateWrappedTemplate(data) {
     .map((_, hour) => {
       const label = String(hour).padStart(2, '0');
       const shown = ['00', '06', '12', '18', '23'].includes(label) ? label : '';
-      return `[#text(size: 14pt, fill: muted)[${shown}]]`;
+      return `[#text(size: 20pt, fill: muted)[${shown}]]`;
     })
     .join(',\n    ');
   const weekdayStrip = wrappedBarStrip(weekdays, {
@@ -1587,7 +1587,7 @@ function generateWrappedTemplate(data) {
     track: '#333333',
   });
   const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-    .map((label) => `[#text(size: 16pt, fill: muted)[${label}]]`)
+    .map((label) => `[#text(size: 20pt, fill: muted)[${label}]]`)
     .join(',\n    ');
   const heatmap = wrappedHeatmap(daily, { accent: accentColorHex, background: bgColorHex });
 
@@ -1650,7 +1650,7 @@ function generateWrappedTemplate(data) {
 #let font-secondary = ${secondarySpec}
 
 #let kicker(body) = {
-  set text(size: 18pt, fill: muted, tracking: 2pt, font: font-secondary)
+  set text(size: 22pt, fill: muted, tracking: 2pt, font: font-secondary)
   body
 }
 #let slide-title(body) = {
@@ -1665,7 +1665,7 @@ function generateWrappedTemplate(data) {
 #let stat(value, label) = [
   #text(size: 54pt, weight: "bold")[#value]
   #linebreak()
-  #text(size: 18pt, fill: muted, font: font-secondary)[#label]
+  #text(size: 22pt, fill: muted, font: font-secondary)[#label]
 ]
 #let artist-row(rank, name, meta, path) = {
   grid(
@@ -1682,9 +1682,9 @@ function generateWrappedTemplate(data) {
 #let album-card(path, name, artist) = [
   #portrait(path, 196pt)
   #v(8pt)
-  #text(size: 19pt, weight: "bold")[#name]
+  #text(size: 22pt, weight: "bold")[#name]
   #linebreak()
-  #text(size: 16pt, fill: muted)[#artist]
+  #text(size: 20pt, fill: muted)[#artist]
 ]
 #let track-row(path, name, meta) = {
   grid(
@@ -1693,16 +1693,16 @@ function generateWrappedTemplate(data) {
     align: horizon,
     portrait(path, 80pt),
     [#text(size: 28pt, weight: "bold")[#name]],
-    [#text(size: 20pt, fill: accent)[#meta]],
+    [#text(size: 22pt, fill: accent)[#meta]],
   )
   v(10pt)
 }
 #let record-card(value, label, sub) = [
   #text(size: 44pt, weight: "bold")[#value]
   #v(2pt)
-  #text(size: 18pt, fill: muted, font: font-secondary)[#label]
+  #text(size: 22pt, fill: muted, font: font-secondary)[#label]
   #v(2pt)
-  #text(size: 16pt, fill: accent, font: font-secondary)[#sub]
+  #text(size: 20pt, fill: accent, font: font-secondary)[#sub]
 ]
 
 // 1. Cover
@@ -1735,7 +1735,7 @@ ${coverCollage}
 #v(22pt)
 ${artistRows}
 #v(1fr)
-#text(size: 18pt, fill: muted)[Top ${Math.min(10, topArtists.length)} of ${formatNumber(summary.uniqueArtists)} artists]
+#text(size: 20pt, fill: muted)[Top ${Math.min(10, topArtists.length)} of ${formatNumber(summary.uniqueArtists)} artists]
 
 #pagebreak()
 
@@ -1746,7 +1746,7 @@ ${artistRows}
 #v(40pt)
 ${albumGrid}
 #v(1fr)
-#text(size: 18pt, fill: muted)[Top ${Math.min(12, topAlbums.length)} of ${formatNumber(summary.uniqueAlbums)} albums]
+#text(size: 20pt, fill: muted)[Top ${Math.min(12, topAlbums.length)} of ${formatNumber(summary.uniqueAlbums)} albums]
 
 #pagebreak()
 
@@ -1757,7 +1757,7 @@ ${albumGrid}
 #v(20pt)
 ${trackRows}
 #v(1fr)
-#text(size: 18pt, fill: muted)[Top ${Math.min(12, topTracks.length)} of ${formatNumber(summary.uniqueTracks)} tracks]
+#text(size: 20pt, fill: muted)[Top ${Math.min(12, topTracks.length)} of ${formatNumber(summary.uniqueTracks)} tracks]
 
 #pagebreak()
 
@@ -1772,7 +1772,7 @@ ${genreGrid}
 #v(10pt)
 ${tagCloud}
 #v(1fr)
-#text(size: 18pt, fill: muted)[Weighted by the playcount of the artists they describe]
+#text(size: 20pt, fill: muted)[Weighted by the playcount of the artists they describe]
 
 #pagebreak()
 
@@ -1813,7 +1813,7 @@ ${tagCloud}
 #v(6pt)
 #slide-title[Your listening clock]
 #v(40pt)
-#text(size: 20pt, fill: muted, font: font-secondary)[Plays by hour]
+#text(size: 22pt, fill: muted, font: font-secondary)[Plays by hour]
 #v(6pt)
 #grid(
   columns: (1fr,) * 24,
@@ -1828,7 +1828,7 @@ ${tagCloud}
   ${hourLabels}
 )
 #v(40pt)
-#text(size: 20pt, fill: muted, font: font-secondary)[Plays by weekday]
+#text(size: 22pt, fill: muted, font: font-secondary)[Plays by weekday]
 #v(8pt)
 #grid(
   columns: (1fr,) * 7,
@@ -1843,11 +1843,11 @@ ${tagCloud}
   ${weekdayLabels}
 )
 #v(1fr)
-#text(size: 20pt, fill: muted, font: font-secondary)[Every day of the year]
+#text(size: 22pt, fill: muted, font: font-secondary)[Every day of the year]
 #v(12pt)
 ${heatmap}
 #v(1fr)
-#text(size: 26pt)[Peak hour: #text(fill: accent)[${String(summary.hour?.hour ?? 0).padStart(2, '0')}:00]] #text(size: 20pt, fill: muted)[· favourite weekday: #text(fill: accent)[${summary.weekday?.label || '—'}]]
+#text(size: 28pt)[Peak hour: #text(fill: accent)[${String(summary.hour?.hour ?? 0).padStart(2, '0')}:00]] #text(size: 22pt, fill: muted)[· favourite weekday: #text(fill: accent)[${summary.weekday?.label || '—'}]]
 
 #pagebreak()
 
@@ -1879,7 +1879,7 @@ ${heatmap}
 )
 #v(22pt)
 #align(center)[
-  #text(size: 20pt, fill: muted, font: font-secondary)[Your top artist]
+  #text(size: 22pt, fill: muted, font: font-secondary)[Your top artist]
   #linebreak()
   #text(size: 46pt, weight: "bold")[${escapeTypstMarkup(topArtist?.name || '—')}]
   #linebreak()
@@ -1893,7 +1893,7 @@ ${heatmap}
   #text(size: 24pt, fill: accent)[Make ${year + 1} count too.]
   #linebreak()
   #v(14pt)
-  #text(size: 18pt, fill: muted, font: font-secondary)[Generated by Story.report]
+  #text(size: 20pt, fill: muted, font: font-secondary)[Generated by Story.report]
 ]
 `;
 }

@@ -230,6 +230,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **Larger supporting type in the report and the yearly deck.** Text that used
+  to be 12–19 pt is now at least 20 pt in the wrapped deck (labels, captions,
+  footers, month/hour/weekday labels, record cards) and at least 18 pt in the
+  optional monthly modules (insight cards, strip labels, genre bars). The
+  monthly report still renders as one page with every optional module enabled,
+  and the deck still renders exactly nine slides.
 - **The landing showcase is now real output.** The committed
   `web/public/showcase/*.webp` pictures are renders of a real November 2026
   report — real artwork, artists and numbers — with the username replaced by the
