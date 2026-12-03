@@ -92,22 +92,34 @@ status messages are icon + text rather than emoji.
 
 ### Statistics page
 
-`/stats` is an App Router server component (`web/app/stats/page.jsx`, with
-`stats.module.css` next to it). It reads the run id from the `sr_run` cookie
-(`web/lib/runs.js`), loads `report.json` through `web/lib/storage.js` and
-summarises it with the pure helpers in `web/lib/stats.js`. Nothing leaves the
-server and no data source is called again: the page has no API route and its
-only client component is the period picker, so the cached report is the single
-source. Without the cookie
-or without a `report.json` the page answers 200 with an empty state that links to
-`/app`.
+`/stats` is the third peer module, next to `/app` (monthly story) and `/wrapped`
+(yearly deck): a standalone App Router page (`web/app/stats/page.jsx`, with
+`stats.module.css` next to it) that needs no report from the generator. It has
+its own client parts — `StatsPeriodPicker.jsx` for the month tiles, whole-year
+select and custom range, and `StatsAccountForm.jsx` for the account — and
+validates the visitor's own ListenBrainz or Last.fm account exactly like the
+other two modules; it never falls back to server credentials. The account itself
+comes from the shared `sr_account_v1` entry (`web/lib/account.js`), so opening
+`/stats` after `/app` prefills the same source and username.
 
-The page is reached from two places: the generator preview panel renders a
+A period renders from one of two sources, both read through `web/lib/storage.js`:
+
+- the report cached for this browser (`report.json` of the `sr_run` run), which
+  keeps a freshly rendered month one click away, or
+- a period fetched by the stats module itself, stored under
+  `generated/runs/<runId>/stats/<from>_<to>.json` so the `sr_run` cookie stays
+  the only access control.
+
+With neither, the page answers 200 with an explicit empty state and the account
+form — it never invents numbers.
+
+The page is reached from three places: the generator preview panel renders a
 **Statistics** link (the `Chart` glyph from `web/components/icons.jsx`) next to
-the share actions once a report image exists, and the landing page links to it
-from the "What actually lands in the image" section. Both point at `/stats` on
-the generator origin, which `NEXT_PUBLIC_APP_URL` resolves for the split
-Cloudflare Pages deployment.
+the share actions once a report image exists, the landing page links to it from
+the top bar and the "What actually lands in the image" section, and the
+generator/wrapped pages link across. All of them point at `/stats` on the
+generator origin, which `NEXT_PUBLIC_APP_URL` resolves for the split Cloudflare
+Pages deployment.
 
 `web/lib/stats.js` derives the view model from the same `listens` array the
 report was built from: totals, listening time (known `durationMs` plus 3.5 min
@@ -289,7 +301,7 @@ story-report/
 │  ├── app/                  # App Router (all pages and API routes)
 │  │  ├── page.jsx           # landing page at /
 │  │  ├── app/page.jsx       # generator at /app (renders <Generator />)
-│  │  ├── stats/page.jsx     # statistics of the caller's cached report
+│  │  ├── stats/page.jsx     # statistics module (cached report or fetched period)
 │  │  └── api/               # route handlers
 │  │     ├── generate/route.js       # spawns index.js through the render queue
 │  │     ├── validate/route.js       # validates Last.fm credentials
@@ -371,8 +383,9 @@ then from provider metadata:
 ## Future Enhancement Ideas
 
 The product roadmap lives in [roadmap.md](./roadmap.md) and in the repository
-issues labelled `roadmap`. Highlights: additional providers (Libre.fm, Maloja),
-a statistics tab, a yearly wrapped report and social sharing actions.
+issues labelled `roadmap`. The statistics module, the yearly wrapped deck and
+social sharing have shipped and are documented above; what is still ahead are
+additional providers (Libre.fm, Maloja) and heavier multi-month aggregation.
 
 ## Debugging
 
