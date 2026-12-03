@@ -230,6 +230,20 @@ tracks, listening time and active days against the previous equal-length range.
 Every chart has an accessible name and its values are also available as text
 (the day list, month values, comparison cards and tables).
 
+Each chart card also carries an **Expand** control (`web/components/ChartZoom.jsx`).
+The enlarged chart is rendered by the server component and handed to the client
+wrapper as a prop, so the wrapper adds only the overlay behaviour — a `<dialog>`
+with Escape, backdrop click, a close button, scroll lock and focus moved in and
+back to the trigger — and the page still renders every chart without JavaScript.
+The large view shows more than the card: all genre and tag rows, twelve treemap
+tiles, y-axis ticks on the cumulative line and the open values list. Bar rows,
+genre/tag rows, treemap tiles and donut legend entries open the shared
+`web/components/Tooltip.jsx` bubble with the exact value; the SVG parts and the
+dense heatmap and hour-by-weekday cells carry a `<title>` instead, because one
+client component per cell would cost more than it explains. The header and the
+footer repeat the landing page navigation (`Home`, `Create report`, `Yearly
+wrapped`), so `/stats` is not a dead end.
+
 **Exports.** `web/app/api/stats-export/route.js` serves CSV tables
 (`topArtists`, `topAlbums`, `topTracks`, `perDay`, `months`) and SVG charts
 (`hours`, `weekdays`, `months`, `cumulative`) from the run-scoped cache, falling

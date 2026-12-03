@@ -1,10 +1,12 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 
+import ChartZoom from '../../components/ChartZoom';
 import SiteFooter from '../../components/SiteFooter';
 import StatsAccountForm from '../../components/StatsAccountForm';
 import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
+import Tooltip from '../../components/Tooltip';
 import { getRunId } from '../../lib/runs.js';
 import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
 import {
@@ -68,129 +70,198 @@ async function loadCachedReport(runId) {
   return result.report || null;
 }
 
-function BarChart({ rows }) {
+// Shared caption: the title and note stack on the left, the expand control
+// sits at the end of the same row.
+function CardCaption({ title, note, children }) {
+  return (
+    <figcaption className={styles.figureCaption}>
+      <div className={styles.figureHeading}>
+        <span className={styles.cardTitle}>{title}</span>
+        <span className={styles.cardNote}>{note}</span>
+      </div>
+      {children}
+    </figcaption>
+  );
+}
+
+function BarChart({ rows, detail = false }) {
   const peak = rows.reduce((max, row) => Math.max(max, row.count), 0);
 
   return (
     <ul className={styles.bars}>
-      {rows.map((row) => (
-        <li key={row.label} className={styles.barRow}>
-          <span className={styles.barLabel}>{row.label}</span>
-          <span className={styles.barTrack}>
-            <span
-              className={styles.barFill}
-              style={{ width: `${peak ? Math.round((row.count / peak) * 100) : 0}%` }}
-            />
-          </span>
-          <span className={styles.barValue}>{row.count}</span>
-        </li>
-      ))}
+      {rows.map((row) => {
+        const share = peak ? row.count / peak : 0;
+        return (
+          <Tooltip
+            key={row.label}
+            label={`${row.label} · ${numberFormatter.format(row.count)} ${row.count === 1 ? 'play' : 'plays'}`}
+          >
+            <li
+              className={`${styles.barRow}${detail ? ` ${styles.barRowDetail}` : ''}`}
+              tabIndex={0}
+            >
+              <span className={styles.barLabel}>{row.label}</span>
+              <span className={styles.barTrack}>
+                <span
+                  className={styles.barFill}
+                  style={{ width: `${Math.round(share * 100)}%` }}
+                />
+              </span>
+              <span className={styles.barValue}>{numberFormatter.format(row.count)}</span>
+              {detail ? (
+                <span className={styles.barShare}>{formatPercent(share)} of peak</span>
+              ) : null}
+            </li>
+          </Tooltip>
+        );
+      })}
     </ul>
   );
 }
 
-function CumulativeChart({ points }) {
+function CumulativeChart({ points, expanded = false }) {
   if (!points?.length) return null;
-  const width = 720;
-  const height = 220;
-  const padding = 28;
+  const width = expanded ? 1600 : 900;
+  const height = expanded ? 420 : 300;
+  const left = expanded ? 104 : 66;
+  const right = expanded ? 44 : 28;
+  const top = expanded ? 66 : 48;
+  const bottom = expanded ? 58 : 44;
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
   const max = Math.max(1, ...points.map((point) => point.cumulative));
-  const coordinates = points.map((point, index) => {
-    const x = padding + ((width - padding * 2) * index) / Math.max(1, points.length - 1);
-    const y = height - padding - (point.cumulative / max) * (height - padding * 2);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
+  const xAt = (index) => left + (plotWidth * index) / Math.max(1, points.length - 1);
+  const yAt = (value) => top + plotHeight - (value / max) * plotHeight;
+  const coordinates = points.map(
+    (point, index) => `${xAt(index).toFixed(1)},${yAt(point.cumulative).toFixed(1)}`
+  );
+  const last = points[points.length - 1];
+  const ticks = [1, 0.5, 0].map((factor) => ({
+    value: Math.round(max * factor),
+    y: yAt(max * factor),
+  }));
+  const labelCount = Math.min(expanded ? 6 : 3, points.length);
+  const labelIndexes = [
+    ...new Set(
+      Array.from({ length: labelCount }, (_, index) =>
+        Math.round((index * (points.length - 1)) / Math.max(1, labelCount - 1))
+      )
+    ),
+  ];
 
   return (
     <svg
       className={styles.cumulative}
       viewBox={`0 0 ${width} ${height}`}
       role="img"
-      aria-label={`Cumulative plays from ${points[0].date} to ${points[points.length - 1].date}, ending at ${numberFormatter.format(points[points.length - 1].cumulative)} plays.`}
+      aria-label={`Cumulative plays from ${points[0].date} to ${last.date}, ending at ${numberFormatter.format(last.cumulative)} plays.`}
     >
-      <line
-        x1={padding}
-        y1={height - padding}
-        x2={width - padding}
-        y2={height - padding}
-        stroke="rgba(255,255,255,0.16)"
+      {ticks.map((tick, index) => (
+        <g key={`tick-${index}`}>
+          <line
+            x1={left}
+            y1={tick.y}
+            x2={width - right}
+            y2={tick.y}
+            stroke={tick.value === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)'}
+            strokeWidth="2"
+          />
+          <text x={left - 12} y={tick.y + 7} fontSize="22" fill="#8a8a8a" textAnchor="end">
+            {numberFormatter.format(tick.value)}
+          </text>
+        </g>
+      ))}
+      <polyline
+        points={coordinates.join(' ')}
+        fill="none"
+        stroke="#e8d5a3"
+        strokeWidth="5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <polyline points={coordinates.join(' ')} fill="none" stroke="#e8d5a3" strokeWidth="3" />
-      <text x={padding} y={height - 6} fontSize="11" fill="#8a8a8a">
-        {points[0].date}
+      {points.map((point, index) => (
+        <g key={point.date}>
+          <circle cx={xAt(index)} cy={yAt(point.cumulative)} r="5" fill="#e8d5a3" />
+          <circle cx={xAt(index)} cy={yAt(point.cumulative)} r="16" fill="transparent">
+            <title>
+              {`${point.date} · ${numberFormatter.format(point.count)} ${point.count === 1 ? 'play' : 'plays'} · ${numberFormatter.format(point.cumulative)} total`}
+            </title>
+          </circle>
+        </g>
+      ))}
+      <text x={width - right} y={expanded ? 42 : 32} fontSize="24" fill="#bdb7ab" textAnchor="end">
+        {numberFormatter.format(last.cumulative)} plays
       </text>
-      <text x={width - padding} y={height - 6} fontSize="11" fill="#8a8a8a" textAnchor="end">
-        {points[points.length - 1].date}
-      </text>
-      <text x={width - padding} y="18" fontSize="12" fill="#bdb7ab" textAnchor="end">
-        {numberFormatter.format(points[points.length - 1].cumulative)} plays
-      </text>
+      {labelIndexes.map((index) => (
+        <text
+          key={`label-${index}`}
+          x={xAt(index)}
+          y={height - 14}
+          fontSize="22"
+          fill="#8a8a8a"
+          textAnchor={index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'}
+        >
+          {points[index].date}
+        </text>
+      ))}
     </svg>
   );
 }
 
-function HourWeekdayMatrix({ matrix }) {
-  if (!matrix?.cells?.length) return null;
+function matrixPeak(matrix) {
   const peak = matrix.cells.reduce(
     (best, cell) => (cell.count > best.count ? cell : best),
     matrix.cells[0]
   );
-  const peakRow = matrix.rows.find((row) => row.weekday === peak.weekday);
+  return { peak, peakRow: matrix.rows.find((row) => row.weekday === peak.weekday) };
+}
+
+function HourWeekdayBody({ matrix, expanded = false }) {
+  if (!matrix?.cells?.length) return null;
+  const hourStep = expanded ? 3 : 6;
 
   return (
-    <figure className={styles.card}>
-      <figcaption className={styles.figureCaption}>
-        <span className={styles.cardTitle}>Hour by weekday</span>
-        <span className={styles.cardNote}>
-          {peak.count
-            ? `Peak: ${String(peak.hour).padStart(2, '0')}:00 on ${peakRow?.label || 'a weekday'} with ${numberFormatter.format(peak.count)} plays`
-            : 'No plays in this range'}
+    <div className={styles.matrix} aria-hidden="true">
+      <span />
+      {Array.from({ length: 24 }, (_, hour) => (
+        <span key={`h-${hour}`} className={styles.matrixHour}>
+          {hour % hourStep === 0 ? String(hour).padStart(2, '0') : ''}
         </span>
-      </figcaption>
-      <div className={styles.matrixWrap} role="img" aria-label={`Hour by weekday heatmap. ${peak.count ? `Peak ${String(peak.hour).padStart(2, '0')}:00 on ${peakRow?.label}.` : 'No plays.'}`}>
-        <div className={styles.matrix} aria-hidden="true">
-          <span />
-          {Array.from({ length: 24 }, (_, hour) => (
-            <span key={`h-${hour}`} className={styles.matrixHour}>
-              {hour % 6 === 0 ? String(hour).padStart(2, '0') : ''}
-            </span>
-          ))}
-          {matrix.rows.map((row) => (
-            <span key={row.weekday} className={styles.matrixContents}>
-              <span className={styles.matrixDay}>{row.short}</span>
-              {matrix.cells
-                .filter((cell) => cell.weekday === row.weekday)
-                .map((cell) => (
-                  <span
-                    key={cell.hour}
-                    className={styles.matrixCell}
-                    style={{
-                      background: cell.level
-                        ? `rgba(232,213,163,${0.14 + cell.level * 0.18})`
-                        : 'rgba(255,255,255,0.05)',
-                    }}
-                  />
-                ))}
-            </span>
-          ))}
-        </div>
-      </div>
-    </figure>
+      ))}
+      {matrix.rows.map((row) => (
+        <span key={row.weekday} className={styles.matrixContents}>
+          <span className={styles.matrixDay}>{row.short}</span>
+          {matrix.cells
+            .filter((cell) => cell.weekday === row.weekday)
+            .map((cell) => (
+              <span
+                key={cell.hour}
+                className={styles.matrixCell}
+                title={`${row.label} ${String(cell.hour).padStart(2, '0')}:00 · ${numberFormatter.format(cell.count)} ${cell.count === 1 ? 'play' : 'plays'}`}
+                style={{
+                  background: cell.level
+                    ? `rgba(232,213,163,${0.14 + cell.level * 0.18})`
+                    : 'rgba(255,255,255,0.05)',
+                }}
+              />
+            ))}
+        </span>
+      ))}
+    </div>
   );
 }
 
-function GenreBars({ tags }) {
+function GenreBars({ tags, limit = 8 }) {
   if (!tags?.length) return null;
   const peak = Math.max(1, ...tags.map((tag) => tag.count));
   return (
-    <figure className={styles.card}>
-      <figcaption className={styles.figureCaption}>
-        <span className={styles.cardTitle}>Genres</span>
-        <span className={styles.cardNote}>weighted by the playcount of the artists they describe</span>
-      </figcaption>
-      <ul className={styles.genreBars}>
-        {tags.slice(0, 8).map((tag) => (
-          <li key={tag.name} className={styles.genreRow}>
+    <ul className={styles.genreBars}>
+      {tags.slice(0, limit).map((tag) => (
+        <Tooltip
+          key={tag.name}
+          label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(tag.count / peak)} of the top genre`}
+        >
+          <li className={styles.genreRow}>
             <a
               className={`${styles.genreName} ${styles.tagLink}`}
               href={tagUrl(tag.name)}
@@ -208,16 +279,16 @@ function GenreBars({ tags }) {
             </span>
             <span className={styles.genreCount}>{numberFormatter.format(tag.count)}</span>
           </li>
-        ))}
-      </ul>
-    </figure>
+        </Tooltip>
+      ))}
+    </ul>
   );
 }
 
 const SHARE_COLORS = ['#e8d5a3', '#c9b184', '#a88e66', '#826b4b', '#5c4a33'];
 const OTHER_COLOR = 'rgba(255, 255, 255, 0.18)';
 
-function DonutChart({ rows, total, title, note, otherLabel }) {
+function DonutBody({ rows, total, title, otherLabel, expanded = false }) {
   const { segments, other } = buildShareSegments(rows, total, { limit: 5, otherLabel });
   if (!segments.length) return null;
   const slices = other ? [...segments, other] : segments;
@@ -226,51 +297,54 @@ function DonutChart({ rows, total, title, note, otherLabel }) {
   let offset = 0;
 
   return (
-    <figure className={`${styles.card} ${styles.donutCard}`}>
-      <figcaption className={styles.figureCaption}>
-        <span className={styles.cardTitle}>{title}</span>
-        <span className={styles.cardNote}>{note}</span>
-      </figcaption>
-      <div className={styles.donutWrap}>
-        <svg
-          className={styles.donut}
-          viewBox="0 0 100 100"
-          role="img"
-          aria-label={`${title}: ${slices
-            .map((slice) => `${slice.label} ${formatPercent(slice.share)}`)
-            .join(', ')}.`}
-        >
-          <circle
-            cx="50"
-            cy="50"
-            r={radius}
-            fill="none"
-            stroke="rgba(255, 255, 255, 0.07)"
-            strokeWidth="12"
-          />
-          {slices.map((slice, index) => {
-            const length = slice.share * circumference;
-            const circle = (
-              <circle
-                key={`${slice.key}-${index}`}
-                cx="50"
-                cy="50"
-                r={radius}
-                fill="none"
-                stroke={index < SHARE_COLORS.length ? SHARE_COLORS[index] : OTHER_COLOR}
-                strokeWidth="12"
-                strokeDasharray={`${Math.max(0, length - 1)} ${circumference - Math.max(0, length - 1)}`}
-                strokeDashoffset={-offset}
-                transform="rotate(-90 50 50)"
-              />
-            );
-            offset += length;
-            return circle;
-          })}
-        </svg>
-        <ul className={styles.donutLegend}>
-          {slices.map((slice, index) => (
-            <li key={slice.key}>
+    <div className={styles.donutWrap}>
+      <svg
+        className={styles.donut}
+        viewBox="0 0 100 100"
+        role="img"
+        aria-label={`${title}: ${slices
+          .map((slice) => `${slice.label} ${formatPercent(slice.share)}`)
+          .join(', ')}.`}
+      >
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke="rgba(255, 255, 255, 0.07)"
+          strokeWidth="12"
+        />
+        {slices.map((slice, index) => {
+          const length = slice.share * circumference;
+          const circle = (
+            <circle
+              key={`${slice.key}-${index}`}
+              cx="50"
+              cy="50"
+              r={radius}
+              fill="none"
+              stroke={index < SHARE_COLORS.length ? SHARE_COLORS[index] : OTHER_COLOR}
+              strokeWidth="12"
+              strokeDasharray={`${Math.max(0, length - 1)} ${circumference - Math.max(0, length - 1)}`}
+              strokeDashoffset={-offset}
+              transform="rotate(-90 50 50)"
+            >
+              <title>
+                {`${slice.label} · ${numberFormatter.format(slice.count)} plays · ${formatPercent(slice.share)}`}
+              </title>
+            </circle>
+          );
+          offset += length;
+          return circle;
+        })}
+      </svg>
+      <ul className={styles.donutLegend}>
+        {slices.map((slice, index) => (
+          <Tooltip
+            key={slice.key}
+            label={`${slice.label} · ${numberFormatter.format(slice.count)} plays · ${formatPercent(slice.share)}`}
+          >
+            <li>
               <span
                 className={styles.legendSwatch}
                 style={{
@@ -279,57 +353,61 @@ function DonutChart({ rows, total, title, note, otherLabel }) {
                 aria-hidden="true"
               />
               <span className={styles.legendName}>{slice.label}</span>
-              <span className={styles.legendValue}>{formatPercent(slice.share)}</span>
+              <span className={styles.legendValue}>
+                {formatPercent(slice.share)}
+                {expanded ? ` · ${numberFormatter.format(slice.count)}` : ''}
+              </span>
             </li>
-          ))}
-        </ul>
-      </div>
-    </figure>
+          </Tooltip>
+        ))}
+      </ul>
+    </div>
   );
 }
 
-function TreemapChart({ rows, title, note, limit = 8 }) {
+function TreemapBody({ rows, title, limit = 8, expanded = false }) {
   const { items } = buildTreemap(rows, { limit });
   if (!items.length) return null;
 
   return (
-    <figure className={`${styles.card} ${styles.treemapCard}`}>
-      <figcaption className={styles.figureCaption}>
-        <span className={styles.cardTitle}>{title}</span>
-        <span className={styles.cardNote}>{note}</span>
-      </figcaption>
+    <>
       <div
         className={styles.treemap}
-        role="img"
+        role="group"
         aria-label={`${title}: ${items
           .map((item) => `${item.label} ${formatPercent(item.share)}`)
           .join(', ')}.`}
       >
         {items.map((item, index) => (
-          <span
+          <Tooltip
             key={`${item.key}-${index}`}
-            className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}`}
-            style={{
-              left: `${item.x}%`,
-              top: `${item.y}%`,
-              width: `${item.w}%`,
-              height: `${item.h}%`,
-              background: SHARE_COLORS[index % SHARE_COLORS.length],
-              ...(item.artwork
-                ? {
-                    backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.78)), url("${item.artwork}")`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }
-                : {}),
-            }}
+            label={`${item.label} · ${numberFormatter.format(item.value)} plays · ${formatPercent(item.share)}`}
           >
-            <span className={styles.treemapLabel}>{item.label}</span>
-            <span className={styles.treemapValue}>{formatPercent(item.share)}</span>
-          </span>
+            <span
+              className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}`}
+              tabIndex={0}
+              style={{
+                left: `${item.x}%`,
+                top: `${item.y}%`,
+                width: `${item.w}%`,
+                height: `${item.h}%`,
+                background: SHARE_COLORS[index % SHARE_COLORS.length],
+                ...(item.artwork
+                  ? {
+                      backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.78)), url("${item.artwork}")`,
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                    }
+                  : {}),
+              }}
+            >
+              <span className={styles.treemapLabel}>{item.label}</span>
+              <span className={styles.treemapValue}>{formatPercent(item.share)}</span>
+            </span>
+          </Tooltip>
         ))}
       </div>
-      <details className={styles.details}>
+      <details className={styles.details} open={expanded || undefined}>
         <summary className={styles.summary}>Share values</summary>
         <ul className={styles.dayList}>
           {items.map((item) => (
@@ -342,7 +420,53 @@ function TreemapChart({ rows, title, note, limit = 8 }) {
           ))}
         </ul>
       </details>
-    </figure>
+    </>
+  );
+}
+
+function HeatmapBody({ perDay, weekStart, label, expanded = false }) {
+  const playedDays = perDay.filter((day) => day.count > 0);
+
+  return (
+    <>
+      <div className={styles.heatmap} role="img" aria-label={label}>
+        <div className={styles.heatmapWeekdays} aria-hidden="true">
+          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
+            <span key={`${day}-${index}`}>{day}</span>
+          ))}
+        </div>
+        <div className={styles.heatmapGrid} aria-hidden="true">
+          {Array.from({ length: weekStart }, (_, index) => (
+            <span key={`offset-${index}`} className={styles.heatCellEmpty} />
+          ))}
+          {perDay.map((day) => (
+            <span
+              key={day.date}
+              className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
+              title={`${day.date} · ${numberFormatter.format(day.count)} ${day.count === 1 ? 'play' : 'plays'}`}
+            />
+          ))}
+        </div>
+      </div>
+      <div className={styles.legend} aria-hidden="true">
+        <span>Less</span>
+        {[0, 1, 2, 3, 4].map((level) => (
+          <span key={level} className={`${styles.heatCell} ${styles[`heat${level}`]}`} />
+        ))}
+        <span>More</span>
+      </div>
+      <details className={styles.details} open={expanded || undefined}>
+        <summary className={styles.summary}>Day by day</summary>
+        <ul className={styles.dayList}>
+          {playedDays.map((day) => (
+            <li key={day.date}>
+              <span>{day.date}</span>
+              <span>{numberFormatter.format(day.count)} plays</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </>
   );
 }
 
@@ -352,12 +476,10 @@ function ActiveDaysWaffle({ activeDays, days }) {
 
   return (
     <figure className={styles.card}>
-      <figcaption className={styles.figureCaption}>
-        <span className={styles.cardTitle}>Active days</span>
-        <span className={styles.cardNote}>
-          {numberFormatter.format(activeDays)} of {numberFormatter.format(days)} days had a play
-        </span>
-      </figcaption>
+      <CardCaption
+        title="Active days"
+        note={`${numberFormatter.format(activeDays)} of ${numberFormatter.format(days)} days had a play`}
+      />
       <div
         className={styles.waffle}
         role="img"
@@ -513,13 +635,29 @@ function TopTable({ id, title, rows, emptyNote, kind }) {
   );
 }
 
+// The header and the footer repeat the same three destinations, with the
+// labels the landing page uses.
+function StatsNav() {
+  return (
+    <nav className={styles.siteNav} aria-label="Site">
+      <Link href="/" className={styles.navLink}>
+        Home
+      </Link>
+      <Link href="/app" className={styles.navLink}>
+        Create report
+      </Link>
+      <Link href="/wrapped" className={styles.navLink}>
+        Yearly wrapped
+      </Link>
+    </nav>
+  );
+}
+
 function Header({ slug, rangeLabel, generatedAt, source, hasReport = false }) {
   const profileHref = profileUrl(source, slug);
   return (
     <header className={styles.header}>
-      <Link href="/app" className={styles.backLink}>
-        ← Back to the generator
-      </Link>
+      <StatsNav />
       <h1 className={styles.title}>{slug ? `${slug}'s listening statistics` : 'Your listening statistics'}</h1>
       <p className={styles.meta}>
         <span>{rangeLabel || 'Listening statistics'}</span>
@@ -875,11 +1013,61 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
   const { totals } = stats;
   const listening = totals.listeningTime;
   const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
-  const playedDays = stats.perDay.filter((day) => day.count > 0);
   const heatmapLabel = stats.range.busiestDay
     ? `Calendar heatmap of plays per day. Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays.`
     : 'Calendar heatmap of plays per day.';
+  const heatmapNote = stats.range.busiestDay
+    ? `Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays`
+    : 'Every day in the range was silent';
   const isYear = Boolean(year);
+
+  const hourRows = stats.hours.map((hour) => ({ label: hour.label, count: hour.count }));
+  const weekdayRows = stats.weekdays.map((day) => ({ label: day.short, count: day.count }));
+  const hasMatrix = Boolean(stats.hourWeekday?.cells?.length);
+  const { peak: matrixTop, peakRow: matrixTopRow } = hasMatrix
+    ? matrixPeak(stats.hourWeekday)
+    : { peak: null, peakRow: null };
+  const matrixNote = hasMatrix
+    ? matrixTop.count
+      ? `Peak: ${String(matrixTop.hour).padStart(2, '0')}:00 on ${matrixTopRow?.label || 'a weekday'} with ${numberFormatter.format(matrixTop.count)} plays`
+      : 'No plays in this range'
+    : '';
+  const matrixLabel = `Hour by weekday heatmap. ${
+    matrixTop?.count
+      ? `Peak ${String(matrixTop.hour).padStart(2, '0')}:00 on ${matrixTopRow?.label}.`
+      : 'No plays.'
+  }`;
+  const artistShareNote = 'the biggest acts, sized by their share of all plays';
+  const albumShareNote = 'the records, sized by their share of all plays';
+  const tagNote = 'weighted by the playcount of the artists they describe';
+  const tagRows = stats.tags.map((tag, index) => (
+    <Tooltip
+      key={tag.name}
+      label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(tag.weight)} of the top tag`}
+    >
+      <li className={styles.tagRankRow}>
+        <span className={styles.tagRankNumber} aria-hidden="true">
+          {index + 1}
+        </span>
+        <a
+          className={`${styles.tagRankName} ${styles.tagLink}`}
+          href={tagUrl(tag.name)}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${tag.name} on MusicBrainz`}
+        >
+          {tag.name}
+        </a>
+        <span className={styles.tagRankTrack} aria-hidden="true">
+          <span
+            className={styles.tagRankFill}
+            style={{ width: `${Math.round(tag.weight * 100)}%` }}
+          />
+        </span>
+        <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
+      </li>
+    </Tooltip>
+  ));
 
   return (
     <>
@@ -953,13 +1141,18 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
       ) : null}
 
       <div className={styles.charts}>
-        <DonutChart
-          rows={stats.topArtists}
-          total={totals.scrobbles}
-          title="Top 5 artist share"
-          note="how much of the range the five biggest artists account for"
-          otherLabel="Other artists"
-        />
+        <figure className={`${styles.card} ${styles.donutCard}`}>
+          <CardCaption
+            title="Top 5 artist share"
+            note="how much of the range the five biggest artists account for"
+          />
+          <DonutBody
+            rows={stats.topArtists}
+            total={totals.scrobbles}
+            title="Top 5 artist share"
+            otherLabel="Other artists"
+          />
+        </figure>
         <ActiveDaysWaffle activeDays={stats.range.activeDays} days={stats.range.days} />
       </div>
 
@@ -976,125 +1169,166 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
 
       <div className={styles.charts}>
         <figure className={`${styles.card} ${styles.heatmapCard}`}>
-          <figcaption className={styles.figureCaption}>
-            <span className={styles.cardTitle}>Plays per day</span>
-            <span className={styles.cardNote}>
-              {stats.range.busiestDay
-                ? `Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays`
-                : 'Every day in the range was silent'}
-            </span>
-          </figcaption>
-          <div className={styles.heatmap} role="img" aria-label={heatmapLabel}>
-            <div className={styles.heatmapWeekdays} aria-hidden="true">
-              {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
-                <span key={`${day}-${index}`}>{day}</span>
-              ))}
-            </div>
-            <div className={styles.heatmapGrid} aria-hidden="true">
-              {Array.from({ length: weekStart }, (_, index) => (
-                <span key={`offset-${index}`} className={styles.heatCellEmpty} />
-              ))}
-              {stats.perDay.map((day) => (
-                <span
-                  key={day.date}
-                  className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
-                />
-              ))}
-            </div>
-          </div>
-          <div className={styles.legend} aria-hidden="true">
-            <span>Less</span>
-            {[0, 1, 2, 3, 4].map((level) => (
-              <span key={level} className={`${styles.heatCell} ${styles[`heat${level}`]}`} />
-            ))}
-            <span>More</span>
-          </div>
-          <details className={styles.details}>
-            <summary className={styles.summary}>Day by day</summary>
-            <ul className={styles.dayList}>
-              {playedDays.map((day) => (
-                <li key={day.date}>
-                  <span>{day.date}</span>
-                  <span>{numberFormatter.format(day.count)} plays</span>
-                </li>
-              ))}
-            </ul>
-          </details>
+          <CardCaption title="Plays per day" note={heatmapNote}>
+            <ChartZoom
+              title="Plays per day"
+              note={heatmapNote}
+              large={
+                <div className={styles.zoomLarge}>
+                  <HeatmapBody
+                    perDay={stats.perDay}
+                    weekStart={weekStart}
+                    label={heatmapLabel}
+                    expanded
+                  />
+                </div>
+              }
+            />
+          </CardCaption>
+          <HeatmapBody perDay={stats.perDay} weekStart={weekStart} label={heatmapLabel} />
         </figure>
 
-        <figure className={styles.card}>
-          <figcaption className={styles.figureCaption}>
-            <span className={styles.cardTitle}>Cumulative plays</span>
-            <span className={styles.cardNote}>running total across the range</span>
-          </figcaption>
+        <figure className={`${styles.card} ${styles.cumulativeCard}`}>
+          <CardCaption title="Cumulative plays" note="running total across the range">
+            <ChartZoom
+              title="Cumulative plays"
+              note="running total across the range"
+              large={
+                <div className={styles.zoomLarge}>
+                  <CumulativeChart points={stats.cumulative} expanded />
+                </div>
+              }
+            />
+          </CardCaption>
           <CumulativeChart points={stats.cumulative} />
         </figure>
 
         <figure className={styles.card}>
-          <figcaption className={styles.figureCaption}>
-            <span className={styles.cardTitle}>Hour of day</span>
-            <span className={styles.cardNote}>when the plays started, local time</span>
-          </figcaption>
-          <BarChart rows={stats.hours.map((hour) => ({ label: hour.label, count: hour.count }))} />
+          <CardCaption title="Hour of day" note="when the plays started, local time">
+            <ChartZoom
+              title="Hour of day"
+              note="when the plays started, local time"
+              large={
+                <div className={styles.zoomLarge}>
+                  <BarChart rows={hourRows} detail />
+                </div>
+              }
+            />
+          </CardCaption>
+          <BarChart rows={hourRows} />
         </figure>
 
         <figure className={styles.card}>
-          <figcaption className={styles.figureCaption}>
-            <span className={styles.cardTitle}>Day of week</span>
-            <span className={styles.cardNote}>Monday first, local time</span>
-          </figcaption>
-          <BarChart rows={stats.weekdays.map((day) => ({ label: day.short, count: day.count }))} />
+          <CardCaption title="Day of week" note="Monday first, local time">
+            <ChartZoom
+              title="Day of week"
+              note="Monday first, local time"
+              large={
+                <div className={styles.zoomLarge}>
+                  <BarChart rows={weekdayRows} detail />
+                </div>
+              }
+            />
+          </CardCaption>
+          <BarChart rows={weekdayRows} />
         </figure>
 
-        <HourWeekdayMatrix matrix={stats.hourWeekday} />
-        <GenreBars tags={stats.tagBars} />
-        <TreemapChart
-          rows={stats.topArtists}
-          title="Artist share"
-          note="the biggest acts, sized by their share of all plays"
-        />
-        <TreemapChart
-          rows={stats.topAlbums}
-          title="Album share"
-          note="the records, sized by their share of all plays"
-        />
+        {hasMatrix ? (
+          <figure className={styles.card}>
+            <CardCaption title="Hour by weekday" note={matrixNote}>
+              <ChartZoom
+                title="Hour by weekday"
+                note={matrixNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <div className={styles.matrixWrap} role="img" aria-label={matrixLabel}>
+                      <HourWeekdayBody matrix={stats.hourWeekday} expanded />
+                    </div>
+                  </div>
+                }
+              />
+            </CardCaption>
+            <div className={styles.matrixWrap} role="img" aria-label={matrixLabel}>
+              <HourWeekdayBody matrix={stats.hourWeekday} />
+            </div>
+          </figure>
+        ) : null}
+
+        {stats.tagBars?.length ? (
+          <figure className={styles.card}>
+            <CardCaption title="Genres" note={tagNote}>
+              <ChartZoom
+                title="Genres"
+                note={tagNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <GenreBars tags={stats.tagBars} limit={stats.tagBars.length} />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <GenreBars tags={stats.tagBars} />
+          </figure>
+        ) : null}
+
+        {stats.topArtists?.length ? (
+          <figure className={`${styles.card} ${styles.treemapCard}`}>
+            <CardCaption title="Artist share" note={artistShareNote}>
+              <ChartZoom
+                title="Artist share"
+                note={artistShareNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <TreemapBody
+                      rows={stats.topArtists}
+                      title="Artist share"
+                      limit={12}
+                      expanded
+                    />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <TreemapBody rows={stats.topArtists} title="Artist share" />
+          </figure>
+        ) : null}
+
+        {stats.topAlbums?.length ? (
+          <figure className={`${styles.card} ${styles.treemapCard}`}>
+            <CardCaption title="Album share" note={albumShareNote}>
+              <ChartZoom
+                title="Album share"
+                note={albumShareNote}
+                large={
+                  <div className={styles.zoomLarge}>
+                    <TreemapBody rows={stats.topAlbums} title="Album share" limit={12} expanded />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <TreemapBody rows={stats.topAlbums} title="Album share" />
+          </figure>
+        ) : null}
       </div>
 
       <figure className={`${styles.card} ${styles.cloudCard}`}>
-        <figcaption className={styles.figureCaption}>
-          <span className={styles.cardTitle}>Genres and tags</span>
-          <span className={styles.cardNote}>
-            weighted by the playcount of the artists they describe
-          </span>
-        </figcaption>
+        <CardCaption title="Genres and tags" note={tagNote}>
+          {stats.tags.length > 0 ? (
+            <ChartZoom
+              title="Genres and tags"
+              note={tagNote}
+              large={
+                <div className={styles.zoomLarge}>
+                  <ol className={styles.tagRank}>{tagRows}</ol>
+                </div>
+              }
+            />
+          ) : null}
+        </CardCaption>
         {stats.tags.length === 0 ? (
           <p className={styles.cardNote}>No tags were available for this range.</p>
         ) : (
-          <ol className={styles.tagRank}>
-            {stats.tags.map((tag, index) => (
-              <li key={tag.name} className={styles.tagRankRow}>
-                <span className={styles.tagRankNumber} aria-hidden="true">
-                  {index + 1}
-                </span>
-                <a
-                  className={`${styles.tagRankName} ${styles.tagLink}`}
-                  href={tagUrl(tag.name)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Open ${tag.name} on MusicBrainz`}
-                >
-                  {tag.name}
-                </a>
-                <span className={styles.tagRankTrack} aria-hidden="true">
-                  <span
-                    className={styles.tagRankFill}
-                    style={{ width: `${Math.round(tag.weight * 100)}%` }}
-                  />
-                </span>
-                <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
-              </li>
-            ))}
-          </ol>
+          <ol className={styles.tagRank}>{tagRows}</ol>
         )}
       </figure>
 
@@ -1120,6 +1354,7 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
       </div>
 
       <footer className={styles.footer}>
+        <StatsNav />
         <p>
           Every number comes from the listens fetched for this range (or the report cached in this
           browser); the page never invents a value.{' '}

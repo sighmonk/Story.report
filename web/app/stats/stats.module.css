@@ -20,14 +20,22 @@
   border-bottom: 1px solid var(--line);
 }
 
-.backLink {
-  align-self: flex-start;
+.siteNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 4px;
   font-size: 13px;
+}
+
+.navLink {
   color: var(--muted);
   text-decoration: none;
 }
 
-.backLink:hover {
+.navLink:hover,
+.navLink:focus-visible {
   color: var(--text);
   text-decoration: underline;
 }
@@ -134,11 +142,25 @@
   grid-column: 1 / -1;
 }
 
+/* The cumulative line needs horizontal room; it takes the full row on phones
+   and two of the columns above 768px. */
+.cumulativeCard {
+  grid-column: 1 / -1;
+}
+
 .figureCaption {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.figureHeading {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-bottom: 12px;
+  min-width: 0;
 }
 
 .heatmap {
@@ -261,6 +283,17 @@
   font-size: 12px;
 }
 
+/* The expanded chart adds a column that spells out the share of the peak. */
+.barRowDetail {
+  grid-template-columns: 44px minmax(0, 1fr) 34px 92px;
+}
+
+.barShare {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .barLabel {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -298,7 +331,7 @@
 
 .tagRankRow {
   display: grid;
-  grid-template-columns: 18px minmax(0, 1fr) minmax(56px, 1.1fr) auto;
+  grid-template-columns: 18px minmax(0, 1fr) minmax(56px, 1.1fr) 5ch;
   align-items: center;
   gap: 10px;
 }
@@ -473,6 +506,9 @@
 }
 
 .footer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   padding-top: 16px;
   font-size: 12px;
   color: var(--muted);
@@ -522,6 +558,10 @@
 
   .charts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cumulativeCard {
+    grid-column: span 2;
   }
 
   .tables {
@@ -632,9 +672,11 @@
   list-style: none;
 }
 
+/* A fixed count column keeps every track the same width, whatever the digit
+   count of the number next to it. */
 .genreRow {
   display: grid;
-  grid-template-columns: minmax(90px, 1.2fr) 2fr auto;
+  grid-template-columns: minmax(90px, 1.2fr) minmax(0, 2fr) 5ch;
   align-items: center;
   gap: 10px;
   font-size: 13px;
@@ -674,6 +716,7 @@
 .genreCount {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .comparisonGrid {
@@ -1026,4 +1069,33 @@
   .comparisonGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Expanded chart bodies inside the ChartZoom dialog: the extra room buys
+   bigger tiles, taller cells and readable labels rather than a stretched
+   copy of the card. */
+.zoomLarge .treemap {
+  height: 460px;
+}
+
+.zoomLarge .treemapLabel {
+  font-size: 13px;
+}
+
+.zoomLarge .barRow,
+.zoomLarge .genreRow,
+.zoomLarge .tagRankRow {
+  font-size: 13px;
+}
+
+.zoomLarge .heatmap {
+  max-width: none;
+}
+
+.zoomLarge .matrix {
+  grid-template-columns: 34px repeat(24, minmax(10px, 1fr));
+}
+
+.zoomLarge .matrixCell {
+  height: 22px;
 }
