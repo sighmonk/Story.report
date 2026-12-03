@@ -48,6 +48,7 @@ const linkButtonStyle = {
 // server already wrote, so a mismatch can never hide a file.
 const SLIDE_LABELS = [
   'Cover',
+  'Year in numbers',
   'Top artists',
   'Top albums',
   'Top tracks',
@@ -195,7 +196,7 @@ export default function Wrapped({ initialYear, years, slides }) {
         Yearly wrapped
       </h1>
       <p style={{ color: '#bdb7ab', maxWidth: '640px', lineHeight: 1.6, margin: '0 0 24px' }}>
-        A deck of nine 1080×1920 slides for a whole year: a cover collage of your top artists,
+        A deck of ten 1080×1920 slides for a whole year: a cover collage of your top artists,
         artists, albums and tracks with their artwork, genres, month by month, your listening clock
         with a day-by-day heatmap, the year&apos;s records and a closing card made to stand alone.
         Export the PDF or post the PNGs as a carousel.

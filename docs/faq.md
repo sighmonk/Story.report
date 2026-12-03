@@ -75,6 +75,18 @@ Yes. Click a **month tile** to report on that whole month, turn on **Select mont
 ### Is the data all-time?
 No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on listens inside that window.
 
+### What is on each yearly wrapped slide?
+`/wrapped` renders ten 1080×1920 slides from one calendar year: a cover collage
+of the top four artist portraits; a **year in numbers** summary (plays,
+listening time, unique artists/albums/tracks, an eight-artist mosaic, the top
+artist, album and track, and the year's top tags) that can be posted alone; top
+artists; top albums; top tracks; genres with the tag cloud; a month slide with
+the plays, listening time and different-artists series; the listening clock with
+a year heatmap; records (busiest day and week, longest streak, active days,
+top-5 share, plays per active day, listening time); and a closing card. The
+template lives in `lib/wrapped-template.js`, so `npm run wrapped:fixture` can
+render the whole deck from synthetic data without an account.
+
 ### Where do top tags come from?
 Top tags are assembled from the top artists in the selected month: MusicBrainz
 genres, Apple's `primaryGenreName` for every artist MusicBrainz has no genre for,

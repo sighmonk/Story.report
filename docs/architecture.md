@@ -291,26 +291,37 @@ account; a recipient with their own account fetches it from the form.
 
 `REPORT_PERIOD=year` (with `REPORT_YEAR`) switches `index.js` from the monthly
 story to the yearly deck. It fetches one whole local year of listens, summarises
-them with `lib/wrapped.js` (monthly trend, per-day series, busiest/quietest
-month and day, streak, weekday/hour peaks and strips, top-5 concentration,
-estimated listening time) plus the shared `lib/aggregate.js`, and renders nine
-1080×1920 Typst pages from the same typography, colours and helpers as the
-monthly report:
+them with `lib/wrapped.js` (monthly plays, listening time and different-artist
+series, per-day series, busiest/quietest month, busiest day and week, streak,
+weekday/hour peaks and strips, top-5 concentration, estimated listening time)
+plus the shared `lib/aggregate.js`, and renders ten 1080×1920 Typst pages from
+the same typography, colours and helpers as the monthly report:
 
 1. **Cover** — a 2×2 collage of the top four artist portraits, the year, plays
    and listening time.
-2. **Top artists** — ten rows with portraits, play counts and share of the year.
-3. **Top albums** — a 4×3 grid of album covers with captions.
-4. **Top tracks** — twelve rows with the album cover as a thumbnail.
-5. **Genres** — a primaviz horizontal bar chart plus the monthly report's
+2. **Year in numbers** — a standalone summary: plays and listening time, unique
+   artists/albums/tracks, an eight-portrait mosaic, the top artist, album and
+   track, the year's top tags and the active-day/streak footer.
+3. **Top artists** — ten rows with portraits, play counts and share of the year.
+4. **Top albums** — a 4×3 grid of album covers with captions.
+5. **Top tracks** — twelve rows with the album cover as a thumbnail.
+6. **Genres** — a primaviz horizontal bar chart plus the monthly report's
    primaviz tag cloud.
-6. **Months** — a primaviz bar chart with value labels and the busiest/quietest
-   month.
-7. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
+7. **Months** — a primaviz plays bar chart with value labels, and two smaller
+   series underneath: listening time per month and different artists per month,
+   with the busiest/quietest month.
+8. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
    weekday × hour heatmap and a calendar heatmap of the whole year.
-8. **Records** — busiest day, longest streak, active days, top-5 share, plays
-   per active day and listening time.
-9. **Closing card** — a standalone summary with the top artist's portrait.
+9. **Records** — busiest day and week, longest streak, active days, top-5 share,
+   plays per active day, listening time and artist count.
+10. **Closing card** — a standalone summary with the top artist's portrait.
+
+The deck string itself is built by `lib/wrapped-template.js` (`buildWrappedTypst`),
+a pure module that takes fonts, colours, the listening-time unit and a tag-cloud
+callback. `WRAPPED_SLIDE_COUNT` is the length of its slide list, so the compiler
+check and the web UI labels share one source of truth. `npm run wrapped:fixture`
+renders a synthetic year through the same module and fails when any slide spills
+onto a second page.
 
 Artwork resolution follows the report policy: artist portraits come from the
 listens' own `artworkUrl` first and the provider second; album covers use the

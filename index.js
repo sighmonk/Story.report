@@ -12,6 +12,8 @@ import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
 import { buildWrapped, yearRange } from './lib/wrapped.js';
+import { buildWrappedTypst, WRAPPED_SLIDE_COUNT } from './lib/wrapped-template.js';
+import { escapeTypstMarkup } from './lib/typst-text.js';
 
 // Load environment variables
 dotenv.config();
@@ -148,11 +150,6 @@ function getTextColor(bgColor, textColorMode = 'auto') {
   return whiteRatio >= blackRatio ? 'ffffff' : '000000';
 }
 
-// Escape user-supplied text that is inserted into Typst markup content so it
-// cannot change the template (e.g. a display name containing "#" or "[").
-function escapeTypstMarkup(text) {
-  return String(text).replace(/([\\#$\[\]*_`<>@])/g, '\\$1');
-}
 
 function previousMonthWindow(now = new Date()) {
   return {
@@ -1182,13 +1179,13 @@ export function buildTemplateData(jsonReport) {
 }
 
 /**
- * Yearly wrapped deck: nine 1080x1920 slides rendered from one year of listens.
+ * Yearly wrapped deck: ten 1080x1920 slides rendered from one year of listens.
  * The monthly report keeps its own template; this one only draws year figures.
  *
  * The deck version is stored in the cached report.json: a cache written by an
  * older template is ignored (and refetched once) so the new fields always exist.
  */
-const WRAPPED_DECK_VERSION = 3;
+const WRAPPED_DECK_VERSION = 4;
 
 function resolveWrappedYear() {
   const configured = Number.parseInt(process.env.REPORT_YEAR || '', 10);
@@ -1202,14 +1199,6 @@ function resolveWrappedYear() {
 
 function wrappedOutputDir(year) {
   return path.join(GENERATED_DIR, 'wrapped', String(year));
-}
-
-function formatNumber(value) {
-  return new Intl.NumberFormat('en-GB').format(Number(value) || 0);
-}
-
-function formatListeningMs(totalMs) {
-  return formatListeningTime(totalMs, REPORT_OVERRIDES.timeUnits);
 }
 
 function loadCachedWrapped(dir, sourceId) {
@@ -1337,489 +1326,30 @@ async function fetchYearData(source, year) {
   };
 }
 
-/** Percent of a total, rounded, as plain text. */
-function sharePercent(part, total) {
-  if (!total) return '0%';
-  return `${Math.round((Number(part) / Number(total)) * 100)}%`;
-}
-
 function generateWrappedTemplate(data) {
   console.log('🎨 Generating the yearly wrapped deck...');
 
-  const { summary, userInfo, topArtistsImages, totalListenMs } = data;
   const { typography } = config;
   const primaryFontValue = REPORT_OVERRIDES.font || typography.font;
   const secondaryFontValue =
     REPORT_OVERRIDES.fontSecondary || typography.fontSecondary || primaryFontValue;
-  const fontSpec = resolveTypstFontSpec(primaryFontValue, typography.monoFont);
-  const secondarySpec = resolveTypstFontSpec(secondaryFontValue, typography.monoFont);
-
   const bgColorHex = REPORT_OVERRIDES.bg || config.colors.background || '#0f0f0f';
-  const textColor = getTextColor(bgColorHex, REPORT_OVERRIDES.textColorMode);
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
-  const displayName = REPORT_OVERRIDES.displayName
-    ? escapeTypstMarkup(REPORT_OVERRIDES.displayName.trim())
-    : escapeTypstMarkup(userInfo?.username || '');
 
-  const year = Number(summary.year) || 0;
-  const plays = Number(summary.plays) || 0;
-  const listeningMs = Number(summary.listeningMs ?? totalListenMs) || 0;
-  const topArtists = Array.isArray(summary.topArtists) ? summary.topArtists : [];
-  const topAlbums = Array.isArray(summary.topAlbums) ? summary.topAlbums : [];
-  const topTracks = Array.isArray(summary.topTracks) ? summary.topTracks : [];
-  const topTags = Array.isArray(summary.topTags) ? summary.topTags : [];
-  const months = Array.isArray(summary.months) ? summary.months : [];
-  const daily = Array.isArray(summary.daily) ? summary.daily : [];
-  const hours = Array.isArray(summary.hours) ? summary.hours : new Array(24).fill(0);
-  const weekdays = Array.isArray(summary.weekdays) ? summary.weekdays : new Array(7).fill(0);
-  const streak = summary.streak || { days: 0, from: null, to: null };
-  const busiestDay = summary.busiestDay || null;
-  const activeDays = Number(summary.activeDays) || 0;
-  const averagePerActiveDay = Number(summary.averagePerActiveDay) || 0;
-  const concentrationShare = Number(summary.concentration) || 0;
-
-  // Old caches may predate the per-item artwork fields; a missing path falls
-  // back to a plain tile instead of failing the compile.
-  const artistImageBy = new Map(
-    (Array.isArray(topArtistsImages) ? topArtistsImages : [])
-      .filter((entry) => entry.imagePath)
-      .map((entry) => [entry.artist, entry.imagePath])
-  );
-  const albumCoverBy = new Map(
-    (Array.isArray(data.albumCovers) ? data.albumCovers : [])
-      .filter((cover) => cover.imagePath)
-      .map((cover) => [cover.key, cover.imagePath])
-  );
-  const trackCoverBy = new Map(
-    (Array.isArray(data.trackCovers) ? data.trackCovers : [])
-      .filter((cover) => cover.imagePath)
-      .map((cover) => [cover.key, cover.imagePath])
-  );
-  const pathArg = (imagePath) => (imagePath ? JSON.stringify(imagePath) : 'none');
-  const chartTheme = `(
-  palette: (rgb("${accentColorHex}"),),
-  text-color: rgb("${textColor}"),
-  text-color-light: rgb("#8a8a8a"),
-  background: rgb("${bgColorHex}"),
-  border-color: rgb("#333333"),
-  base-size: 16pt,
-  base-gap: 8pt,
-)`;
-
-  // 1. Cover: a collage of the top four portraits above the year.
-  const coverPortraits = [...artistImageBy.values()].slice(0, 4);
-  const coverCollage = coverPortraits.length
-    ? `#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 10pt,
-  row-gutter: 10pt,
-  ${coverPortraits.map((imagePath) => `portrait(${pathArg(imagePath)}, 400pt)`).join(',\n  ')}
-)`
-    : '';
-
-  // 2. Top artists with portraits.
-  const artistRows = topArtists
-    .slice(0, 10)
-    .map((artist) => {
-      const meta = `${formatNumber(artist.playcount)} plays · ${sharePercent(artist.playcount, plays)}`;
-      return `#artist-row(${artist.rank}, ${JSON.stringify(artist.name)}, ${JSON.stringify(meta)}, ${pathArg(artistImageBy.get(artist.name))})`;
-    })
-    .join('\n');
-
-  // 3. Album covers; an album without a cover falls back to its artist portrait.
-  const albumCards = topAlbums
-    .slice(0, 12)
-    .map((album) => {
-      const cover = albumCoverBy.get(album.key) || artistImageBy.get(album.artist) || null;
-      return `album-card(${pathArg(cover)}, ${JSON.stringify(album.name)}, ${JSON.stringify(album.artist)})`;
-    });
-  const albumGrid = albumCards.length
-    ? `#grid(
-  columns: (1fr, 1fr, 1fr, 1fr),
-  column-gutter: 18pt,
-  row-gutter: 26pt,
-  ${albumCards.join(',\n  ')},
-)`
-    : '';
-
-  // 4. Tracks with their album cover.
-  const trackRows = topTracks
-    .slice(0, 12)
-    .map((track) => {
-      const meta = `${track.artist} · ${formatNumber(track.playcount)} plays`;
-      const cover = trackCoverBy.get(track.key) || artistImageBy.get(track.artist) || null;
-      return `#track-row(${pathArg(cover)}, ${JSON.stringify(track.name)}, ${JSON.stringify(meta)})`;
-    })
-    .join('\n');
-
-  // 5. Genres: a primaviz bar chart plus the same primaviz tag cloud the
-  // monthly report uses.
-  const genreTags = topTags.slice(0, 8);
-  const genreChart = genreTags.length
-    ? `#horizontal-bar-chart(
-  (
-    labels: (${genreTags.map((tag) => JSON.stringify(tag.name)).join(', ')}),
-    values: (${genreTags.map((tag) => Number(tag.count) || 0).join(', ')}),
-  ),
-  width: 100%,
-  bar-height: 0.55,
-  show-values: true,
-  theme: ${chartTheme},
-)`
-    : '';
-  // The wrapped deck keeps a fixed height so the cloud cannot grow past its slide.
-  const tagCloud = generateTagCloud(genreTags, 24, accentColorHex, bgColorHex, { height: 160 });
-
-  // 6. Months.
-  const monthChart = months.length
-    ? `#bar-chart(
-  (
-    labels: (${months.map((month) => JSON.stringify(month.label || month.short)).join(', ')}),
-    values: (${months.map((month) => Number(month.count) || 0).join(', ')}),
-  ),
-  width: 100%,
-  height: 640pt,
-  bar-width: 0.72,
-  show-values: true,
-  theme: ${chartTheme},
-)`
-    : '';
-
-  // 7. Hour and weekday bars, the weekday × hour heatmap and the daily
-  // calendar from primaviz. The matrix comes from the wrapped summary; older
-  // caches without it fall back to an empty grid.
-  const hourChart = `#bar-chart(
-  (
-    labels: (${hours.map((_, hour) => JSON.stringify(String(hour).padStart(2, '0'))).join(', ')}),
-    values: (${hours.map((value) => Number(value) || 0).join(', ')}),
-  ),
-  width: 100%,
-  height: 250pt,
-  bar-width: 0.68,
-  show-values: false,
-  theme: ${chartTheme},
-)`;
-  const weekdayChart = `#bar-chart(
-  (
-    labels: ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
-    values: (${weekdays.map((value) => Number(value) || 0).join(', ')}),
-  ),
-  width: 100%,
-  height: 230pt,
-  bar-width: 0.6,
-  show-values: false,
-  theme: ${chartTheme},
-)`;
-  const hourWeekday = summary.hourWeekday || {};
-  const hourWeekdayValues = Array.isArray(hourWeekday.values) ? hourWeekday.values : [];
-  const hasHourWeekday = hourWeekdayValues.some(
-    (row) => Array.isArray(row) && row.some((value) => Number(value) > 0)
-  );
-  const hourWeekdayHeatmap =
-    hasHourWeekday && hourWeekdayValues.length === 7
-      ? `#heatmap(
-  (
-    rows: (${(hourWeekday.rows || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
-      .map((row) => JSON.stringify(row))
-      .join(', ')}),
-    cols: (${(hourWeekday.cols || Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')))
-      .map((col) => JSON.stringify(col))
-      .join(', ')}),
-    values: (${hourWeekdayValues
-      .map((row) => `(${row.map((value) => Number(value) || 0).join(', ')})`)
-      .join(', ')}),
-  ),
-  cell-size: 24pt,
-  show-values: false,
-  show-legend: false,
-  palette: (rgb("#2b2b2b"), rgb("${accentColorHex}")),
-  theme: ${chartTheme},
-)`
-      : '';
-  const hourWeekdayBlock = hourWeekdayHeatmap
-    ? `#text(size: 22pt, fill: muted, font: font-secondary)[Weekday by hour]
-#v(6pt)
-${hourWeekdayHeatmap}`
-    : '';
-  const calendarHeatmap = daily.length
-    ? `#calendar-heatmap(
-  (
-    dates: (${daily.map((day) => JSON.stringify(day.date)).join(', ')}),
-    values: (${daily.map((day) => Number(day.count) || 0).join(', ')}),
-  ),
-  cell-size: 13pt,
-  show-month-labels: true,
-  show-day-labels: true,
-  palette: (rgb("#2b2b2b"), rgb("${accentColorHex}")),
-  theme: ${chartTheme},
-)`
-    : '';
-
-  // 8. Records.
-  const records = [
-    [
-      busiestDay ? formatNumber(busiestDay.plays) : '—',
-      'plays on your busiest day',
-      busiestDay ? busiestDay.label : 'no plays',
-    ],
-    [
-      `${streak.days} ${streak.days === 1 ? 'day' : 'days'}`,
-      'longest streak of days with a play',
-      streak.from ? `${streak.from} → ${streak.to}` : 'no streak',
-    ],
-    [
-      formatNumber(activeDays),
-      'days with at least one play',
-      `${sharePercent(activeDays, daily.length)} of the year`,
-    ],
-    [
-      `${Math.round(concentrationShare * 100)}%`,
-      'of plays by your top 5 artists',
-      `${formatNumber(plays)} plays in total`,
-    ],
-    [
-      averagePerActiveDay.toFixed(1),
-      'plays per active day',
-      summary.busiestMonth ? `busiest month: ${summary.busiestMonth.label}` : '',
-    ],
-    [
-      formatListeningMs(listeningMs),
-      'of listening',
-      summary.quietestMonth ? `quietest month: ${summary.quietestMonth.label}` : '',
-    ],
-  ];
-  const recordCards = records.map(
-    ([value, label, sub]) =>
-      `record-card(${JSON.stringify(value)}, ${JSON.stringify(label)}, ${JSON.stringify(sub)})`
-  );
-
-  const topArtist = topArtists[0] || null;
-  const topArtistPortrait = topArtist
-    ? `portrait(${pathArg(artistImageBy.get(topArtist.name))}, 420pt)`
-    : '';
-
-  return `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": word-cloud, bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
-
-#set page(
-  width: 1080pt,
-  height: 1920pt,
-  margin: 90pt,
-  fill: rgb("${bgColorHex}"),
-)
-#set text(font: ${fontSpec}, size: 28pt, fill: rgb("${textColor}"))
-#set par(leading: 0.7em)
-
-#let accent = rgb("${accentColorHex}")
-#let muted = rgb("#8a8a8a")
-#let font-secondary = ${secondarySpec}
-
-#let kicker(body) = {
-  set text(size: 22pt, fill: muted, tracking: 2pt, font: font-secondary)
-  body
+  return buildWrappedTypst(data, {
+    fontSpec: resolveTypstFontSpec(primaryFontValue, typography.monoFont),
+    secondarySpec: resolveTypstFontSpec(secondaryFontValue, typography.monoFont),
+    bgColorHex,
+    textColor: getTextColor(bgColorHex, REPORT_OVERRIDES.textColorMode),
+    accentColorHex,
+    displayName: REPORT_OVERRIDES.displayName
+      ? REPORT_OVERRIDES.displayName.trim()
+      : data.userInfo?.username || '',
+    formatListening: (ms) => formatListeningTime(ms, REPORT_OVERRIDES.timeUnits),
+    renderTagCloud: (tags, options) =>
+      generateTagCloud(tags, 24, accentColorHex, bgColorHex, options),
+  });
 }
-#let slide-title(body) = {
-  set text(size: 54pt, weight: "bold")
-  body
-}
-#let portrait(path, size) = if path == none {
-  rect(width: size, height: size, fill: rgb("#242424"))
-} else {
-  image(path, width: size, height: size, fit: "cover")
-}
-#let stat(value, label) = [
-  #text(size: 54pt, weight: "bold")[#value]
-  #linebreak()
-  #text(size: 22pt, fill: muted, font: font-secondary)[#label]
-]
-#let artist-row(rank, name, meta, path) = {
-  grid(
-    columns: (38pt, 96pt, 1fr, auto),
-    column-gutter: 18pt,
-    align: horizon,
-    [#text(size: 22pt, fill: muted)[#rank]],
-    portrait(path, 96pt),
-    [#text(size: 30pt, weight: "bold")[#name]],
-    [#text(size: 22pt, fill: accent)[#meta]],
-  )
-  v(16pt)
-}
-#let album-card(path, name, artist) = [
-  #portrait(path, 196pt)
-  #v(8pt)
-  #text(size: 22pt, weight: "bold")[#name]
-  #linebreak()
-  #text(size: 20pt, fill: muted)[#artist]
-]
-#let track-row(path, name, meta) = {
-  grid(
-    columns: (80pt, 1fr, auto),
-    column-gutter: 18pt,
-    align: horizon,
-    portrait(path, 80pt),
-    [#text(size: 28pt, weight: "bold")[#name]],
-    [#text(size: 22pt, fill: accent)[#meta]],
-  )
-  v(10pt)
-}
-#let record-card(value, label, sub) = [
-  #text(size: 44pt, weight: "bold")[#value]
-  #v(2pt)
-  #text(size: 22pt, fill: muted, font: font-secondary)[#label]
-  #v(2pt)
-  #text(size: 20pt, fill: accent, font: font-secondary)[#sub]
-]
-
-// 1. Cover
-#kicker[Story.report · Yearly wrapped]
-#v(16pt)
-#text(size: 30pt, fill: muted, font: font-secondary)[${displayName}]
-#v(18pt)
-${coverCollage}
-#v(24pt)
-#text(size: 150pt, weight: "bold")[${year}]
-#v(0pt)
-#text(size: 48pt, fill: accent)[${formatNumber(plays)} plays]
-#v(6pt)
-#text(size: 30pt)[${formatListeningMs(listeningMs)} of listening${summary.listeningEstimated ? ' · estimated' : ''}]
-#v(1fr)
-#grid(
-  columns: (1fr, 1fr, 1fr),
-  column-gutter: 24pt,
-  stat("${formatNumber(summary.uniqueArtists)}", "artists"),
-  stat("${formatNumber(summary.uniqueAlbums)}", "albums"),
-  stat("${formatNumber(summary.uniqueTracks)}", "tracks"),
-)
-
-#pagebreak()
-
-// 2. Top artists
-#kicker[Top artists]
-#v(6pt)
-#slide-title[Your year in voices]
-#v(22pt)
-${artistRows}
-#v(1fr)
-#text(size: 20pt, fill: muted)[Top ${Math.min(10, topArtists.length)} of ${formatNumber(summary.uniqueArtists)} artists]
-
-#pagebreak()
-
-// 3. Albums
-#kicker[Records on repeat]
-#v(6pt)
-#slide-title[The albums on repeat]
-#v(40pt)
-${albumGrid}
-#v(1fr)
-#text(size: 20pt, fill: muted)[Top ${Math.min(12, topAlbums.length)} of ${formatNumber(summary.uniqueAlbums)} albums]
-
-#pagebreak()
-
-// 4. Tracks
-#kicker[Songs you wore out]
-#v(6pt)
-#slide-title[The tracks on repeat]
-#v(20pt)
-${trackRows}
-#v(1fr)
-#text(size: 20pt, fill: muted)[Top ${Math.min(12, topTracks.length)} of ${formatNumber(summary.uniqueTracks)} tracks]
-
-#pagebreak()
-
-// 5. Genres
-#kicker[What the year sounded like]
-#v(6pt)
-#slide-title[The genres you lived in]
-#v(30pt)
-${genreChart}
-#v(36pt)
-#text(size: 22pt, weight: "bold", fill: rgb("${textColor}"), font: font-secondary)[Top tags]
-#v(10pt)
-${tagCloud}
-#v(1fr)
-#text(size: 20pt, fill: muted)[Weighted by the playcount of the artists they describe]
-
-#pagebreak()
-
-// 6. Months
-#kicker[Month by month]
-#v(6pt)
-#slide-title[How the year unfolded]
-#v(30pt)
-${monthChart}
-#v(1fr)
-#text(size: 26pt)[Busiest month: #text(fill: accent)[${summary.busiestMonth ? `${summary.busiestMonth.label} · ${formatNumber(summary.busiestMonth.count)} plays` : '—'}]]
-#v(10pt)
-#text(size: 26pt)[Quietest month: #text(fill: accent)[${summary.quietestMonth ? `${summary.quietestMonth.label} · ${formatNumber(summary.quietestMonth.count)} plays` : '—'}]]
-
-#pagebreak()
-
-// 7. When you listened
-#kicker[When you listened]
-#v(6pt)
-#slide-title[Your listening clock]
-#v(20pt)
-${hourChart}
-${weekdayChart}
-#v(1fr)
-#text(size: 22pt, fill: muted, font: font-secondary)[Every day of the year]
-#v(10pt)
-${calendarHeatmap}
-#v(16pt)
-${hourWeekdayBlock}
-#v(1fr)
-#text(size: 28pt)[Peak hour: #text(fill: accent)[${String(summary.hour?.hour ?? 0).padStart(2, '0')}:00]] #text(size: 22pt, fill: muted)[· favourite weekday: #text(fill: accent)[${summary.weekday?.label || '—'}]]
-
-#pagebreak()
-
-// 8. Records
-#kicker[The year in records]
-#v(6pt)
-#slide-title[Numbers worth posting]
-#v(1fr)
-#grid(
-  columns: (1fr, 1fr),
-  column-gutter: 44pt,
-  row-gutter: 90pt,
-  ${recordCards.join(',\n  ')},
-)
-#v(1fr)
-
-#pagebreak()
-
-// 9. Closing
-#kicker[Until next year]
-#v(24pt)
-#text(size: 130pt, weight: "bold")[${year}]
-#v(22pt)
-#grid(
-  columns: (1fr, auto, 1fr),
-  [ ],
-  ${topArtistPortrait},
-  [ ],
-)
-#v(22pt)
-#align(center)[
-  #text(size: 22pt, fill: muted, font: font-secondary)[Your top artist]
-  #linebreak()
-  #text(size: 46pt, weight: "bold")[${escapeTypstMarkup(topArtist?.name || '—')}]
-  #linebreak()
-  #text(size: 26pt, fill: accent)[${topArtist ? `${formatNumber(topArtist.playcount)} plays` : ''}]
-]
-#v(1fr)
-#align(center)[
-  #text(size: 28pt)[${formatNumber(plays)} plays · ${formatListeningMs(listeningMs)} · ${formatNumber(summary.uniqueArtists)} artists]
-  #linebreak()
-  #v(8pt)
-  #text(size: 24pt, fill: accent)[Make ${year + 1} count too.]
-  #linebreak()
-  #v(14pt)
-  #text(size: 20pt, fill: muted, font: font-secondary)[Generated by Story.report]
-]
-`;
-}
-
-const WRAPPED_SLIDE_COUNT = 9;
 
 function compileWrappedDeck(typstFilePath, dir, slideCount) {
   const fontPathArgs = getTypstFontPathArgs();
