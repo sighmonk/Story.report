@@ -1555,7 +1555,7 @@ function generateWrappedTemplate(data) {
     .map((month) => {
       const height = month.count ? 100 + Math.round((month.count / monthMax) * 760) : 12;
       const fill = month.count ? `rgb("${accentColorHex}")` : 'rgb("#2a2a2a")';
-      return `box(width: 62pt, height: ${height}pt, radius: 8pt, fill: ${fill})`;
+      return `box(width: 100%, height: ${height}pt, radius: 8pt, fill: ${fill})`;
     })
     .join(',\n  ');
   const monthCounts = months
@@ -1782,21 +1782,21 @@ ${tagCloud}
 #slide-title[How the year unfolded]
 #v(70pt)
 #grid(
-  columns: (auto,) * 12,
+  columns: (1fr,) * 12,
   column-gutter: 14pt,
   align: bottom,
   ${monthBars}
 )
 #v(10pt)
 #grid(
-  columns: (auto,) * 12,
+  columns: (1fr,) * 12,
   column-gutter: 14pt,
   align: center,
   ${monthCounts}
 )
 #v(6pt)
 #grid(
-  columns: (auto,) * 12,
+  columns: (1fr,) * 12,
   column-gutter: 14pt,
   align: center,
   ${monthLabels}

@@ -363,6 +363,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Month labels sit under their bars on the wrapped months slide.** The bars,
+  counts and month names were three separate grids with `auto` columns, so each
+  column took the width of its own content and the labels drifted away from the
+  bars. All three now share twelve equal `1fr` columns and the bars fill their
+  column.
 - **A failed request shows a readable error instead of a JSON parse exception.**
   When the server (or a proxy in front of it) answered with an HTML error page,
   `resp.json()` threw and the panel printed `JSON.parse: unexpected character…`
