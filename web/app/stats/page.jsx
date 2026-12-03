@@ -2,20 +2,28 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 
 import SiteFooter from '../../components/SiteFooter';
+import StatsAccountForm from '../../components/StatsAccountForm';
+import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import { getRunId } from '../../lib/runs.js';
 import { buildStatsView, formatListeningTime, formatPercent } from '../../lib/stats.js';
-import { resolveStatsPeriod, yearOptions } from '../../lib/stats-period.js';
+import {
+  defaultRange,
+  resolveRequestedRange,
+  resolveStatsPeriod,
+  yearOptions,
+} from '../../lib/stats-period.js';
 import { storage } from '../../lib/storage.js';
 import styles from './stats.module.css';
 
-// The page reads a per-browser run directory, so it must never be prerendered.
+// The page reads per-browser artifacts and can fetch a period, so it must never
+// be prerendered.
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Story.report — listening statistics',
   description:
-    'Charts for the report generated in this browser: plays per day, hour and weekday distribution, tags and the top artists, albums and tracks.',
+    'A standalone statistics view for a month, a year or a custom range: plays per day, hour and weekday, genres, top artists, albums and tracks, comparisons and CSV/SVG exports.',
 };
 
 const numberFormatter = new Intl.NumberFormat('en-GB');
@@ -25,16 +33,32 @@ const dateFormatter = new Intl.DateTimeFormat('en-GB', {
   year: 'numeric',
 });
 
-async function loadCachedReport(runId) {
-  if (!runId) return null;
-  const result = await storage.readReportJson(runId);
-  return result.report || null;
+function formatDate(value) {
+  if (!value) return '';
+  return dateFormatter.format(new Date(`${value}T00:00:00`));
 }
 
 function formatGeneratedAt(value) {
   if (!value) return null;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : dateFormatter.format(date);
+}
+
+function formatRangeLabel(range) {
+  if (!range?.from || !range?.to) return '';
+  return range.from === range.to
+    ? formatDate(range.from)
+    : `${formatDate(range.from)} – ${formatDate(range.to)}`;
+}
+
+function sourceLabel(source) {
+  return source === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
+}
+
+async function loadCachedReport(runId) {
+  if (!runId) return null;
+  const result = await storage.readReportJson(runId);
+  return result.report || null;
 }
 
 function BarChart({ rows }) {
@@ -58,14 +82,131 @@ function BarChart({ rows }) {
   );
 }
 
-function TopTable({ id, title, rows }) {
+function CumulativeChart({ points }) {
+  if (!points?.length) return null;
+  const width = 720;
+  const height = 220;
+  const padding = 28;
+  const max = Math.max(1, ...points.map((point) => point.cumulative));
+  const coordinates = points.map((point, index) => {
+    const x = padding + ((width - padding * 2) * index) / Math.max(1, points.length - 1);
+    const y = height - padding - (point.cumulative / max) * (height - padding * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+
+  return (
+    <svg
+      className={styles.cumulative}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={`Cumulative plays from ${points[0].date} to ${points[points.length - 1].date}, ending at ${numberFormatter.format(points[points.length - 1].cumulative)} plays.`}
+    >
+      <line
+        x1={padding}
+        y1={height - padding}
+        x2={width - padding}
+        y2={height - padding}
+        stroke="rgba(255,255,255,0.16)"
+      />
+      <polyline points={coordinates.join(' ')} fill="none" stroke="#e8d5a3" strokeWidth="3" />
+      <text x={padding} y={height - 6} fontSize="11" fill="#8a8a8a">
+        {points[0].date}
+      </text>
+      <text x={width - padding} y={height - 6} fontSize="11" fill="#8a8a8a" textAnchor="end">
+        {points[points.length - 1].date}
+      </text>
+      <text x={width - padding} y="18" fontSize="12" fill="#bdb7ab" textAnchor="end">
+        {numberFormatter.format(points[points.length - 1].cumulative)} plays
+      </text>
+    </svg>
+  );
+}
+
+function HourWeekdayMatrix({ matrix }) {
+  if (!matrix?.cells?.length) return null;
+  const peak = matrix.cells.reduce(
+    (best, cell) => (cell.count > best.count ? cell : best),
+    matrix.cells[0]
+  );
+  const peakRow = matrix.rows.find((row) => row.weekday === peak.weekday);
+
+  return (
+    <figure className={styles.card}>
+      <figcaption className={styles.figureCaption}>
+        <span className={styles.cardTitle}>Hour by weekday</span>
+        <span className={styles.cardNote}>
+          {peak.count
+            ? `Peak: ${String(peak.hour).padStart(2, '0')}:00 on ${peakRow?.label || 'a weekday'} with ${numberFormatter.format(peak.count)} plays`
+            : 'No plays in this range'}
+        </span>
+      </figcaption>
+      <div className={styles.matrixWrap} role="img" aria-label={`Hour by weekday heatmap. ${peak.count ? `Peak ${String(peak.hour).padStart(2, '0')}:00 on ${peakRow?.label}.` : 'No plays.'}`}>
+        <div className={styles.matrix} aria-hidden="true">
+          <span />
+          {Array.from({ length: 24 }, (_, hour) => (
+            <span key={`h-${hour}`} className={styles.matrixHour}>
+              {hour % 6 === 0 ? String(hour).padStart(2, '0') : ''}
+            </span>
+          ))}
+          {matrix.rows.map((row) => (
+            <span key={row.weekday} className={styles.matrixContents}>
+              <span className={styles.matrixDay}>{row.short}</span>
+              {matrix.cells
+                .filter((cell) => cell.weekday === row.weekday)
+                .map((cell) => (
+                  <span
+                    key={cell.hour}
+                    className={styles.matrixCell}
+                    style={{
+                      background: cell.level
+                        ? `rgba(232,213,163,${0.14 + cell.level * 0.18})`
+                        : 'rgba(255,255,255,0.05)',
+                    }}
+                  />
+                ))}
+            </span>
+          ))}
+        </div>
+      </div>
+    </figure>
+  );
+}
+
+function GenreBars({ tags }) {
+  if (!tags?.length) return null;
+  const peak = Math.max(1, ...tags.map((tag) => tag.count));
+  return (
+    <figure className={styles.card}>
+      <figcaption className={styles.figureCaption}>
+        <span className={styles.cardTitle}>Genres</span>
+        <span className={styles.cardNote}>weighted by the playcount of the artists they describe</span>
+      </figcaption>
+      <ul className={styles.genreBars}>
+        {tags.slice(0, 8).map((tag) => (
+          <li key={tag.name} className={styles.genreRow}>
+            <span className={styles.genreName}>{tag.name}</span>
+            <span className={styles.genreTrack}>
+              <span
+                className={styles.genreFill}
+                style={{ width: `${Math.round((tag.count / peak) * 100)}%` }}
+              />
+            </span>
+            <span className={styles.genreCount}>{numberFormatter.format(tag.count)}</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+function TopTable({ id, title, rows, emptyNote }) {
   return (
     <section className={styles.card} aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className={styles.cardTitle}>
         {title}
       </h2>
       {rows.length === 0 ? (
-        <p className={styles.cardNote}>No plays in this range.</p>
+        <p className={styles.cardNote}>{emptyNote || 'No plays in this range.'}</p>
       ) : (
         <table className={styles.table}>
           <caption className={styles.visuallyHidden}>{title}</caption>
@@ -88,8 +229,27 @@ function TopTable({ id, title, rows }) {
               <tr key={row.key}>
                 <td className={styles.rankCell}>{row.rank}</td>
                 <td className={styles.nameCell}>
-                  <span className={styles.itemName}>{row.name}</span>
-                  {row.artist ? <span className={styles.itemMeta}>{row.artist}</span> : null}
+                  <span className={styles.itemWithArt}>
+                    {row.artworkUrl ? (
+                      <img
+                        className={styles.artwork}
+                        src={row.artworkUrl}
+                        alt=""
+                        width="40"
+                        height="40"
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className={styles.artworkFallback} aria-hidden="true">
+                        {String(row.name || '?').slice(0, 1)}
+                      </span>
+                    )}
+                    <span className={styles.itemText}>
+                      <span className={styles.itemName}>{row.name}</span>
+                      {row.artist ? <span className={styles.itemMeta}>{row.artist}</span> : null}
+                    </span>
+                  </span>
                 </td>
                 <td className={styles.numberCell}>{numberFormatter.format(row.playcount)}</td>
                 <td className={styles.numberCell}>{formatPercent(row.share)}</td>
@@ -102,13 +262,13 @@ function TopTable({ id, title, rows }) {
   );
 }
 
-function Header({ slug, rangeLabel, generatedAt, hasReport = false }) {
+function Header({ slug, rangeLabel, generatedAt, source, hasReport = false }) {
   return (
     <header className={styles.header}>
       <Link href="/app" className={styles.backLink}>
         ← Back to the generator
       </Link>
-      <h1 className={styles.title}>{slug ? `${slug}'s month in music` : 'Your month in music'}</h1>
+      <h1 className={styles.title}>{slug ? `${slug}'s listening statistics` : 'Your listening statistics'}</h1>
       <p className={styles.meta}>
         <span>{rangeLabel || 'Listening statistics'}</span>
         <span className={styles.metaDot} aria-hidden="true">
@@ -116,57 +276,248 @@ function Header({ slug, rangeLabel, generatedAt, hasReport = false }) {
         </span>
         <span>
           {generatedAt
-            ? `Report generated ${generatedAt}`
+            ? `Computed ${generatedAt}`
             : hasReport
-              ? 'Report cached in this browser'
-              : 'No cached report yet'}
+              ? 'Cached in this browser'
+              : 'No cached data yet'}
         </span>
+        {source ? (
+          <>
+            <span className={styles.metaDot} aria-hidden="true">
+              ·
+            </span>
+            <span>{sourceLabel(source)}</span>
+          </>
+        ) : null}
       </p>
     </header>
   );
 }
 
-function PeriodNotice({ notice, range, cachedRange }) {
-  const label =
-    range.from === range.to
-      ? range.from
-      : `${dateFormatter.format(new Date(`${range.from}T00:00:00`))} – ${dateFormatter.format(
-          new Date(`${range.to}T00:00:00`)
-        )}`;
-
-  if (notice === 'missing') {
-    return (
-      <section className={styles.empty}>
-        <h2 className={styles.emptyTitle}>{label} is not cached in this browser</h2>
-        <p className={styles.emptyText}>
-          The charts on this page are computed from the report already generated in this browser
-          {cachedRange
-            ? ` (${dateFormatter.format(new Date(`${cachedRange.from}T00:00:00`))} – ${dateFormatter.format(
-                new Date(`${cachedRange.to}T00:00:00`)
-              )})`
-            : ''}
-          . Fetching another period is the next step of the analytics work; for now generate that
-          period and the view switches to its charts.
-        </p>
-        <Link href="/app" className={styles.cta}>
-          Generate this period
-        </Link>
-      </section>
-    );
-  }
+function FetchNotice({ notice, range, cachedRange, meta }) {
+  const label = formatRangeLabel(range);
+  const cached = cachedRange
+    ? ` The monthly report cached in this browser covers ${formatRangeLabel(cachedRange)}.`
+    : '';
 
   return (
     <section className={styles.empty}>
-      <h2 className={styles.emptyTitle}>No report in this browser yet</h2>
+      <h2 className={styles.emptyTitle}>
+        {notice === 'missing' ? `${label} is not cached in this browser` : 'No statistics in this browser yet'}
+      </h2>
       <p className={styles.emptyText}>
-        Statistics are built from the report cached for this browser, so nothing is fetched from
-        ListenBrainz or Last.fm here. Generate a report first and the charts appear for the same
-        month.
+        {notice === 'missing'
+          ? `Fetching it now uses your own account and runs on this server.${cached}`
+          : 'Type your account below to fetch a period. Nothing is fetched until you ask.'}
       </p>
-      <Link href="/app" className={styles.cta}>
-        Open the generator
-      </Link>
+      <StatsAccountForm
+        range={range}
+        initialSource={meta?.source}
+        initialUsername={meta?.username}
+      />
     </section>
+  );
+}
+
+function ComparisonSection({ comparison }) {
+  if (!comparison) return null;
+  return (
+    <section className={styles.card} aria-labelledby="comparison-heading">
+      <h2 id="comparison-heading" className={styles.cardTitle}>
+        Compared with {comparison.label}
+      </h2>
+      {comparison.available ? (
+        <div className={styles.comparisonGrid}>
+          {comparison.metrics.map((metric) => {
+            const current =
+              metric.key === 'listening'
+                ? formatListeningTime(metric.current)
+                : numberFormatter.format(metric.current);
+            const previous =
+              metric.key === 'listening'
+                ? formatListeningTime(metric.previous)
+                : numberFormatter.format(metric.previous);
+            const delta =
+              metric.key === 'listening'
+                ? formatListeningTime(Math.abs(metric.delta))
+                : numberFormatter.format(Math.abs(metric.delta));
+            const tone = metric.delta > 0 ? styles.deltaUp : metric.delta < 0 ? styles.deltaDown : '';
+            return (
+              <div key={metric.key} className={styles.comparisonCard}>
+                <p className={styles.cardLabel}>{metric.label}</p>
+                <p className={styles.comparisonValue}>{current}</p>
+                <p className={`${styles.cardNote} ${tone}`}>
+                  {metric.percent === null
+                    ? `no previous data (${previous})`
+                    : `${metric.delta >= 0 ? '+' : '−'}${delta} (${metric.percent >= 0 ? '+' : ''}${Math.round(metric.percent * 100)}%) vs ${previous}`}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className={styles.cardNote}>
+          The previous period could not be fetched, so no comparison is shown.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function YearSection({ year, genreEvolution, newArtists, busiestWeek }) {
+  if (!year) return null;
+  const months = year.monthly || year.months || [];
+  const peak = Math.max(1, ...months.map((month) => month.count));
+  const genrePeak = Math.max(
+    1,
+    ...(genreEvolution?.months || []).flatMap((month) => month.values.map((value) => value.count))
+  );
+
+  return (
+    <>
+      <section className={styles.card} aria-labelledby="year-trend-heading">
+        <h2 id="year-trend-heading" className={styles.cardTitle}>
+          Month by month
+        </h2>
+        <div
+          className={styles.yearTrend}
+          role="img"
+          aria-label={`Plays per month in ${year.year}: ${months.map((month) => `${month.label} ${numberFormatter.format(month.count)}`).join(', ')}.`}
+        >
+          {months.map((month) => (
+            <div key={month.key || month.month} className={styles.yearMonth}>
+              <span className={styles.yearBarTrack}>
+                <span
+                  className={styles.yearBar}
+                  style={{ height: `${month.count ? Math.max(4, Math.round((month.count / peak) * 100)) : 2}%` }}
+                />
+              </span>
+              <span className={styles.yearMonthLabel}>{month.label}</span>
+              <span className={styles.yearMonthCount}>{numberFormatter.format(month.count)}</span>
+            </div>
+          ))}
+        </div>
+        <details className={styles.details}>
+          <summary className={styles.summary}>Month values</summary>
+          <ul className={styles.dayList}>
+            {months.map((month) => (
+              <li key={month.key || month.month}>
+                <span>{month.label}</span>
+                <span>
+                  {numberFormatter.format(month.count)} plays · {formatListeningTime(month.listeningMs)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      </section>
+
+      <section className={styles.card} aria-labelledby="year-records-heading">
+        <h2 id="year-records-heading" className={styles.cardTitle}>
+          The year in records
+        </h2>
+        <div className={styles.comparisonGrid}>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Busiest day</p>
+            <p className={styles.comparisonValue}>
+              {year.busiestDay ? numberFormatter.format(year.busiestDay.plays) : '—'}
+            </p>
+            <p className={styles.cardNote}>{year.busiestDay?.label || 'no plays'}</p>
+          </div>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Longest streak</p>
+            <p className={styles.comparisonValue}>{year.streak?.days || 0} days</p>
+            <p className={styles.cardNote}>
+              {year.streak?.from ? `${year.streak.from} → ${year.streak.to}` : 'no streak'}
+            </p>
+          </div>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Busiest week</p>
+            <p className={styles.comparisonValue}>{busiestWeek ? numberFormatter.format(busiestWeek.plays) : '—'}</p>
+            <p className={styles.cardNote}>{busiestWeek?.key || 'no plays'}</p>
+          </div>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Top 5 artists</p>
+            <p className={styles.comparisonValue}>{formatPercent(year.concentration || 0)}</p>
+            <p className={styles.cardNote}>of all plays in the year</p>
+          </div>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Peak hour</p>
+            <p className={styles.comparisonValue}>{String(year.hour?.hour ?? 0).padStart(2, '0')}:00</p>
+            <p className={styles.cardNote}>{year.weekday?.label || '—'}</p>
+          </div>
+          <div className={styles.comparisonCard}>
+            <p className={styles.cardLabel}>Listening time</p>
+            <p className={styles.comparisonValue}>{formatListeningTime(year.listeningMs)}</p>
+            <p className={styles.cardNote}>{numberFormatter.format(year.activeDays)} active days</p>
+          </div>
+        </div>
+      </section>
+
+      {genreEvolution ? (
+        <section className={styles.card} aria-labelledby="genre-evolution-heading">
+          <h2 id="genre-evolution-heading" className={styles.cardTitle}>
+            Genre evolution
+          </h2>
+          <div className={styles.evolutionWrap}>
+            <table className={styles.evolutionTable}>
+              <caption className={styles.visuallyHidden}>
+                Plays per genre and month in {year.year}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Genre</th>
+                  {genreEvolution.months.map((month) => (
+                    <th key={month.key} scope="col">
+                      {month.label.split(' ')[0]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {genreEvolution.tags.map((tag) => (
+                  <tr key={tag}>
+                    <th scope="row">{tag}</th>
+                    {genreEvolution.months.map((month) => {
+                      const value = month.values.find((entry) => entry.name === tag)?.count || 0;
+                      return (
+                        <td
+                          key={`${tag}-${month.key}`}
+                          style={{
+                            background: value
+                              ? `rgba(232,213,163,${0.12 + (value / genrePeak) * 0.55})`
+                              : 'transparent',
+                          }}
+                        >
+                          {value || ''}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ) : null}
+
+      {newArtists?.length ? (
+        <section className={styles.card} aria-labelledby="new-artists-heading">
+          <h2 id="new-artists-heading" className={styles.cardTitle}>
+            New this year
+          </h2>
+          <p className={styles.cardNote}>Artists in this range that do not appear in the previous one.</p>
+          <ul className={styles.newArtists}>
+            {newArtists.map((artist) => (
+              <li key={artist.key}>
+                <span>{artist.name}</span>
+                <span>{numberFormatter.format(artist.playcount)} plays</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
   );
 }
 
@@ -174,18 +525,40 @@ export default async function StatisticsPage({ searchParams }) {
   const params = (await searchParams) || {};
   const cookieStore = await cookies();
   const runId = getRunId({ cookies: cookieStore });
+  const meta = runId ? storage.readRunMeta(runId) : null;
   const report = await loadCachedReport(runId);
-  const stats = buildStatsView(report);
+  const reportStats = buildStatsView(report);
+  const reportRange = reportStats.hasData
+    ? { from: reportStats.range.from, to: reportStats.range.to }
+    : null;
 
-  const cachedRange = stats.hasData ? { from: stats.range.from, to: stats.range.to } : null;
-  const period = resolveStatsPeriod({ searchParams: params, cachedRange });
+  const requested = resolveRequestedRange(params);
+  const candidate = requested || reportRange || defaultRange(new Date());
+  const statsEntry = runId ? storage.readStats(runId, candidate.from, candidate.to) : null;
+  const statsRange = statsEntry ? { from: statsEntry.from, to: statsEntry.to } : null;
+
+  // Keep the last fetched range in view even when the URL asks for another one,
+  // so the picker can mark it and the notice can explain what is already cached.
+  const metaRange =
+    meta?.statsFrom && meta?.statsTo ? { from: meta.statsFrom, to: meta.statsTo } : null;
+  const metaEntry =
+    metaRange && runId ? storage.readStats(runId, metaRange.from, metaRange.to) : null;
+  const cachedStatsRange = statsRange || (metaEntry ? metaRange : null);
+
+  const period = resolveStatsPeriod({
+    searchParams: params,
+    cachedRange: reportRange,
+    cachedStatsRange,
+  });
   const years = yearOptions(new Date(), 5);
 
-  const rangeLabel = period.usesCached
-    ? stats.range.label || `${stats.range.from} - ${stats.range.to}`
-    : period.requested
-      ? `${period.effective.from} - ${period.effective.to}`
-      : null;
+  const stats = statsEntry?.stats || reportStats;
+  const usingFetched = Boolean(statsEntry);
+  const rangeLabel = usingFetched
+    ? stats.range.label || formatRangeLabel(period.effective)
+    : period.usesCached
+      ? stats.range.label || formatRangeLabel(period.effective)
+      : formatRangeLabel(period.effective);
 
   return (
     <main className={styles.shell}>
@@ -193,32 +566,44 @@ export default async function StatisticsPage({ searchParams }) {
         generatedAt={period.usesCached ? formatGeneratedAt(stats.generatedAt) : null}
         rangeLabel={rangeLabel}
         slug={period.usesCached ? stats.username : ''}
-        hasReport={Boolean(cachedRange)}
+        source={period.usesCached ? stats.source : ''}
+        hasReport={Boolean(reportRange || statsRange)}
       />
 
       <StatsPeriodPicker
         selectedRange={period.effective}
-        cachedRange={cachedRange}
+        cachedRange={statsEntry ? statsRange : reportRange || cachedStatsRange}
         yearChoices={years}
       />
 
       {!period.usesCached ? (
         <>
-          <PeriodNotice
+          <FetchNotice
             notice={period.notice || 'no-report'}
             range={period.effective}
-            cachedRange={cachedRange}
+            cachedRange={reportRange}
+            meta={meta}
           />
           <SiteFooter compact />
         </>
       ) : (
-        <StatisticsBody stats={stats} />
+        <>
+          <StatsExport range={{ from: stats.range.from, to: stats.range.to }} />
+          <StatisticsBody
+            stats={stats}
+            year={statsEntry?.year || null}
+            comparison={statsEntry?.comparison || null}
+            genreEvolution={statsEntry?.genreEvolution || null}
+            newArtists={statsEntry?.newArtists || []}
+            truncated={statsEntry?.truncated === true}
+          />
+        </>
       )}
     </main>
   );
 }
 
-function StatisticsBody({ stats }) {
+function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, truncated }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
   const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
@@ -226,6 +611,7 @@ function StatisticsBody({ stats }) {
   const heatmapLabel = stats.range.busiestDay
     ? `Calendar heatmap of plays per day. Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays.`
     : 'Calendar heatmap of plays per day.';
+  const isYear = Boolean(year);
 
   return (
     <>
@@ -269,14 +655,45 @@ function StatisticsBody({ stats }) {
           </p>
           <p className={styles.cardNote}>plays per calendar day</p>
         </div>
+        <div className={styles.card}>
+          <p className={styles.cardLabel}>Top 5 artists</p>
+          <p className={styles.cardValue}>{formatPercent(totals.concentration || 0)}</p>
+          <p className={styles.cardNote}>of all plays in this range</p>
+        </div>
       </section>
 
+      {!stats.hasData ? (
+        <p className={styles.notice}>
+          No plays in this range. Try another period, or{' '}
+          <Link href="/app" className={styles.footerLink}>
+            generate a report
+          </Link>{' '}
+          for an account with listening history.
+        </p>
+      ) : null}
       {stats.sparse ? (
         <p className={styles.notice}>
           Only {numberFormatter.format(totals.scrobbles)} plays in this range — the distributions
-          below are shown for completeness, but a month this quiet says little about your listening.
+          below are shown for completeness, but a period this quiet says little about your listening.
         </p>
       ) : null}
+      {truncated ? (
+        <p className={styles.notice}>
+          The range hit the server's listen limit, so the view may omit the oldest plays. Choose a
+          shorter range for a complete picture.
+        </p>
+      ) : null}
+
+      {isYear ? (
+        <YearSection
+          year={year}
+          genreEvolution={genreEvolution}
+          newArtists={newArtists}
+          busiestWeek={stats.busiestWeek}
+        />
+      ) : null}
+
+      <ComparisonSection comparison={comparison} />
 
       <div className={styles.charts}>
         <figure className={`${styles.card} ${styles.heatmapCard}`}>
@@ -328,6 +745,14 @@ function StatisticsBody({ stats }) {
 
         <figure className={styles.card}>
           <figcaption className={styles.figureCaption}>
+            <span className={styles.cardTitle}>Cumulative plays</span>
+            <span className={styles.cardNote}>running total across the range</span>
+          </figcaption>
+          <CumulativeChart points={stats.cumulative} />
+        </figure>
+
+        <figure className={styles.card}>
+          <figcaption className={styles.figureCaption}>
             <span className={styles.cardTitle}>Hour of day</span>
             <span className={styles.cardNote}>when the plays started, local time</span>
           </figcaption>
@@ -341,6 +766,9 @@ function StatisticsBody({ stats }) {
           </figcaption>
           <BarChart rows={stats.weekdays.map((day) => ({ label: day.short, count: day.count }))} />
         </figure>
+
+        <HourWeekdayMatrix matrix={stats.hourWeekday} />
+        <GenreBars tags={stats.tagBars} />
       </div>
 
       <figure className={`${styles.card} ${styles.cloudCard}`}>
@@ -351,7 +779,7 @@ function StatisticsBody({ stats }) {
           </span>
         </figcaption>
         {stats.tags.length === 0 ? (
-          <p className={styles.cardNote}>No tags were available for this month.</p>
+          <p className={styles.cardNote}>No tags were available for this range.</p>
         ) : (
           <ul className={styles.cloud}>
             {stats.tags.map((tag) => (
@@ -369,15 +797,27 @@ function StatisticsBody({ stats }) {
       </figure>
 
       <div className={styles.tables}>
-        <TopTable id="top-artists" title="Top artists" rows={stats.topArtists} />
-        <TopTable id="top-albums" title="Top albums" rows={stats.topAlbums} />
-        <TopTable id="top-tracks" title="Top tracks" rows={stats.topTracks} />
+        <TopTable
+          id="top-artists"
+          title={isYear ? 'Top artists of the year' : 'Top artists'}
+          rows={stats.topArtists}
+        />
+        <TopTable
+          id="top-albums"
+          title={isYear ? 'Top albums of the year' : 'Top albums'}
+          rows={stats.topAlbums}
+        />
+        <TopTable
+          id="top-tracks"
+          title={isYear ? 'Top tracks of the year' : 'Top tracks'}
+          rows={stats.topTracks}
+        />
       </div>
 
       <footer className={styles.footer}>
         <p>
-          Every number comes from the report cached in this browser; the statistics page never asks
-          ListenBrainz or Last.fm again.{' '}
+          Every number comes from the listens fetched for this range (or the report cached in this
+          browser); the page never invents a value.{' '}
           <Link href="/app" className={styles.footerLink}>
             Back to the generator
           </Link>

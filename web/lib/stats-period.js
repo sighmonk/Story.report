@@ -66,26 +66,42 @@ export function yearOptions(now = new Date(), count = 5) {
 }
 
 /**
- * @param {{searchParams?: object, cachedRange?: {from: string, to: string} | null, now?: Date}} options
+ * @param {{
+ *   searchParams?: object,
+ *   cachedRange?: {from: string, to: string} | null,
+ *   cachedStatsRange?: {from: string, to: string} | null,
+ *   now?: Date,
+ * }} options
  * @returns {{
  *   requested: {from: string, to: string} | null,
  *   effective: {from: string, to: string},
  *   usesCached: boolean,
+ *   source: 'report' | 'stats' | null,
  *   cachedRange: {from: string, to: string} | null,
+ *   cachedStatsRange: {from: string, to: string} | null,
  *   notice: null | 'missing' | 'no-report',
  * }}
  */
-export function resolveStatsPeriod({ searchParams = {}, cachedRange = null, now = new Date() } = {}) {
+export function resolveStatsPeriod({
+  searchParams = {},
+  cachedRange = null,
+  cachedStatsRange = null,
+  now = new Date(),
+} = {}) {
   const requested = resolveRequestedRange(searchParams);
 
   if (requested) {
-    const usesCached = sameRange(requested, cachedRange);
+    const matchesReport = sameRange(requested, cachedRange);
+    const matchesStats = sameRange(requested, cachedStatsRange);
+    const source = matchesReport ? 'report' : matchesStats ? 'stats' : null;
     return {
       requested,
       effective: requested,
-      usesCached,
+      usesCached: Boolean(source),
+      source,
       cachedRange,
-      notice: usesCached ? null : cachedRange ? 'missing' : 'no-report',
+      cachedStatsRange,
+      notice: source ? null : cachedRange || cachedStatsRange ? 'missing' : 'no-report',
     };
   }
 
@@ -94,7 +110,21 @@ export function resolveStatsPeriod({ searchParams = {}, cachedRange = null, now 
       requested: null,
       effective: cachedRange,
       usesCached: true,
+      source: 'report',
       cachedRange,
+      cachedStatsRange,
+      notice: null,
+    };
+  }
+
+  if (cachedStatsRange) {
+    return {
+      requested: null,
+      effective: cachedStatsRange,
+      usesCached: true,
+      source: 'stats',
+      cachedRange,
+      cachedStatsRange,
       notice: null,
     };
   }
@@ -103,7 +133,9 @@ export function resolveStatsPeriod({ searchParams = {}, cachedRange = null, now 
     requested: null,
     effective: defaultRange(now),
     usesCached: false,
+    source: null,
     cachedRange: null,
+    cachedStatsRange: null,
     notice: 'no-report',
   };
 }

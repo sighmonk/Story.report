@@ -493,3 +493,246 @@
     max-width: none;
   }
 }
+
+/* ---------- richer analytics ---------- */
+
+.itemWithArt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.artwork,
+.artworkFallback {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 5px;
+  object-fit: cover;
+  background: #1b1b1b;
+}
+
+.artworkFallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--sand);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.cumulative {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.matrixWrap {
+  overflow-x: auto;
+}
+
+.matrix {
+  display: grid;
+  grid-template-columns: 30px repeat(24, minmax(5px, 1fr));
+  gap: 2px;
+  align-items: center;
+}
+
+.matrixContents {
+  display: contents;
+}
+
+.matrixHour,
+.matrixDay {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.matrixDay {
+  font-weight: 600;
+}
+
+.matrixCell {
+  display: block;
+  height: 15px;
+  border-radius: 3px;
+}
+
+.genreBars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.genreRow {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.2fr) 2fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.genreName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.genreTrack {
+  height: 10px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.genreFill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--sand);
+}
+
+.genreCount {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.comparisonGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.comparisonCard {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.comparisonValue {
+  margin: 4px 0;
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deltaUp {
+  color: #9be8b3;
+}
+
+.deltaDown {
+  color: #ff9b9b;
+}
+
+.yearTrend {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 190px;
+  padding-top: 8px;
+}
+
+.yearMonth {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+}
+
+.yearBarTrack {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  width: 100%;
+}
+
+.yearBar {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--sand);
+}
+
+.yearMonthLabel,
+.yearMonthCount {
+  font-size: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.yearMonthCount {
+  color: var(--text);
+}
+
+.evolutionWrap {
+  overflow-x: auto;
+}
+
+.evolutionTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.evolutionTable th,
+.evolutionTable td {
+  padding: 4px 2px;
+  text-align: center;
+}
+
+.evolutionTable thead th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.evolutionTable tbody th {
+  text-align: left;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.newArtists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.newArtists li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.newArtists li span:last-child {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+@media (min-width: 768px) {
+  .comparisonGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

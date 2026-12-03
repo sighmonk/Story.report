@@ -28,6 +28,8 @@ const HOURS_PER_DAY = 24;
 const DAYS_PER_WEEK = 7;
 
 const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
 const WEEKDAY_LABELS = {
   0: 'Sunday',
   1: 'Monday',
@@ -228,6 +230,11 @@ export function estimateListeningTime(listens) {
   };
 }
 
+/** Most frequent non-empty artwork URL in a group (the release the host played most). */
+function dominantArtwork(urls) {
+  return dominantName(urls, '');
+}
+
 /** Artists are merged by name like `lib/aggregate.js`, so counts match the story. */
 export function collectArtists(listens) {
   const groups = new Map();
@@ -236,11 +243,13 @@ export function collectArtists(listens) {
     if (!key) continue;
     let group = groups.get(key);
     if (!group) {
-      group = { key, playcount: 0, names: new Map() };
+      group = { key, playcount: 0, names: new Map(), artworkUrls: new Map(), mbids: new Set() };
       groups.set(key, group);
     }
     group.playcount += 1;
     bumpName(group.names, listen.artist);
+    bumpName(group.artworkUrls, listen.artworkUrl);
+    for (const mbid of listen.artistMbids || []) group.mbids.add(String(mbid));
   }
 
   const merged = new Map();
@@ -249,20 +258,32 @@ export function collectArtists(listens) {
     const mergeKey = normalizeName(name) || group.key;
     const existing = merged.get(mergeKey);
     if (!existing) {
-      merged.set(mergeKey, { key: group.key, name, playcount: group.playcount });
+      merged.set(mergeKey, {
+        key: group.key,
+        name,
+        playcount: group.playcount,
+        artworkUrls: group.artworkUrls,
+        mbids: group.mbids,
+      });
       continue;
     }
     existing.playcount += group.playcount;
+    for (const [url, count] of group.artworkUrls) {
+      existing.artworkUrls.set(url, (existing.artworkUrls.get(url) || 0) + count);
+    }
+    for (const mbid of group.mbids) existing.mbids.add(mbid);
   }
 
   return [...merged.values()].map((entry) => ({
     key: entry.key,
     name: entry.name,
     playcount: entry.playcount,
+    artworkUrl: dominantArtwork(entry.artworkUrls),
+    mbid: [...entry.mbids][0] || null,
   }));
 }
 
-function collectItems(listens, keyField, nameField) {
+function collectItems(listens, keyField, nameField, mbidField) {
   const groups = new Map();
   for (const listen of listens) {
     const key = listen[keyField];
@@ -270,12 +291,21 @@ function collectItems(listens, keyField, nameField) {
     if (!key || !name) continue;
     let group = groups.get(key);
     if (!group) {
-      group = { key, playcount: 0, names: new Map(), artistNames: new Map() };
+      group = {
+        key,
+        playcount: 0,
+        names: new Map(),
+        artistNames: new Map(),
+        artworkUrls: new Map(),
+        mbids: new Set(),
+      };
       groups.set(key, group);
     }
     group.playcount += 1;
     bumpName(group.names, name);
     bumpName(group.artistNames, listen.artist);
+    bumpName(group.artworkUrls, listen.artworkUrl);
+    if (listen[mbidField]) group.mbids.add(String(listen[mbidField]));
   }
 
   return [...groups.values()].map((group) => ({
@@ -283,15 +313,17 @@ function collectItems(listens, keyField, nameField) {
     name: dominantName(group.names),
     artist: dominantName(group.artistNames),
     playcount: group.playcount,
+    artworkUrl: dominantArtwork(group.artworkUrls),
+    mbid: [...group.mbids][0] || null,
   }));
 }
 
 export function collectAlbums(listens) {
-  return collectItems(listens, 'albumKey', 'album');
+  return collectItems(listens, 'albumKey', 'album', 'albumMbid');
 }
 
 export function collectTracks(listens) {
-  return collectItems(listens, 'trackKey', 'track');
+  return collectItems(listens, 'trackKey', 'track', 'trackMbid');
 }
 
 function rank(items, totalPlays, limit = TOP_ITEM_LIMIT) {
@@ -323,6 +355,229 @@ export function buildTags(topTags, limit = 24) {
 
   const peak = entries.reduce((max, tag) => Math.max(max, tag.count), 0);
   return orderCloudWords(entries.map((tag) => ({ ...tag, weight: peak ? tag.count / peak : 0 })));
+}
+
+/** Running total of plays across a dense per-day series. */
+export function buildCumulative(perDay) {
+  let total = 0;
+  return (Array.isArray(perDay) ? perDay : []).map((day) => {
+    total += day.count;
+    return { date: day.date, count: day.count, cumulative: total };
+  });
+}
+
+/** Monday-first 7×24 matrix; `level` is the 0–4 bucket used by the heat grid. */
+export function hourWeekdayMatrix(listens) {
+  const counts = Array.from({ length: DAYS_PER_WEEK }, () => new Array(HOURS_PER_DAY).fill(0));
+  for (const listen of listens) {
+    const date = new Date(listen.listenedAt);
+    const row = (date.getDay() + 6) % 7;
+    counts[row][date.getHours()] += 1;
+  }
+  const peak = counts.reduce((max, row) => Math.max(max, ...row), 0);
+  const cells = [];
+  for (let row = 0; row < counts.length; row += 1) {
+    for (let hour = 0; hour < HOURS_PER_DAY; hour += 1) {
+      const count = counts[row][hour];
+      cells.push({
+        weekday: WEEKDAY_ORDER[row],
+        hour,
+        count,
+        level: count === 0 || peak === 0 ? 0 : Math.min(4, Math.ceil((count / peak) * 4)),
+      });
+    }
+  }
+  return {
+    peak,
+    rows: WEEKDAY_ORDER.map((weekday) => ({
+      weekday,
+      label: WEEKDAY_LABELS[weekday],
+      short: WEEKDAY_LABELS[weekday].slice(0, 3),
+    })),
+    cells,
+  };
+}
+
+/** Busiest and quietest day that actually had a play. */
+export function bestWorstDay(perDay) {
+  const active = (Array.isArray(perDay) ? perDay : []).filter((day) => day.count > 0);
+  if (!active.length) return { best: null, worst: null };
+  return {
+    best: active.reduce((best, day) => (day.count > best.count ? day : best), active[0]),
+    worst: active.reduce((worst, day) => (day.count < worst.count ? day : worst), active[0]),
+  };
+}
+
+/** Share of all plays held by the first `count` artists, clamped to 0…1. */
+export function concentrationShare(topArtists, total, count = 5) {
+  if (!total) return 0;
+  const top = (topArtists || [])
+    .slice(0, count)
+    .reduce((sum, artist) => sum + (artist.playcount || 0), 0);
+  return Math.max(0, Math.min(1, top / total));
+}
+
+function monthKey(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+}
+
+/** Dense month buckets with plays and estimated listening time. */
+export function monthlyBuckets(listens) {
+  const buckets = new Map();
+  for (const listen of listens) {
+    const date = new Date(listen.listenedAt);
+    const key = monthKey(date);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        key,
+        label: `${MONTH_LABELS[date.getMonth()]} ${date.getFullYear()}`,
+        count: 0,
+        listens: [],
+      };
+      buckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    bucket.listens.push(listen);
+  }
+  return [...buckets.values()]
+    .sort((left, right) => left.key.localeCompare(right.key))
+    .map((bucket) => ({
+      key: bucket.key,
+      label: bucket.label,
+      count: bucket.count,
+      listeningMs: estimateListeningTime(bucket.listens).totalMs,
+    }));
+}
+
+/** Dense twelve-month series for a whole-year view. */
+export function yearMonthSeries(year, monthly) {
+  const byKey = new Map((Array.isArray(monthly) ? monthly : []).map((month) => [month.key, month]));
+  return MONTH_LABELS.map((label, index) => {
+    const key = `${year}-${pad(index + 1)}`;
+    const bucket = byKey.get(key);
+    return {
+      key,
+      month: index + 1,
+      label,
+      count: bucket?.count || 0,
+      listeningMs: bucket?.listeningMs || 0,
+    };
+  });
+}
+
+function isoWeekKey(date) {
+  const utc = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const day = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const week = Math.ceil(((utc - yearStart) / MS_PER_MINUTE / 60 / 24 + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${pad(week)}`;
+}
+
+/** Week with the most plays, keyed by ISO week. */
+export function busiestWeek(listens) {
+  const counts = new Map();
+  for (const listen of listens) {
+    const key = isoWeekKey(new Date(listen.listenedAt));
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  let best = null;
+  for (const [key, plays] of counts) {
+    if (!best || plays > best.plays) best = { key, plays };
+  }
+  return best;
+}
+
+/**
+ * Per-artist tags (from the adapter) turned into a month-by-month series for the
+ * year view. Missing tag data returns null instead of inventing a list.
+ */
+export function buildGenreEvolution({ listens = [], artistTags = [], months = [], limit = 6 } = {}) {
+  if (!Array.isArray(artistTags) || artistTags.length === 0) return null;
+  const tagByArtist = new Map();
+  for (const entry of artistTags) {
+    const key = normalizeName(entry.name);
+    if (key) tagByArtist.set(key, Array.isArray(entry.tags) ? entry.tags : []);
+  }
+  if (tagByArtist.size === 0) return null;
+
+  const byMonth = new Map();
+  const totals = new Map();
+  for (const listen of listens) {
+    const tags = tagByArtist.get(normalizeName(listen.artist));
+    if (!tags?.length) continue;
+    const key = monthKey(new Date(listen.listenedAt));
+    let bucket = byMonth.get(key);
+    if (!bucket) {
+      bucket = new Map();
+      byMonth.set(key, bucket);
+    }
+    for (const tag of new Set(tags)) {
+      bucket.set(tag, (bucket.get(tag) || 0) + 1);
+      totals.set(tag, (totals.get(tag) || 0) + 1);
+    }
+  }
+
+  const tags = [...totals.entries()]
+    .sort((left, right) => right[1] - left[1])
+    .slice(0, limit)
+    .map(([name]) => name);
+  if (tags.length === 0) return null;
+
+  return {
+    tags,
+    months: (months.length ? months : [...byMonth.keys()].sort().map((key) => ({ key, label: key }))).map(
+      (month) => ({
+        key: month.key,
+        label: month.label,
+        values: tags.map((tag) => ({ name: tag, count: byMonth.get(month.key)?.get(tag) || 0 })),
+      })
+    ),
+  };
+}
+
+/** Artists in the current range that do not appear in the previous range. */
+export function findNewArtists(currentArtists, previousListens, limit = 10) {
+  const seen = new Set(
+    (Array.isArray(previousListens) ? previousListens : [])
+      .map((listen) => normalizeName(listen.artist))
+      .filter(Boolean)
+  );
+  return (currentArtists || [])
+    .filter((artist) => !seen.has(normalizeName(artist.name)))
+    .slice(0, limit);
+}
+
+function metricDelta(current, previous) {
+  const delta = current - previous;
+  const percent = previous > 0 ? (current - previous) / previous : null;
+  return { current, previous, delta, percent };
+}
+
+/** Side-by-side metrics for the selected range and the one before it. */
+export function buildComparison(current, previous, { label = 'Previous period' } = {}) {
+  const currentTotals = current?.totals || {};
+  const previousTotals = previous?.totals || {};
+  const listening = currentTotals.listeningTime?.totalMs || 0;
+  const previousListening = previousTotals.listeningTime?.totalMs || 0;
+
+  return {
+    available: Boolean(previous),
+    label,
+    metrics: [
+      { key: 'scrobbles', label: 'Scrobbles', ...metricDelta(currentTotals.scrobbles || 0, previousTotals.scrobbles || 0) },
+      { key: 'artists', label: 'Artists', ...metricDelta(currentTotals.artists || 0, previousTotals.artists || 0) },
+      { key: 'albums', label: 'Albums', ...metricDelta(currentTotals.albums || 0, previousTotals.albums || 0) },
+      { key: 'tracks', label: 'Tracks', ...metricDelta(currentTotals.tracks || 0, previousTotals.tracks || 0) },
+      { key: 'listening', label: 'Listening time', ...metricDelta(listening, previousListening) },
+      {
+        key: 'activeDays',
+        label: 'Active days',
+        ...metricDelta(current?.range?.activeDays || 0, previous?.range?.activeDays || 0),
+      },
+    ],
+  };
 }
 
 export function formatListeningTime(totalMs) {
@@ -358,10 +613,9 @@ export function buildStatsView(report) {
   const tracks = collectTracks(listens);
   const total = listens.length;
   const activeDays = perDay.filter((day) => day.count > 0).length;
-  const busiestDay = perDay.reduce(
-    (best, day) => (best === null || day.count > best.count ? day : best),
-    null
-  );
+  const { best: busiestDay, worst: quietestDay } = bestWorstDay(perDay);
+  const tags = buildTags(report?.topTags);
+  const months = monthlyBuckets(listens);
 
   return {
     hasData: total > 0,
@@ -375,7 +629,8 @@ export function buildStatsView(report) {
       label: range.label,
       days: perDay.length,
       activeDays,
-      busiestDay: busiestDay && busiestDay.count > 0 ? busiestDay : null,
+      busiestDay,
+      quietestDay,
       averagePerDay: perDay.length ? total / perDay.length : 0,
     },
     totals: {
@@ -384,13 +639,19 @@ export function buildStatsView(report) {
       albums: albums.length,
       tracks: tracks.length,
       listeningTime: estimateListeningTime(listens),
+      concentration: concentrationShare(artists, total),
     },
     topArtists: rank(artists, total),
     topAlbums: rank(albums, total),
     topTracks: rank(tracks, total),
     perDay,
+    cumulative: buildCumulative(perDay),
     hours,
     weekdays,
-    tags: buildTags(report?.topTags),
+    hourWeekday: hourWeekdayMatrix(listens),
+    months,
+    busiestWeek: busiestWeek(listens),
+    tags,
+    tagBars: [...tags].sort((left, right) => right.count - left.count || left.name.localeCompare(right.name, 'en')),
   };
 }

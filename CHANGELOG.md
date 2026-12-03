@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`/stats` is a standalone analytics module.** The page now has its own
+  account form (ListenBrainz, or Last.fm with a Pro key) and a **Fetch this
+  period** action, so a first-time visitor can go from a month, a whole year or
+  a custom range to charts without opening the generator. `POST /api/stats`
+  (and a bookmarkable `GET` when Turnstile is off) reads through the existing
+  source adapters, enforces a 400-day cap, computes the equal-length previous
+  range for comparisons and caches aggregates only under
+  `generated/stats/<sha256>.json` plus `generated/runs/<runId>/stats/`. The
+  monthly view adds cumulative plays, an hour×weekday matrix, best/worst day,
+  top-5 concentration, artwork in the top tables and genre bars; a whole-year
+  range adds the 12-month trend, year records, genre evolution, new artists and
+  the previous-year comparison. CSV tables, SVG charts, a client-side SVG→PNG
+  download and a copy-link action are served by `/api/stats-export` from the
+  run-scoped cache (falling back to `report.json` for the monthly view). Cold
+  year fetches show progress; cached periods answer from disk with no network.
 - **An interactive artwork-colour demo on the landing page.** Three synthetic
   `mixtape.fm` months (5- and 8-artist mosaics, different font pairings and
   backgrounds) are each rendered in three accent variants by

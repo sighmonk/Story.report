@@ -145,8 +145,8 @@ export default function StatsPeriodPicker({ selectedRange, cachedRange, yearChoi
       </div>
 
       <p style={noticeStyle}>
-        A dot marks the month already rendered in this browser. Other periods are charts for the
-        same cached report only; generating another period is the next step of the analytics work.
+        A dot marks a month already fetched or rendered in this browser. Pick another period and
+        use the form below to fetch it; nothing is fetched until you ask.
       </p>
     </section>
   );

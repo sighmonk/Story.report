@@ -41,6 +41,41 @@ function createLocalStorage() {
       return path.join(runDir(runId), 'run.json');
     },
 
+    // Range-scoped analytics cache for this browser: the page reads it by the
+    // sr_run cookie, so it never needs the account again.
+    statsDir(runId) {
+      return path.join(runDir(runId), 'stats');
+    },
+
+    statsFilePath(runId, from, to) {
+      const name = `${from}_${to}`;
+      if (!/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/.test(name)) return null;
+      return path.join(this.statsDir(runId), `${name}.json`);
+    },
+
+    readStats(runId, from, to) {
+      const file = this.statsFilePath(runId, from, to);
+      if (!file || !fs.existsSync(file)) return null;
+      try {
+        return JSON.parse(fs.readFileSync(file, 'utf-8'));
+      } catch {
+        return null;
+      }
+    },
+
+    writeStats(runId, from, to, entry) {
+      const file = this.statsFilePath(runId, from, to);
+      if (!file) throw new Error('Invalid stats range.');
+      fs.mkdirSync(this.statsDir(runId), { recursive: true });
+      fs.writeFileSync(file, `${JSON.stringify(entry, null, 2)}\n`);
+      return file;
+    },
+
+    // Global aggregate cache, keyed by a hash of source + account + range.
+    statsCacheRoot() {
+      return path.join(repoRoot(), 'generated', 'stats');
+    },
+
     // Yearly wrapped deck output: generated/runs/<runId>/wrapped/<year>/.
     wrappedDir(runId, year) {
       return path.join(runDir(runId), 'wrapped', String(Number.parseInt(year, 10) || ''));

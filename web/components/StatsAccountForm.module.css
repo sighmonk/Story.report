@@ -1,0 +1,114 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 480px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.sources {
+  display: flex;
+  gap: 8px;
+}
+
+.source {
+  flex: 1;
+  padding: 9px 12px;
+  border: 1px solid #333;
+  border-radius: 8px;
+  background: #1b1b1b;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sourceActive {
+  border-color: var(--sand);
+  background: var(--sand);
+  color: #101010;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.input {
+  padding: 10px 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #111114;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.keyRow {
+  display: flex;
+  gap: 8px;
+}
+
+.keyRow .input {
+  flex: 1;
+}
+
+.keyToggle {
+  padding: 9px 12px;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #2a2a2a;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.hint {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.submit {
+  padding: 11px 16px;
+  border: 1px solid var(--sand);
+  border-radius: 10px;
+  background: var(--sand);
+  color: #101010;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.status {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.statusError {
+  color: #ff9b9b;
+}
+
+.statusSuccess {
+  color: #9be8b3;
+}
+
+.note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
