@@ -267,12 +267,15 @@ async function downloadImage(urls, baseFilename) {
 /**
  * Generate the tag cloud with primaviz' spiral `word-cloud` (`@preview/primaviz`).
  *
- * The block height is pinned, and the cloud is wrapped in a fixed-height Typst
- * block, so the chart can never grow past the space the page has left and push
- * itself onto a second page (the report is exported with `--pages 1`, which used
- * to drop the cloud entirely once a report had more than about ten tags).
- * primaviz shrinks the words proportionally until they fit, down to `min-size`;
- * the `block` clips the rare overflow instead of starting a new page.
+ * The 24–72pt range keeps the spiral stretched across the full content width,
+ * as in the first version of the report; a smaller range bunches the words into
+ * an oval around the middle of the page. The block height is still pinned and
+ * the cloud wrapped in a fixed-height Typst block, so the chart can never grow
+ * past the space the page has left and push itself onto a second page (the
+ * report is exported with `--pages 1`, which used to drop the cloud entirely
+ * once a report had more than about ten tags). primaviz shrinks the words
+ * proportionally until they fit, down to `min-size`; the `block` clips the rare
+ * overflow instead of starting a new page.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  */
@@ -281,7 +284,7 @@ function generateTagCloud(
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 14, maxSize = 40, height = 160 } = {}
+  { minSize = 24, maxSize = 72, height = 160 } = {}
 ) {
   const topTags = (Array.isArray(tagsWithCounts) ? tagsWithCounts : [])
     .slice(0, maxTags)
