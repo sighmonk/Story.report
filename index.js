@@ -5,7 +5,6 @@ import { pathToFileURL } from 'url';
 import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
-import { layoutCloud } from './lib/cloud.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
 import { normalizeWordCloudTagCount } from './lib/wordcloud.js';
@@ -266,13 +265,14 @@ async function downloadImage(urls, baseFilename) {
 }
 
 /**
- * Generate the tag cloud as Typst: centred rows of words, sized and tinted by
- * their weight, packed by `lib/cloud.js` into a fixed-height block.
+ * Generate the tag cloud with primaviz' spiral `word-cloud` (`@preview/primaviz`).
  *
- * primaviz' `word-cloud` needed a spiral placement that gave up past ten tags —
- * the block moved to a second page and `--pages 1` exported an empty area. Rows
- * always render, and the block height is fixed, so the cloud cannot push the
- * report (or a wrapped slide) onto another page.
+ * The block height is pinned, and the cloud is wrapped in a fixed-height Typst
+ * block, so the chart can never grow past the space the page has left and push
+ * itself onto a second page (the report is exported with `--pages 1`, which used
+ * to drop the cloud entirely once a report had more than about ten tags).
+ * primaviz shrinks the words proportionally until they fit, down to `min-size`;
+ * the `block` clips the rare overflow instead of starting a new page.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  */
@@ -281,42 +281,32 @@ function generateTagCloud(
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 16, maxSize = 44, height = 200, width = 984, gap = 10, rowGap = 8 } = {}
+  { minSize = 14, maxSize = 40, height = 160 } = {}
 ) {
-  const { rows, height: blockHeight } = layoutCloud(tagsWithCounts, {
-    maxWords: maxTags,
-    minSize,
-    maxSize,
-    maxHeight: height,
-    width,
-    gap,
-    rowGap,
-    accent: accentColor,
-    background: bgColor,
-  });
+  const topTags = (Array.isArray(tagsWithCounts) ? tagsWithCounts : [])
+    .slice(0, maxTags)
+    .map((tag) => ({ name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
+    .filter((tag) => tag.name);
 
-  if (rows.length === 0) return '';
+  if (topTags.length === 0) return '';
 
-  const rowMarkup = rows
-    .map((row) => {
-      const words = row.words
-        .map(
-          (word) =>
-            `#text(size: ${word.size}pt${word.bold ? ', weight: "bold"' : ''}, fill: rgb("${word.color}"), ${JSON.stringify(word.name)})`
-        )
-        .join(`#h(${gap}pt)`);
-      return `    [#align(center)[${words}]],`;
-    })
-    .join('\n');
+  const words = topTags
+    .map((tag) => `(text: ${JSON.stringify(tag.name)}, weight: ${tag.count})`)
+    .join(',\n    ');
 
-  return `#block(width: 100%, height: ${blockHeight}pt, clip: true)[
-  #align(center + top)[
-    #set par(justify: false)
-    #stack(
-      spacing: ${rowGap}pt,
-${rowMarkup}
-    )
-  ]
+  return `#block(height: ${height}pt, clip: true)[
+  #word-cloud(
+    (words: (
+      ${words},
+    )),
+    width: 100%,
+    height: ${height}pt,
+    min-size: ${minSize}pt,
+    max-size: ${maxSize}pt,
+    padding: 0pt,
+    color: rgb("${accentColor}"),
+    theme: (background: rgb("${bgColor}")),
+  )
 ]`;
 }
 
@@ -689,7 +679,7 @@ export function generateTypstTemplate(data) {
   const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
   const template = `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": bar-chart
+#import "@preview/primaviz:0.12.1": word-cloud, bar-chart
 
 #set page(
   width: ${page.width},
@@ -1544,7 +1534,7 @@ ${hourWeekdayHeatmap}`
     : '';
 
   return `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
+#import "@preview/primaviz:0.12.1": word-cloud, bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
 
 #set page(
   width: 1080pt,
