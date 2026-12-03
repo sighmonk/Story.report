@@ -116,6 +116,15 @@ total, a dense zero-filled plays-per-day array for `monthRange`, 24 hour buckets
 and 7 weekday buckets in local time, and weighted tags from `topTags`. Artist
 grouping merges by display name like `lib/aggregate.js`, so the counts match the
 story image. The charts are hand-rolled CSS/SVG — no chart library — and every
+
+Every top row carries up to two outbound links, built by the pure
+`web/lib/music-links.js` with no network call: Deezer — the exact artist, album
+or track page when an adapter id is available, otherwise a search URL that still
+plays — plus the MusicBrainz release/recording/artist page when the listen
+carried an MBID, falling back to the Last.fm name page otherwise. The source in
+the header links to the listener's public ListenBrainz or Last.fm profile. Links
+are resolved while rendering, so a cached stats entry gets them without being
+invalidated. The charts are hand-rolled CSS/SVG — no chart library — and every
 figure has an accessible name plus the values as text. A top-5 donut, squarified
 artist and album treemaps, a previous-vs-current dumbbell, a 10×10 active-days
 waffle and per-row spark bars sit alongside the existing heatmaps and bar

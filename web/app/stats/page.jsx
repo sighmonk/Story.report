@@ -6,6 +6,7 @@ import StatsAccountForm from '../../components/StatsAccountForm';
 import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import { getRunId } from '../../lib/runs.js';
+import { entityLinks, profileUrl } from '../../lib/music-links.js';
 import {
   buildShareSegments,
   buildStatsView,
@@ -405,7 +406,7 @@ function ComparisonDumbbell({ comparison }) {
   );
 }
 
-function TopTable({ id, title, rows, emptyNote }) {
+function TopTable({ id, title, rows, emptyNote, kind }) {
   const peak = rows.reduce((max, row) => Math.max(max, row.playcount), 0);
   return (
     <section className={styles.card} aria-labelledby={`${id}-heading`}>
@@ -432,44 +433,64 @@ function TopTable({ id, title, rows, emptyNote }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={row.key}>
-                <td className={styles.rankCell}>{row.rank}</td>
-                <td className={styles.nameCell}>
-                  <span className={styles.itemWithArt}>
-                    {row.artworkUrl ? (
-                      <img
-                        className={styles.artwork}
-                        src={row.artworkUrl}
-                        alt=""
-                        width="40"
-                        height="40"
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className={styles.artworkFallback} aria-hidden="true">
-                        {String(row.name || '?').slice(0, 1)}
+            {rows.map((row) => {
+              const links = entityLinks(kind, row);
+              return (
+                <tr key={row.key}>
+                  <td className={styles.rankCell}>{row.rank}</td>
+                  <td className={styles.nameCell}>
+                    <span className={styles.itemWithArt}>
+                      {row.artworkUrl ? (
+                        <img
+                          className={styles.artwork}
+                          src={row.artworkUrl}
+                          alt=""
+                          width="40"
+                          height="40"
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                        />
+                      ) : (
+                        <span className={styles.artworkFallback} aria-hidden="true">
+                          {String(row.name || '?').slice(0, 1)}
+                        </span>
+                      )}
+                      <span className={styles.itemText}>
+                        <span className={styles.itemName}>{row.name}</span>
+                        {row.artist ? <span className={styles.itemMeta}>{row.artist}</span> : null}
+                        {links.length > 0 ? (
+                          <span className={styles.itemLinks}>
+                            {links.map((link) => (
+                              <a
+                                key={link.service}
+                                className={styles.itemLink}
+                                href={link.href}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={link.title}
+                                title={link.title}
+                              >
+                                {link.label}
+                              </a>
+                            ))}
+                          </span>
+                        ) : null}
                       </span>
-                    )}
-                    <span className={styles.itemText}>
-                      <span className={styles.itemName}>{row.name}</span>
-                      {row.artist ? <span className={styles.itemMeta}>{row.artist}</span> : null}
                     </span>
-                  </span>
-                </td>
-                <td className={styles.numberCell}>
-                  <span className={styles.sparkTrack} aria-hidden="true">
-                    <span
-                      className={styles.sparkFill}
-                      style={{ width: `${peak ? Math.round((row.playcount / peak) * 100) : 0}%` }}
-                    />
-                  </span>
-                  <span>{numberFormatter.format(row.playcount)}</span>
-                </td>
-                <td className={styles.numberCell}>{formatPercent(row.share)}</td>
-              </tr>
-            ))}
+                  </td>
+                  <td className={styles.numberCell}>
+                    <span className={styles.sparkTrack} aria-hidden="true">
+                      <span
+                        className={styles.sparkFill}
+                        style={{ width: `${peak ? Math.round((row.playcount / peak) * 100) : 0}%` }}
+                      />
+                    </span>
+                    <span>{numberFormatter.format(row.playcount)}</span>
+                  </td>
+                  <td className={styles.numberCell}>{formatPercent(row.share)}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -478,6 +499,7 @@ function TopTable({ id, title, rows, emptyNote }) {
 }
 
 function Header({ slug, rangeLabel, generatedAt, source, hasReport = false }) {
+  const profileHref = profileUrl(source, slug);
   return (
     <header className={styles.header}>
       <Link href="/app" className={styles.backLink}>
@@ -501,7 +523,19 @@ function Header({ slug, rangeLabel, generatedAt, source, hasReport = false }) {
             <span className={styles.metaDot} aria-hidden="true">
               ·
             </span>
-            <span>{sourceLabel(source)}</span>
+            {profileHref ? (
+              <a
+                className={styles.metaLink}
+                href={profileHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Open ${slug} on ${sourceLabel(source)}`}
+              >
+                {sourceLabel(source)}
+              </a>
+            ) : (
+              <span>{sourceLabel(source)}</span>
+            )}
           </>
         ) : null}
       </p>
@@ -1041,16 +1075,19 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
           id="top-artists"
           title={isYear ? 'Top artists of the year' : 'Top artists'}
           rows={stats.topArtists}
+          kind="artist"
         />
         <TopTable
           id="top-albums"
           title={isYear ? 'Top albums of the year' : 'Top albums'}
           rows={stats.topAlbums}
+          kind="album"
         />
         <TopTable
           id="top-tracks"
           title={isYear ? 'Top tracks of the year' : 'Top tracks'}
           rows={stats.topTracks}
+          kind="track"
         />
       </div>
 
