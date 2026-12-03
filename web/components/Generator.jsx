@@ -269,8 +269,9 @@ export default function Generator({ cachedMonths = [] }) {
   const [mosaicArtistCount, setMosaicArtistCount] = useState(8);
   // Words drawn by the tag cloud; the generator clamps it to 1…30 as well.
   const [wordCloudTagCount, setWordCloudTagCount] = useState(30);
-  // Widen the cloud from genres to genres + the provider's non-genre tags.
-  const [wordCloudIncludeTags, setWordCloudIncludeTags] = useState(false);
+  // Widen the cloud from genres to genres + the provider's non-genre tags (on
+  // by default; untick for genres only).
+  const [wordCloudIncludeTags, setWordCloudIncludeTags] = useState(true);
   const [enableMosaic, setEnableMosaic] = useState(true);
   const [enableStatistics, setEnableStatistics] = useState(true);
   const [enableTopItems, setEnableTopItems] = useState(true);
@@ -589,7 +590,7 @@ export default function Generator({ cachedMonths = [] }) {
     setDisplayName('');
     setMosaicArtistCount(8);
     setWordCloudTagCount(30);
-    setWordCloudIncludeTags(false);
+    setWordCloudIncludeTags(true);
     setEnableMosaic(true);
     setEnableStatistics(true);
     setEnableTopItems(true);
