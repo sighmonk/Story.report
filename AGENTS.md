@@ -61,6 +61,8 @@ Primary runtime entrypoint:
 - web/lib/generate-response.js (`/api/generate` response interpretation)
 - web/lib/generator-form.js (Enter-to-check predicate for the account fields)
 - web/lib/layout.js (validated `sr_layout_v1` persistence of the last look)
+- web/lib/account.js (validated `sr_account_v1`: remembered source and per-source
+  username shared by the generator, stats and wrapped; never the API key)
 - web/lib/months.js (month tiles, whole-month ranges, selection rules)
 - web/lib/render-phase.js (render phase machine, elapsed formatting, queue hints)
 - web/lib/report-image.js (resolves only when the rendered PNG actually loads)

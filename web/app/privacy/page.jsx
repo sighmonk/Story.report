@@ -48,8 +48,10 @@ export default function PrivacyPage() {
         <p className={styles.paragraph}>
           The credentials you enter are passed to the generator child process as environment
           variables and are discarded when it exits. They are never written to disk by this
-          service. Any <code>localStorage</code> entry that remembers your username or API key is
-          opt-in, lives in your own browser and can be cleared with the &ldquo;Remember&rdquo; toggle.
+          service. The source and the usernames you use are remembered in this browser
+          (<code>localStorage</code> key <code>sr_account_v1</code>) so the generator, statistics and
+          yearly wrapped do not ask for the same account again; the Last.fm API key is never stored.
+          Use &ldquo;Forget this account&rdquo; on any of those pages to erase the entry.
         </p>
 
         <h2 className={styles.heading}>Third parties</h2>

@@ -294,6 +294,7 @@ story-report/
 │  ├── public/               # static assets
 │  ├── package.json
 │  └── lib/
+│     ├── account.js         # validated sr_account_v1 (source + per-source username)
 │     ├── palette.js         # median-cut color extraction for image presets
 │     ├── generate.js        # cache-vs-force decision for /api/generate
 │     ├── generate-response.js # interprets ok / superseded / error responses
@@ -454,6 +455,16 @@ A username is always required and the API has **no fallback to the server
 `.env`**, because the endpoint is public and a shared account would leak the
 owner's data to every visitor. A Last.fm API key is only requested when the
 legacy source is selected.
+
+The account itself is remembered in the visitor's browser by
+`web/lib/account.js`: one `localStorage` entry (`sr_account_v1`) holds the
+selected source and the last username per source, so `/app`, `/stats` and
+`/wrapped` prefill the same account. Every field read back is validated and a
+corrupted entry is removed instead of thrown. The Last.fm API key is never
+stored; a legacy key written by an older version is deleted on load. Each form
+writes the entry after a successful validate, render or fetch, and the shared
+**Forget this account** action clears it without touching the `sr_run` cookie or
+any rendered report.
 
 `/api/generate` spawns `index.js` with `REPORT_SOURCE`, `REPORT_USERNAME` (and
 `REPORT_API_KEY` for Last.fm) plus `REPORT_OUTPUT_DIR` set to a per-browser

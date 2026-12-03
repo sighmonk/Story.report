@@ -25,6 +25,8 @@ import MiniPreview from './MiniPreview';
 import ImportNote from './ImportNote';
 import SiteFooter from './SiteFooter';
 import Turnstile from './Turnstile';
+import ForgetAccountButton from './ForgetAccountButton';
+import { forgetAccount, migrateLegacyAccount, saveAccount } from '../lib/account';
 import {
   buildNativeSharePayload,
   buildShareText,
@@ -201,14 +203,6 @@ const GOOGLE_FONTS_HREF =
   GOOGLE_FONT_FAMILIES.map((family) => `family=${family.replace(/ /g, '+')}`).join('&') +
   '&display=swap';
 
-// localStorage keys for the selected source and remembered credentials
-// (browser-only). Credentials are stored only after an explicit opt-in. Older
-// versions saved the API key unconditionally, so that legacy entry is removed.
-const SOURCE_STORAGE_KEY = 'storyreport.source';
-const LISTENBRAINZ_USERNAME_STORAGE_KEY = 'storyreport.listenbrainz-username';
-const CREDS_STORAGE_KEY = 'storyreport.lastfm-creds.v2';
-const LEGACY_CREDS_STORAGE_KEY = 'storyreport.lastfm-creds';
-
 // ListenBrainz is the default: it is free and needs no API key.
 const SOURCE_OPTIONS = [
   { id: 'listenbrainz', label: 'ListenBrainz', hint: 'Free, no API key needed' },
@@ -260,7 +254,7 @@ export default function Generator({ cachedMonths = [] }) {
   const [multiSelectMonths, setMultiSelectMonths] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [cachedMonthKeys, setCachedMonthKeys] = useState(cachedMonths);
-  const [rememberCreds, setRememberCreds] = useState(false);
+  const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [copyStatus, setCopyStatus] = useState(null);
   // Cloudflare Turnstile token (only used when the instance enables it).
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -452,30 +446,18 @@ export default function Generator({ cachedMonths = [] }) {
     return () => clearInterval(id);
   }, [phase]);
 
-  // Restore the selected source and remembered accounts only when the visitor
-  // opted in on a previous visit, and drop the legacy always-on entry so an API
-  // key saved by an older version is not prefilled into the form again.
+  // Restore the account this browser remembers. /app, /stats and /wrapped share
+  // one entry; older versions kept three separate keys and could remember the
+  // Last.fm API key, so migration drops those keys and the key with them.
   useEffect(() => {
-    try {
-      window.localStorage.removeItem(LEGACY_CREDS_STORAGE_KEY);
-
-      const savedSource = window.localStorage.getItem(SOURCE_STORAGE_KEY);
-      if (savedSource === 'lastfm' || savedSource === 'listenbrainz') setSource(savedSource);
-
-      const listenbrainzUsername =
-        window.localStorage.getItem(LISTENBRAINZ_USERNAME_STORAGE_KEY) || '';
-
-      const raw = window.localStorage.getItem(CREDS_STORAGE_KEY);
-      const savedLastfm = raw ? JSON.parse(raw) : null;
-      const lastfmUsername =
-        savedLastfm && typeof savedLastfm.username === 'string' ? savedLastfm.username : '';
-
-      setUsernames({ listenbrainz: listenbrainzUsername, lastfm: lastfmUsername });
-      if (savedLastfm && typeof savedLastfm.apiKey === 'string') setApiKey(savedLastfm.apiKey);
-      setRememberCreds(Boolean(listenbrainzUsername || lastfmUsername || savedLastfm));
-    } catch {
-      // ignore malformed / unavailable storage
-    }
+    const account = migrateLegacyAccount(window.localStorage);
+    if (!account) return;
+    setSource(account.source);
+    setUsernames({
+      listenbrainz: account.usernames.listenbrainz || '',
+      lastfm: account.usernames.lastfm || '',
+    });
+    setHasRememberedAccount(true);
   }, []);
 
   // Changing the source or either field invalidates the previous check and
@@ -490,8 +472,8 @@ export default function Generator({ cachedMonths = [] }) {
   }, [source, username, apiKey, dispatchPhase]);
 
   // Restore the last look generated in this period. Presentation only: the
-  // credentials in localStorage keep their own keys. loadFonts() re-validates
-  // the restored family once the Typst catalogue resolves.
+  // account lives in its own shared entry (web/lib/account.js). loadFonts()
+  // re-validates the restored family once the Typst catalogue resolves.
   useEffect(() => {
     const saved = readLayout(window.localStorage);
     if (!saved) return;
@@ -620,38 +602,14 @@ export default function Generator({ cachedMonths = [] }) {
     setTo('');
   }
 
-  // Persist the selected source and accounts while "remember" is on; clear them
-  // when it is turned off.
-  useEffect(() => {
-    try {
-      if (!rememberCreds) {
-        window.localStorage.removeItem(CREDS_STORAGE_KEY);
-        window.localStorage.removeItem(LISTENBRAINZ_USERNAME_STORAGE_KEY);
-        window.localStorage.removeItem(SOURCE_STORAGE_KEY);
-        return;
-      }
-
-      window.localStorage.setItem(SOURCE_STORAGE_KEY, source);
-
-      const listenbrainzUsername = usernames.listenbrainz.trim();
-      if (listenbrainzUsername) {
-        window.localStorage.setItem(LISTENBRAINZ_USERNAME_STORAGE_KEY, listenbrainzUsername);
-      } else {
-        window.localStorage.removeItem(LISTENBRAINZ_USERNAME_STORAGE_KEY);
-      }
-
-      if (usernames.lastfm || apiKey) {
-        window.localStorage.setItem(
-          CREDS_STORAGE_KEY,
-          JSON.stringify({ username: usernames.lastfm, apiKey })
-        );
-      } else {
-        window.localStorage.removeItem(CREDS_STORAGE_KEY);
-      }
-    } catch {
-      // storage may be unavailable (e.g. private mode)
-    }
-  }, [source, usernames, apiKey, rememberCreds]);
+  // "Forget this account" clears the shared entry and the account fields; the
+  // run cookie and any rendered report are left alone.
+  function forgetRememberedAccount() {
+    forgetAccount(window.localStorage);
+    setUsernames({ listenbrainz: '', lastfm: '' });
+    setApiKey('');
+    setHasRememberedAccount(false);
+  }
 
   // Secondary font falls back to the primary one when the option is off.
   const effectiveSecondaryFont = useSecondaryFont ? fontSecondary : font;
@@ -797,6 +755,11 @@ export default function Generator({ cachedMonths = [] }) {
         setCredStatus(
           `Valid: ${data.user.username} — ${data.user.totalListens.toLocaleString('en-US')} ${unit}`
         );
+        // A verified account is the one this browser remembers for all three
+        // modules. The API key stays in memory for this render only.
+        if (saveAccount(window.localStorage, { source, username: user })) {
+          setHasRememberedAccount(true);
+        }
         // Credentials verified — regenerate using them right away.
         generateReport(true);
       } else {
@@ -1567,17 +1530,27 @@ export default function Generator({ cachedMonths = [] }) {
               style={credStatusStyle}
             />
 
-            <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px' }}>
-              <input
-                type="checkbox"
-                checked={rememberCreds}
-                onChange={(e) => setRememberCreds(e.target.checked)}
-                style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+            <p style={{ margin: 0, color: '#8a8a8a', fontSize: '12px', fontWeight: '400', lineHeight: 1.5 }}>
+              {hasRememberedAccount
+                ? 'This browser remembers the source and username for the generator, statistics and yearly wrapped. The API key is never stored.'
+                : 'A verified account is remembered in this browser for the generator, statistics and yearly wrapped. The API key is never stored.'}
+            </p>
+
+            {hasRememberedAccount && (
+              <ForgetAccountButton
+                onForgot={forgetRememberedAccount}
+                style={{
+                  alignSelf: 'flex-start',
+                  background: 'transparent',
+                  border: 'none',
+                  padding: 0,
+                  color: '#8a8a8a',
+                  fontSize: '12px',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                }}
               />
-              <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0', fontSize: '12px' }}>
-                Remember in this browser
-              </span>
-            </label>
+            )}
 
             <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
               {source === 'lastfm'
