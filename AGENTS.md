@@ -68,6 +68,7 @@ Primary runtime entrypoint:
 - web/lib/report-image.js (resolves only when the rendered PNG actually loads)
 - web/lib/palette.js (median-cut color extraction used by image color presets)
 - web/lib/stats.js (pure statistics view model for /stats; no I/O)
+- web/lib/music-links.js (pure Deezer / MusicBrainz / Last.fm link builder for /stats rows)
 - web/lib/stats-cache.js (global `generated/stats/` cache: key, TTL, sweep)
 - web/lib/stats-fetch.js (bounded range rules, previous range, error messages)
 - web/lib/stats-export.js (pure CSV tables and SVG charts)
