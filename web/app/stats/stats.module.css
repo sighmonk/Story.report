@@ -287,29 +287,55 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cloud {
+.tagRank {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: center;
-  gap: 8px 14px;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.tag {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  line-height: 1.2;
-  color: var(--sand);
+.tagRankRow {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) minmax(56px, 1.1fr) auto;
+  align-items: center;
+  gap: 10px;
 }
 
-.tagCount {
-  font-size: 0.55em;
+.tagRankNumber {
   color: var(--muted);
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.tagRankName {
+  overflow: hidden;
+  color: var(--sand);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tagRankTrack {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.tagRankFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(0, 217, 255, 0.85), rgba(232, 213, 163, 0.9));
+}
+
+.tagRankCount {
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .tables {
