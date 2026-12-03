@@ -10,7 +10,7 @@
  * so the page can never mix two periods.
  */
 
-import { orderCloudWords } from '../../lib/wordcloud.js';
+
 
 /** Average track length used for listens that carry no `durationMs`. */
 export const UNKNOWN_TRACK_MINUTES = 3.5;
@@ -354,7 +354,8 @@ export function buildTags(topTags, limit = 24) {
     .slice(0, limit);
 
   const peak = entries.reduce((max, tag) => Math.max(max, tag.count), 0);
-  return orderCloudWords(entries.map((tag) => ({ ...tag, weight: peak ? tag.count / peak : 0 })));
+  // Plain rank order: the page lists the tags top-down, heaviest first.
+  return entries.map((tag) => ({ ...tag, weight: peak ? tag.count / peak : 0 }));
 }
 
 /** Running total of plays across a dense per-day series. */

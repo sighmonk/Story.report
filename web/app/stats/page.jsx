@@ -1055,18 +1055,23 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
         {stats.tags.length === 0 ? (
           <p className={styles.cardNote}>No tags were available for this range.</p>
         ) : (
-          <ul className={styles.cloud}>
-            {stats.tags.map((tag) => (
-              <li
-                key={tag.name}
-                className={styles.tag}
-                style={{ fontSize: `${(0.95 + tag.weight * 1.15).toFixed(2)}rem` }}
-              >
-                {tag.name}
-                <span className={styles.tagCount}>{numberFormatter.format(tag.count)}</span>
+          <ol className={styles.tagRank}>
+            {stats.tags.map((tag, index) => (
+              <li key={tag.name} className={styles.tagRankRow}>
+                <span className={styles.tagRankNumber} aria-hidden="true">
+                  {index + 1}
+                </span>
+                <span className={styles.tagRankName}>{tag.name}</span>
+                <span className={styles.tagRankTrack} aria-hidden="true">
+                  <span
+                    className={styles.tagRankFill}
+                    style={{ width: `${Math.round(tag.weight * 100)}%` }}
+                  />
+                </span>
+                <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </figure>
 

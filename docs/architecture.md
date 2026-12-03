@@ -151,11 +151,9 @@ the background. The layout is computed in JS (estimated word widths, generous
 margin) and emitted as a fixed-height Typst block, so the cloud always renders on
 the page it belongs to — primaviz' `word-cloud` used a spiral placement that gave
 up past about ten tags and pushed the block onto a second page, which `--pages 1`
-then dropped. The report keeps the same words as `/stats`. `/stats` lays its own
-HTML cloud out with the shared `orderCloudWords()` helper from
-`lib/wordcloud.js`: tags are ranked by count and placed centre-out (rank 1 at the
-centre, lighter tags alternating outward), so the heaviest genres sit where the
-eye lands first.
+then dropped. `/stats` lists the same ranking as explicit rows — rank, tag, a
+weight bar and the count — because the HTML cloud was harder to read than a plain
+ordered list and the report already carries the visual version.
 
 **Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`

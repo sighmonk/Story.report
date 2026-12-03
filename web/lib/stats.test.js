@@ -399,7 +399,7 @@ describe('buildTags', () => {
     assert.equal(buildTags(null).length, 0);
   });
 
-  it('orders the cloud centre-out instead of by count', () => {
+  it('keeps the ranking, heaviest word first', () => {
     const tags = buildTags([
       { name: 'dream pop', count: 50 },
       { name: 'shoegaze', count: 40 },
@@ -410,9 +410,10 @@ describe('buildTags', () => {
 
     assert.deepEqual(
       tags.map((tag) => tag.name),
-      ['folk', 'ambient', 'dream pop', 'shoegaze', 'indie']
+      ['dream pop', 'shoegaze', 'ambient', 'indie', 'folk']
     );
-    assert.equal(tags[2].weight, 1);
+    assert.equal(tags[0].weight, 1);
+    assert.equal(tags[4].weight, 0.2);
     assert.deepEqual(
       buildTags([
         { name: 'ambient', count: 4 },
