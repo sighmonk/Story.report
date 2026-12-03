@@ -51,6 +51,9 @@ Primary runtime entrypoint:
 - lib/wrapped.js (yearly wrapped aggregates: year range, monthly trend, per-day
   series, busiest day/month, streak, weekday/hour peaks and strips, listening
   time, concentration)
+- lib/artist-similarity.js (pure artist map for `/stats`: genre vectors, cosine
+  similarity, deterministic MDS layout, clusters and listening coherence)
+- lib/artist-similarity.test.js (node:test coverage for the artist map)
 - lib/wrapped.test.js (node:test coverage for the wrapped aggregates)
 - web/lib/render-queue.js (FIFO render queue: concurrency cap, timeout, queue stats)
 - web/lib/retention.js (deletes expired `generated/runs/<runId>/` directories)

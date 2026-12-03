@@ -2,6 +2,7 @@ import path from 'path';
 import { NextResponse } from 'next/server';
 
 import { aggregateListeningData } from '../../../../lib/aggregate.js';
+import { analyseArtists } from '../../../../lib/artist-similarity.js';
 import { buildWrapped } from '../../../../lib/wrapped.js';
 import { createSource } from '../../../../lib/sources/index.js';
 import { readJsonBody, validateAccountInput } from '../../../lib/limits';
@@ -59,6 +60,8 @@ function publicEntry(entry, cached) {
     comparison: entry.comparison || null,
     genreEvolution: entry.genreEvolution || null,
     newArtists: entry.newArtists || [],
+    artistMap: entry.artistMap || null,
+    coherence: entry.coherence || null,
     truncated: entry.truncated === true,
   };
 }
@@ -91,6 +94,13 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     includeTags && listens.length && source.getArtistTags
       ? await source.getArtistTags(aggregate.topArtists)
       : [];
+  // The map and the coherence numbers are derived here, once per fetch, from
+  // the per-artist genres and the range's own listens, then cached with the
+  // entry. The view model stays I/O-free.
+  const analysis =
+    includeTags && listens.length
+      ? analyseArtists({ artists: aggregate.topArtists, artistTags, listens })
+      : { map: null, coherence: null };
   const generatedAt = new Date().toISOString();
   const stats = buildStatsView({
     listens,
@@ -118,7 +128,7 @@ async function fetchRange({ source, sourceId, username, range, kind, includeTags
     year.monthly = yearMonthSeries(Number(range.from.slice(0, 4)), monthlyBuckets(listens));
   }
 
-  return { listens, aggregate, topTags, artistTags, stats, year, generatedAt, truncated };
+  return { listens, aggregate, topTags, artistTags, stats, year, generatedAt, truncated, analysis };
 }
 
 async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true }) {
@@ -166,6 +176,8 @@ async function buildStatsEntry({ sourceId, username, apiKey, range, compare = tr
     comparison,
     genreEvolution,
     newArtists,
+    artistMap: current.analysis.map,
+    coherence: current.analysis.coherence,
     truncated: current.truncated,
   };
 }

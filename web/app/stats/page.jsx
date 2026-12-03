@@ -470,6 +470,364 @@ function HeatmapBody({ perDay, weekStart, label, expanded = false }) {
   );
 }
 
+const CLUSTER_COLORS = [
+  '#e8d5a3',
+  '#9bb8a3',
+  '#9aa7c7',
+  '#c79aa7',
+  '#a9c79a',
+  '#c7b89a',
+  '#9ac2c7',
+  '#b29ac7',
+];
+
+function clusterColor(index) {
+  return CLUSTER_COLORS[index % CLUSTER_COLORS.length];
+}
+
+function truncateLabel(value, limit) {
+  const text = String(value || '');
+  return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
+}
+
+// Monotone chain: the cluster outline the map draws behind its nodes.
+function convexHull(points) {
+  if (points.length < 3) return points;
+  const sorted = points
+    .slice()
+    .sort((left, right) => left.x - right.x || left.y - right.y);
+  const cross = (origin, a, b) =>
+    (a.x - origin.x) * (b.y - origin.y) - (a.y - origin.y) * (b.x - origin.x);
+  const lower = [];
+  for (const point of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], point) <= 0) {
+      lower.pop();
+    }
+    lower.push(point);
+  }
+  const upper = [];
+  for (let index = sorted.length - 1; index >= 0; index -= 1) {
+    const point = sorted[index];
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], point) <= 0) {
+      upper.pop();
+    }
+    upper.push(point);
+  }
+  return lower.slice(0, -1).concat(upper.slice(0, -1));
+}
+
+// Circles that sit on top of each other read as one blob; nudging them apart
+// keeps the MDS neighbourhoods while leaving every node visible. Deterministic:
+// the same coordinates always resolve to the same layout.
+function separateNodes(points, radii, { width, height, pad, gap = 10, iterations = 60 }) {
+  const keys = [...points.keys()];
+  for (let step = 0; step < iterations; step += 1) {
+    let moved = false;
+    for (let i = 0; i < keys.length; i += 1) {
+      for (let j = i + 1; j < keys.length; j += 1) {
+        const left = points.get(keys[i]);
+        const right = points.get(keys[j]);
+        const dx = right.x - left.x;
+        const dy = right.y - left.y;
+        const distance = Math.hypot(dx, dy);
+        const minimum = radii.get(keys[i]) + radii.get(keys[j]) + gap;
+        if (distance >= minimum) continue;
+        const push = (minimum - distance) / 2 + 0.5;
+        const nx = distance > 0.01 ? dx / distance : 1;
+        const ny = distance > 0.01 ? dy / distance : 0;
+        left.x -= nx * push;
+        left.y -= ny * push;
+        right.x += nx * push;
+        right.y += ny * push;
+        moved = true;
+      }
+    }
+    for (const point of points.values()) {
+      point.x = Math.min(Math.max(point.x, pad), width - pad);
+      point.y = Math.min(Math.max(point.y, pad), height - pad);
+    }
+    if (!moved) break;
+  }
+}
+
+function boxesOverlap(left, right) {
+  return !(
+    left.right < right.left ||
+    left.left > right.right ||
+    left.bottom < right.top ||
+    left.top > right.bottom
+  );
+}
+
+// Labels are placed below a node, then above it; a label that would cover
+// another node or an already placed label is dropped, because the legend below
+// the map lists every artist anyway.
+function placeLabels({ nodes, points, radii, width, height, fontSize, charWidth = 0.54 }) {
+  const placed = [];
+  const nodeBoxes = nodes.map((node) => {
+    const point = points.get(node.key);
+    const radius = radii.get(node.key);
+    return {
+      left: point.x - radius,
+      right: point.x + radius,
+      top: point.y - radius,
+      bottom: point.y + radius,
+    };
+  });
+  const sorted = nodes
+    .slice()
+    .sort((left, right) => right.share - left.share || left.name.localeCompare(right.name, 'en'));
+
+  for (const node of sorted) {
+    const point = points.get(node.key);
+    const radius = radii.get(node.key);
+    const text = truncateLabel(node.name, 22);
+    const fullWidth = text.length * fontSize * charWidth;
+    const halfWidth = fullWidth / 2;
+    const candidates = [
+      { x: point.x, y: point.y + radius + fontSize, anchor: 'middle' },
+      { x: point.x, y: point.y - radius - fontSize * 0.35, anchor: 'middle' },
+      { x: point.x + radius + 8, y: point.y + fontSize * 0.35, anchor: 'start' },
+      { x: point.x - radius - 8, y: point.y + fontSize * 0.35, anchor: 'end' },
+    ];
+    for (const candidate of candidates) {
+      const left =
+        candidate.anchor === 'start'
+          ? candidate.x
+          : candidate.anchor === 'end'
+            ? candidate.x - fullWidth
+            : candidate.x - halfWidth;
+      const box = {
+        left,
+        right: left + fullWidth,
+        top: candidate.y - fontSize,
+        bottom: candidate.y + fontSize * 0.3,
+      };
+      if (box.left < 4 || box.right > width - 4 || box.top < 4 || box.bottom > height - 4) continue;
+      const collides =
+        placed.some((other) => boxesOverlap(box, other)) ||
+        nodeBoxes.some((other) => boxesOverlap(box, other));
+      if (collides) continue;
+      placed.push({ ...box, ...candidate, text });
+      break;
+    }
+  }
+
+  return placed.filter((box) => box.text);
+}
+
+function ArtistMapChart({ map, expanded = false }) {
+  if (!map?.nodes?.length) return null;
+  const width = expanded ? 1200 : 900;
+  const height = expanded ? 780 : 520;
+  const pad = expanded ? 100 : 90;
+  const fontSize = expanded ? 22 : 20;
+  const innerWidth = width - pad * 2;
+  const innerHeight = height - pad * 2;
+  const project = (node) => ({
+    x: pad + ((node.x + 1) / 2) * innerWidth,
+    y: pad + ((node.y + 1) / 2) * innerHeight,
+  });
+  const points = new Map(map.nodes.map((node) => [node.key, project(node)]));
+  const maxShare = Math.max(...map.nodes.map((node) => node.share), 0.0001);
+  const radii = new Map(
+    map.nodes.map((node) => [node.key, 8 + (node.share / maxShare) * 18])
+  );
+  separateNodes(points, radii, { width, height, pad });
+  const labels = placeLabels({ nodes: map.nodes, points, radii, width, height, fontSize });
+  const label = `Artist map: ${map.clusters
+    .map((cluster) => `${cluster.label} (${cluster.members.join(', ')})`)
+    .join('; ')}.`;
+
+  return (
+    <svg
+      className={styles.artistMap}
+      viewBox={`0 0 ${width} ${height}`}
+      role="img"
+      aria-label={label}
+    >
+      {map.clusters.map((cluster) => {
+        const members = map.nodes.filter((node) => node.cluster === cluster.index);
+        const hull = convexHull(members.map((node) => points.get(node.key)));
+        if (hull.length < 3) return null;
+        const centroid = hull.reduce(
+          (sum, point) => ({ x: sum.x + point.x / hull.length, y: sum.y + point.y / hull.length }),
+          { x: 0, y: 0 }
+        );
+        const outline = hull
+          .map((point) => ({
+            x: centroid.x + (point.x - centroid.x) * 1.18,
+            y: centroid.y + (point.y - centroid.y) * 1.18,
+          }))
+          .map((point) => `${point.x.toFixed(1)},${point.y.toFixed(1)}`)
+          .join(' ');
+        return (
+          <polygon
+            key={`hull-${cluster.index}`}
+            points={outline}
+            fill={clusterColor(cluster.index)}
+            fillOpacity="0.1"
+            stroke={clusterColor(cluster.index)}
+            strokeOpacity="0.35"
+            strokeWidth="2"
+          />
+        );
+      })}
+      {map.edges.map((edge) => {
+        const from = points.get(edge.a);
+        const to = points.get(edge.b);
+        if (!from || !to) return null;
+        const left = map.nodes.find((node) => node.key === edge.a);
+        const right = map.nodes.find((node) => node.key === edge.b);
+        return (
+          <line
+            key={`${edge.a}-${edge.b}`}
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            stroke="#e8d5a3"
+            strokeOpacity={0.12 + edge.score * 0.45}
+            strokeWidth={1 + edge.score * 3}
+            strokeLinecap="round"
+          >
+            <title>{`${left?.name} – ${right?.name} · ${formatPercent(edge.score)} similar`}</title>
+          </line>
+        );
+      })}
+      {map.nodes.map((node) => {
+        const point = points.get(node.key);
+        const radius = radii.get(node.key);
+        return (
+          <circle
+            key={node.key}
+            cx={point.x}
+            cy={point.y}
+            r={radius}
+            fill={clusterColor(node.cluster)}
+            fillOpacity="0.92"
+            stroke="rgba(8, 8, 10, 0.55)"
+            strokeWidth="2"
+          >
+            <title>
+              {`${node.name} · ${numberFormatter.format(node.playcount)} plays · ${node.genres.join(', ')}`}
+            </title>
+          </circle>
+        );
+      })}
+      {labels.map((labelItem) => (
+        <text
+          key={`label-${labelItem.text}-${labelItem.x.toFixed(0)}`}
+          x={labelItem.x}
+          y={labelItem.y}
+          fontSize={fontSize}
+          textAnchor={labelItem.anchor}
+          fill="#bdb7ab"
+        >
+          {labelItem.text}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
+function ArtistMapLegend({ map }) {
+  return (
+    <ul className={styles.clusterLegend}>
+      {map.clusters.map((cluster) => (
+        <li key={cluster.index}>
+          <span
+            className={styles.legendSwatch}
+            style={{ background: clusterColor(cluster.index) }}
+            aria-hidden="true"
+          />
+          <span className={styles.clusterLabel}>{cluster.label}</span>
+          <span className={styles.legendValue}>
+            {cluster.size} {cluster.size === 1 ? 'artist' : 'artists'} ·{' '}
+            {formatPercent(cluster.share)}
+          </span>
+          <ul className={styles.clusterMembers}>
+            {map.nodes
+              .filter((node) => node.cluster === cluster.index)
+              .map((node) => (
+                <Tooltip
+                  key={node.key}
+                  label={`${node.name} · ${numberFormatter.format(node.playcount)} plays · ${node.genres.join(', ')}`}
+                >
+                  <li className={styles.clusterMember}>{node.name}</li>
+                </Tooltip>
+              ))}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ArtistMapTable({ map }) {
+  return (
+    <table className={styles.visuallyHidden}>
+      <caption>Artist map clusters</caption>
+      <thead>
+        <tr>
+          <th scope="col">Cluster</th>
+          <th scope="col">Artists</th>
+        </tr>
+      </thead>
+      <tbody>
+        {map.clusters.map((cluster) => (
+          <tr key={cluster.index}>
+            <th scope="row">{cluster.label}</th>
+            <td>{cluster.members.join(', ')}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function CoherenceSummary({ coherence }) {
+  return (
+    <>
+      <p className={styles.coherenceLabel}>{coherence.label}</p>
+      <p className={styles.cardNote}>
+        {coherence.knownTransitions === 1
+          ? 'From one artist change between neighbouring plays in this range.'
+          : `From ${numberFormatter.format(coherence.knownTransitions)} artist changes between neighbouring plays in this range.`}
+      </p>
+      <dl className={styles.coherenceGrid}>
+        <div>
+          <dt>Transition similarity</dt>
+          <dd>{formatPercent(coherence.transitionSimilarity)}</dd>
+        </div>
+        <div>
+          <dt>Stays in a cluster</dt>
+          <dd>{formatPercent(coherence.sameClusterShare)}</dd>
+        </div>
+        <div>
+          <dt>Dominant genre</dt>
+          <dd>{formatPercent(coherence.dominantGenreShare)}</dd>
+        </div>
+        <div>
+          <dt>Genre spread</dt>
+          <dd>{coherence.entropy.toFixed(1)} bits</dd>
+        </div>
+      </dl>
+      <details className={styles.details}>
+        <summary className={styles.summary}>Genre shares</summary>
+        <ul className={styles.dayList}>
+          {coherence.genres.map((genre) => (
+            <li key={genre.name}>
+              <span>{genre.name}</span>
+              <span>{formatPercent(genre.share)}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </>
+  );
+}
+
 function ActiveDaysWaffle({ activeDays, days }) {
   if (!days) return null;
   const filled = Math.min(100, Math.max(0, Math.round((activeDays / days) * 100)));
@@ -1002,6 +1360,8 @@ export default async function StatisticsPage({ searchParams }) {
             genreEvolution={statsEntry?.genreEvolution || null}
             newArtists={statsEntry?.newArtists || []}
             truncated={statsEntry?.truncated === true}
+            artistMap={statsEntry?.artistMap || null}
+            coherence={statsEntry?.coherence || null}
           />
         </>
       )}
@@ -1009,7 +1369,16 @@ export default async function StatisticsPage({ searchParams }) {
   );
 }
 
-function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, truncated }) {
+function StatisticsBody({
+  stats,
+  year,
+  comparison,
+  genreEvolution,
+  newArtists,
+  truncated,
+  artistMap,
+  coherence,
+}) {
   const { totals } = stats;
   const listening = totals.listeningTime;
   const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
@@ -1166,6 +1535,47 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
       ) : null}
 
       <ComparisonSection comparison={comparison} />
+
+      {artistMap?.hasEnough ? (
+        <div className={styles.charts}>
+          <figure className={`${styles.card} ${styles.artistMapCard}`}>
+            <CardCaption
+              title="Your artist map"
+              note="artists with shared genres sit closer together; colour marks a cluster"
+            >
+              <ChartZoom
+                title="Your artist map"
+                note="artists with shared genres sit closer together; colour marks a cluster"
+                large={
+                  <div className={styles.zoomLarge}>
+                    <ArtistMapChart map={artistMap} expanded />
+                    <ArtistMapLegend map={artistMap} />
+                  </div>
+                }
+              />
+            </CardCaption>
+            <ArtistMapChart map={artistMap} />
+            <ArtistMapLegend map={artistMap} />
+            <ArtistMapTable map={artistMap} />
+          </figure>
+
+          {coherence?.label ? (
+            <figure className={styles.card}>
+              <CardCaption
+                title="How connected"
+                note="from the neighbouring plays of this range only"
+              />
+              <CoherenceSummary coherence={coherence} />
+            </figure>
+          ) : null}
+        </div>
+      ) : (
+        <p className={styles.notice}>
+          The artist map and the coherence numbers need genre tags for at least five artists in the
+          range. Fetch this period to see them — a monthly report cached in this browser carries no
+          per-artist tags.
+        </p>
+      )}
 
       <div className={styles.charts}>
         <figure className={`${styles.card} ${styles.heatmapCard}`}>
