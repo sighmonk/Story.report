@@ -153,6 +153,45 @@ describe('buildTreemap', () => {
     assert.deepEqual(items.map((item) => item.key), ['a', 'b']);
     assert.deepEqual(buildTreemap([], {}), { items: [], total: 0 });
   });
+
+  it('appends an Other tile for plays outside the drawn rows', () => {
+    const { items, total } = buildTreemap(rows, {
+      limit: 2,
+      total: 200,
+      otherLabel: 'Other artists',
+    });
+    assert.equal(total, 200);
+    assert.deepEqual(items.map((item) => item.key), ['a', 'b', 'other']);
+    assert.deepEqual(
+      items.map((item) => [item.label, item.value, item.isOther]),
+      [
+        ['A', 50, false],
+        ['B', 30, false],
+        ['Other artists', 120, true],
+      ]
+    );
+    assert.equal(items[2].artwork, null);
+    const shares = items.reduce((sum, item) => sum + item.share, 0);
+    assert.ok(Math.abs(shares - 1) < 1e-9, 'shares add up to all plays');
+    assert.equal(items[0].share, 0.25);
+  });
+
+  it('keeps every share relative to the whole catalogue', () => {
+    const { items } = buildTreemap(rows, { limit: 3, total: 200 });
+    for (const item of items) {
+      assert.equal(item.share, item.value / 200);
+    }
+  });
+
+  it('omits the Other tile when the rows already cover the catalogue', () => {
+    const covered = buildTreemap(rows, { limit: 4, total: 100 });
+    assert.equal(covered.items.length, 4);
+    assert.equal(covered.items.some((item) => item.isOther), false);
+
+    const smaller = buildTreemap(rows, { limit: 4, total: 40 });
+    assert.equal(smaller.total, 100);
+    assert.equal(smaller.items.some((item) => item.isOther), false);
+  });
 });
 
 describe('buildPerDay', () => {

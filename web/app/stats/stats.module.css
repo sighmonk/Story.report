@@ -936,6 +936,12 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
+/* The remainder tile carries no artwork and no share colour. */
+.treemapCellOther {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .treemapValue {
   font-size: 10px;
   font-variant-numeric: tabular-nums;

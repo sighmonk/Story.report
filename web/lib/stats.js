@@ -634,10 +634,15 @@ function worstAspect(row, side, area) {
 
 /**
  * Squarified treemap rectangles in a 0…width / 0…height box. Values are the
- * play counts; the rectangles keep their order and the last row fills the
- * remaining space. Used by `/stats` for the artist and album share treemaps.
+ * play counts; `total` is the number of plays in the whole catalogue so the
+ * remaining plays become an "Other" tile. The rectangles keep their order and
+ * the last row fills the remaining space. Used by `/stats` for the artist and
+ * album share treemaps.
  */
-export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}) {
+export function buildTreemap(
+  rows,
+  { limit = 8, width = 100, height = 100, total: catalogueTotal = null, otherLabel = 'Other' } = {}
+) {
   const entries = (Array.isArray(rows) ? rows : [])
     .map((row) => ({
       key: String(row?.key ?? row?.name ?? ''),
@@ -648,11 +653,20 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
     .filter((row) => row.label && row.value > 0)
     .slice(0, Math.max(1, limit));
 
-  const total = entries.reduce((sum, row) => sum + row.value, 0);
+  const shown = entries.reduce((sum, row) => sum + row.value, 0);
+  const requestedTotal = Number(catalogueTotal);
+  const total =
+    Number.isFinite(requestedTotal) && requestedTotal > shown ? requestedTotal : shown;
   if (!entries.length || !total) return { items: [], total: 0 };
 
+  const tiles = entries.map((row) => ({ ...row, isOther: false }));
+  const other = total - shown;
+  if (other > 0) {
+    tiles.push({ key: 'other', label: otherLabel, value: other, artwork: null, isOther: true });
+  }
+
   const scale = (width * height) / total;
-  const queue = entries.map((row) => ({ ...row, area: row.value * scale }));
+  const queue = tiles.map((row) => ({ ...row, area: row.value * scale }));
   const free = { x: 0, y: 0, w: width, h: height };
   const items = [];
 
@@ -682,6 +696,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           label: item.label,
           value: item.value,
           artwork: item.artwork,
+          isOther: item.isOther,
           share: item.value / total,
           x: free.x,
           y,
@@ -702,6 +717,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           label: item.label,
           value: item.value,
           artwork: item.artwork,
+          isOther: item.isOther,
           share: item.value / total,
           x,
           y: free.y,

@@ -366,8 +366,8 @@ function DonutBody({ rows, total, title, otherLabel, expanded = false }) {
   );
 }
 
-function TreemapBody({ rows, title, limit = 8, expanded = false }) {
-  const { items } = buildTreemap(rows, { limit });
+function TreemapBody({ rows, title, limit = 8, expanded = false, total, otherLabel }) {
+  const { items } = buildTreemap(rows, { limit, total, otherLabel });
   if (!items.length) return null;
 
   return (
@@ -385,14 +385,16 @@ function TreemapBody({ rows, title, limit = 8, expanded = false }) {
             label={`${item.label} · ${numberFormatter.format(item.value)} plays · ${formatPercent(item.share)}`}
           >
             <span
-              className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}`}
+              className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}${
+                item.isOther ? ` ${styles.treemapCellOther}` : ''
+              }`}
               tabIndex={0}
               style={{
                 left: `${item.x}%`,
                 top: `${item.y}%`,
                 width: `${item.w}%`,
                 height: `${item.h}%`,
-                background: SHARE_COLORS[index % SHARE_COLORS.length],
+                background: item.isOther ? undefined : SHARE_COLORS[index % SHARE_COLORS.length],
                 ...(item.artwork
                   ? {
                       backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.78)), url("${item.artwork}")`,
@@ -1822,13 +1824,20 @@ function StatisticsBody({
                       rows={stats.topArtists}
                       title="Artist share"
                       limit={12}
+                      total={totals.scrobbles}
+                      otherLabel="Other artists"
                       expanded
                     />
                   </div>
                 }
               />
             </CardCaption>
-            <TreemapBody rows={stats.topArtists} title="Artist share" />
+            <TreemapBody
+              rows={stats.topArtists}
+              title="Artist share"
+              total={totals.scrobbles}
+              otherLabel="Other artists"
+            />
           </figure>
         ) : null}
 
@@ -1840,12 +1849,24 @@ function StatisticsBody({
                 note={albumShareNote}
                 large={
                   <div className={styles.zoomLarge}>
-                    <TreemapBody rows={stats.topAlbums} title="Album share" limit={12} expanded />
+                    <TreemapBody
+                      rows={stats.topAlbums}
+                      title="Album share"
+                      limit={12}
+                      total={totals.scrobbles}
+                      otherLabel="Other albums"
+                      expanded
+                    />
                   </div>
                 }
               />
             </CardCaption>
-            <TreemapBody rows={stats.topAlbums} title="Album share" />
+            <TreemapBody
+              rows={stats.topAlbums}
+              title="Album share"
+              total={totals.scrobbles}
+              otherLabel="Other albums"
+            />
           </figure>
         ) : null}
       </div>
