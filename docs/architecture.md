@@ -118,11 +118,14 @@ grouping merges by display name like `lib/aggregate.js`, so the counts match the
 story image. The charts are hand-rolled CSS/SVG-free markup — no chart library —
 and every figure has an accessible name plus the values as text.
 
-Both clouds (the monthly/wrapped report and `/stats`) use the same
+The monthly and wrapped reports draw their tag cloud with primaviz 0.12.1's
+`word-cloud`: a weighted spiral where the heaviest tags are largest and in the
+full accent colour, lighter ones fade toward the background. primaviz shrinks
+the cloud proportionally until every requested tag fits, so the report keeps the
+same words as `/stats`. `/stats` still lays its HTML cloud out with the shared
 `orderCloudWords()` helper from `lib/wordcloud.js`: tags are ranked by count and
-then laid out centre-out (rank 1 at the centre, lighter tags alternating outward),
-so the heaviest genres sit where the eye lands first. The order is deterministic
-for the same data and never drops a word.
+placed centre-out (rank 1 at the centre, lighter tags alternating outward), so
+the heaviest genres sit where the eye lands first.
 
 **Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`

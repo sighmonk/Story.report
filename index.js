@@ -7,7 +7,7 @@ import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
-import { normalizeWordCloudTagCount, orderCloudWords, scaleWordCloudSizes } from './lib/wordcloud.js';
+import { normalizeWordCloudTagCount } from './lib/wordcloud.js';
 import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
@@ -265,15 +265,12 @@ async function downloadImage(urls, baseFilename) {
 }
 
 /**
- * Generate the tag cloud as a full-width flow of weighted words.
+ * Generate the tag cloud with primaviz' spiral `word-cloud`.
  *
- * primaviz' `word-cloud` places words in a spiral, which silently drops every
- * word that does not fit its box; at report width that produced a small cluster
- * in the middle of the page and lost most of the tags. A flowing block keeps all
- * requested words, spans the whole content width and stays on one page.
- *
- * The words are ordered centre-out (see `orderCloudWords`) so the heaviest tags
- * land in the middle of the flow instead of the top-left corner.
+ * primaviz 0.12.1 shrinks the cloud proportionally, down to the smallest
+ * legible size, until every word fits; only words that still do not fit then
+ * are left out. The heavier tags are drawn larger and in the full accent
+ * colour, lighter ones fade toward the background.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  * accentColor: hex color string (e.g., '#e8d5a3')
@@ -284,94 +281,37 @@ function generateTagCloud(
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 24, maxSize = 72 } = {}
+  { minSize = 24, maxSize = 72, height = 240 } = {}
 ) {
   if (!tagsWithCounts || tagsWithCounts.length === 0) {
     return '';
   }
 
-  // Calculate luminance to determine if background is light or dark
-  const bgHex = bgColor.replace('#', '');
-  const r = parseInt(bgHex.substr(0, 2), 16);
-  const g = parseInt(bgHex.substr(2, 2), 16);
-  const b = parseInt(bgHex.substr(4, 2), 16);
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  const isDarkBg = luminance < 0.5;
+  const topTags = tagsWithCounts
+    .slice(0, maxTags)
+    .map((tag) => ({ name: String(tag.name || '').trim(), count: Number(tag.count) || 0 }))
+    .filter((tag) => tag.name);
 
-  // Rank first, then place the heaviest words at the centre of the flow.
-  const topTags = orderCloudWords(tagsWithCounts.slice(0, maxTags));
+  if (topTags.length === 0) {
+    return '';
+  }
 
-  // Generate palette based on accent color with varying opacity/lightness
-  const generateAccentPalette = (count, countsArray = [], minC = 0, maxC = 0) => {
-    const safeCount = Math.min(Math.max(count, 1), maxTags);
-    const accentHex = accentColor.replace('#', '');
-    const accentR = parseInt(accentHex.substr(0, 2), 16);
-    const accentG = parseInt(accentHex.substr(2, 2), 16);
-    const accentB = parseInt(accentHex.substr(4, 2), 16);
+  const words = topTags
+    .map((tag) => `(text: ${JSON.stringify(tag.name)}, weight: ${tag.count})`)
+    .join(',\n    ');
 
-    // Get text color based on background brightness
-    const textColor = isDarkBg ? '#ffffff' : '#000000';
-
-    if (safeCount === 1) {
-      return [{ accentColor, textColor }];
-    }
-
-    const minCountVal = typeof minC === 'number' ? minC : 0;
-    const maxCountVal = typeof maxC === 'number' ? maxC : 0;
-
-    return Array.from({ length: safeCount }, (_, i) => {
-      const tagCount = countsArray && countsArray[i] ? countsArray[i] : 0;
-      const weightNorm = maxCountVal === minCountVal ? 1 : (tagCount - minCountVal) / (maxCountVal - minCountVal);
-      const norm = Math.max(0, Math.min(1, weightNorm));
-
-      // Blend factor: larger tags (norm ~1) get closer to original accent (blend ~1)
-      // smaller tags (norm ~0) get closer to mix target (white for light bg, black for dark bg)
-      const blendFactor = 0.3 + 0.7 * norm; // ranges 0.3..1.0
-
-      let rComp, gComp, bComp;
-      if (isDarkBg) {
-        // blend toward black
-        rComp = Math.round(accentR * blendFactor);
-        gComp = Math.round(accentG * blendFactor);
-        bComp = Math.round(accentB * blendFactor);
-      } else {
-        // blend toward white (255)
-        rComp = Math.round(accentR * blendFactor + 255 * (1 - blendFactor));
-        gComp = Math.round(accentG * blendFactor + 255 * (1 - blendFactor));
-        bComp = Math.round(accentB * blendFactor + 255 * (1 - blendFactor));
-      }
-
-      const hex = [rComp, gComp, bComp]
-        .map(x => Math.max(0, Math.min(255, x)).toString(16).padStart(2, '0'))
-        .join('');
-
-      return { accentColor: `#${hex}`, textColor };
-    });
-  };
-
-  // Normalize tag counts so larger tags keep original color and smaller tags blend
-  const counts = topTags.map(t => t.count || 0);
-  const maxCount = Math.max(...counts);
-  const minCount = Math.min(...counts);
-  const span = maxCount - minCount;
-
-  const paletteWithText = generateAccentPalette(topTags.length, counts, minCount, maxCount);
-
-  // One weighted word per box; `#h(...)` between the boxes is a break
-  // opportunity, so Typst wraps the words across the full content width.
-  const words = topTags.map((tag, index) => {
-    const fraction = span === 0 ? 1 : (counts[index] - minCount) / span;
-    const size = Math.round(minSize + fraction * (maxSize - minSize));
-    const weight = index % 2 === 0 ? 'bold' : 'regular';
-    const fill = paletteWithText[index]?.accentColor || accentColor;
-    const label = escapeTypstMarkup(String(tag.name || '').trim());
-    return `#box[#text(size: ${size}pt, weight: "${weight}", fill: rgb("${fill}"))[${label}]]`;
-  });
-
-  return `#block(width: 100%)[
-  #set align(center)
-  ${words.join('#h(14pt)')}
-]`;
+  return `#word-cloud(
+  (words: (
+    ${words},
+  )),
+  width: 100%,
+  height: ${height}pt,
+  min-size: ${minSize}pt,
+  max-size: ${maxSize}pt,
+  padding: 0pt,
+  color: rgb("${accentColor}"),
+  theme: (background: rgb("${bgColor}")),
+)`;
 }
 
 /**
@@ -715,15 +655,10 @@ export function generateTypstTemplate(data) {
 
   // Generate the tag cloud with the accent color. The count comes from the
   // visitor (1…30, default 30) and does not change with the optional modules:
-  // the cloud flows across the full content width in every layout.
+  // the spiral cloud spans the full content width in every layout.
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
   const wordCloudCount = REPORT_OVERRIDES.wordCloudTagCount;
-  const wordCloudSizes = scaleWordCloudSizes(wordCloudCount, {
-    minSize: 24,
-    maxSize: 72,
-    baseCount: 20,
-  });
-  const tagCloud = generateTagCloud(topTags, wordCloudCount, accentColorHex, bgColorHex, wordCloudSizes);
+  const tagCloud = generateTagCloud(topTags, wordCloudCount, accentColorHex, bgColorHex);
 
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
@@ -748,6 +683,7 @@ export function generateTypstTemplate(data) {
   const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
   const template = `#import "@preview/fontawesome:0.6.0": *
+#import "@preview/primaviz:0.12.1": word-cloud
 
 #set page(
   width: ${page.width},
@@ -1635,6 +1571,7 @@ function generateWrappedTemplate(data) {
     : '';
 
   return `#import "@preview/fontawesome:0.6.0": *
+#import "@preview/primaviz:0.12.1": word-cloud
 
 #set page(
   width: 1080pt,
