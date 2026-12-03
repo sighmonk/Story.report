@@ -10,6 +10,8 @@
  * so the page can never mix two periods.
  */
 
+import { orderCloudWords } from '../../lib/wordcloud.js';
+
 /** Average track length used for listens that carry no `durationMs`. */
 export const UNKNOWN_TRACK_MINUTES = 3.5;
 
@@ -313,11 +315,14 @@ export function buildTags(topTags, limit = 24) {
   const entries = (Array.isArray(topTags) ? topTags : [])
     .map((tag) => ({ name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
     .filter((tag) => tag.name && tag.count > 0)
-    .sort((left, right) => right.count - left.count || left.name.localeCompare(right.name))
+    .sort(
+      (left, right) =>
+        right.count - left.count || left.name.localeCompare(right.name, 'en')
+    )
     .slice(0, limit);
 
   const peak = entries.reduce((max, tag) => Math.max(max, tag.count), 0);
-  return entries.map((tag) => ({ ...tag, weight: peak ? tag.count / peak : 0 }));
+  return orderCloudWords(entries.map((tag) => ({ ...tag, weight: peak ? tag.count / peak : 0 })));
 }
 
 export function formatListeningTime(totalMs) {

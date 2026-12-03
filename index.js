@@ -7,7 +7,7 @@ import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
-import { normalizeWordCloudTagCount, scaleWordCloudSizes } from './lib/wordcloud.js';
+import { normalizeWordCloudTagCount, orderCloudWords, scaleWordCloudSizes } from './lib/wordcloud.js';
 import { buildRhythm, topArtistConcentration } from './lib/rhythm.js';
 import { createSource, resolveSourceName } from './lib/sources/index.js';
 import { getBuffer } from './lib/sources/http.js';
@@ -272,6 +272,9 @@ async function downloadImage(urls, baseFilename) {
  * in the middle of the page and lost most of the tags. A flowing block keeps all
  * requested words, spans the whole content width and stays on one page.
  *
+ * The words are ordered centre-out (see `orderCloudWords`) so the heaviest tags
+ * land in the middle of the flow instead of the top-left corner.
+ *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  * accentColor: hex color string (e.g., '#e8d5a3')
  * bgColor: hex background color string (e.g., '#0f0f0f')
@@ -295,7 +298,8 @@ function generateTagCloud(
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   const isDarkBg = luminance < 0.5;
 
-  const topTags = tagsWithCounts.slice(0, maxTags);
+  // Rank first, then place the heaviest words at the centre of the flow.
+  const topTags = orderCloudWords(tagsWithCounts.slice(0, maxTags));
 
   // Generate palette based on accent color with varying opacity/lightness
   const generateAccentPalette = (count, countsArray = [], minC = 0, maxC = 0) => {
