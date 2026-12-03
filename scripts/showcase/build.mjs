@@ -7,18 +7,20 @@
  * - Default: a completely fictional report (invented artists, albums and tracks)
  *   with deterministic, generated artwork — one abstract picture per artist,
  *   album and track, so every tile matches the name printed next to it. Nothing
- *   from `generated/` is involved, so the showcase builds from a clean checkout.
- * - `--from <dir>`: a real report (`report.json` plus its `assets/`, e.g. written
- *   by `index.js` with `REPORT_OUTPUT_DIR`), so the screenshots show real
- *   artwork. The username is rewritten to `mixtape.fm` and every render uses that
- *   alias as the display name, so the pictures stay anonymous.
+ *   from `generated/` is involved, so the hero and gallery still build from a
+ *   clean checkout. The interactive demo needs real months, so it is skipped.
+ * - `--from <dir>`: real reports written by `index.js` with `REPORT_OUTPUT_DIR`.
+ *   The directory holds one `report.json` plus its `assets/` (hero and gallery),
+ *   or one `<YYYY-MM>/` folder per demo month, or both. The username is rewritten
+ *   to `mixtape.fm` and every render uses that alias as the display name, so the
+ *   pictures stay anonymous.
  *
  *   node scripts/showcase/build.mjs                              # synthetic fixture
  *   node scripts/showcase/build.mjs --from .real --assets         # real data
  *
  * Only the `.webp` files under `web/public/showcase/` are committed; the real
- * report, its listens and its artwork stay in the git-ignored `.real/` directory.
- * Requires `typst` and `ffmpeg` on PATH.
+ * reports, their listens and their artwork stay in the git-ignored `.real/`
+ * directory. Requires `typst` and `ffmpeg` on PATH.
  */
 
 import { execFileSync, spawnSync } from 'child_process';
@@ -26,7 +28,10 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { createSource } from '../../lib/sources/index.js';
+import { extractBackgroundAndAccent, medianCutQuantize } from '../../web/lib/palette.js';
 import { albumArtwork, artistArtwork, slug, trackArtwork } from './artwork.mjs';
+import { albumCoverSources, normalizeAlbumKey } from './report-albums.mjs';
 import { DEMO_LOOKS } from '../../web/lib/showcase-demo.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -34,11 +39,14 @@ const root = path.resolve(here, '..', '..');
 const outDir = path.join(here, '.out');
 const assetsDir = path.join(outDir, 'assets');
 const publicDir = path.join(root, 'web', 'public', 'showcase');
+const coversDir = path.join(root, '.cache', 'showcase-covers');
+const cacheDir = path.join(root, '.cache');
 
 const args = process.argv.slice(2);
 const withAssets = args.includes('--assets');
 const fromFlag = args.indexOf('--from');
-// A real report directory: `.out/real` is relative to this script's folder.
+// A relative `--from` path is resolved against this script's folder, so
+// `--from .real` means `scripts/showcase/.real`.
 const fromDir = fromFlag === -1 ? null : path.resolve(here, args[fromFlag + 1] || '');
 
 // The neutral alias that every committed screenshot shows instead of a username.
@@ -225,7 +233,8 @@ function render() {
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(assetsDir, { recursive: true });
 
-  if (fromDir) copyRealReport();
+  const heroDir = resolveHeroReportDir();
+  if (heroDir) copyRealReport(heroDir);
   else writeSyntheticReport();
 
   const result = spawnSync(process.execPath, [path.join(root, 'index.js')], {
@@ -255,20 +264,56 @@ function writeSyntheticReport() {
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(buildReport(artwork), null, 2));
 }
 
+/** The real report directory of one demo look: `<from>/<YYYY-MM>/`. */
+function demoReportDir(look) {
+  if (!fromDir) return null;
+  const month = `${look.month.year}-${String(look.month.month).padStart(2, '0')}`;
+  return path.join(fromDir, month);
+}
+
+function missingDemoReports() {
+  return DEMO_LOOKS.filter((look) => {
+    const dir = demoReportDir(look);
+    return !dir || !fs.existsSync(path.join(dir, 'report.json'));
+  });
+}
+
+/**
+ * The hero and the gallery show one month. A `report.json` at the root of the
+ * `--from` directory wins; otherwise the newest demo month is used, so the
+ * screenshots always match one of the real renders.
+ */
+function resolveHeroReportDir() {
+  if (!fromDir) return null;
+  if (fs.existsSync(path.join(fromDir, 'report.json'))) return fromDir;
+
+  const available = DEMO_LOOKS.map((look) => demoReportDir(look)).filter(
+    (dir) => dir && fs.existsSync(path.join(dir, 'report.json'))
+  );
+  if (!available.length) {
+    console.error(`❌ No report.json in ${fromDir} and no <YYYY-MM>/ month reports below it.`);
+    console.error('   Render one first (see web/public/showcase/README.md).');
+    process.exit(1);
+  }
+  const heroDir = available[available.length - 1];
+  console.log(`ℹ️  Hero and gallery use ${path.relative(fromDir, heroDir)}`);
+  return heroDir;
+}
+
 /**
  * Copies a real report and its artwork into `.out/` and replaces the username
  * with the alias. The listens and the artwork are the owner's own data, so the
  * directory stays git-ignored and only the rendered WebP files are committed.
  */
-function copyRealReport() {
-  if (fromDir.startsWith(outDir + path.sep)) {
+function copyRealReport(sourceDir) {
+  if (sourceDir.startsWith(outDir + path.sep)) {
     console.error('❌ The --from directory must live outside .out/, which is wiped on every run.');
     process.exit(1);
   }
 
-  const sourceReport = path.join(fromDir, 'report.json');
+  const sourceReport = path.join(sourceDir, 'report.json');
   if (!fs.existsSync(sourceReport)) {
-    console.error(`❌ No report.json in ${fromDir}. Render one first (see README).`);
+    console.error(`❌ No report.json in ${sourceDir}. Render one first (see README).`);
     process.exit(1);
   }
 
@@ -276,11 +321,11 @@ function copyRealReport() {
   report.userInfo = { ...(report.userInfo || {}), username: ALIAS };
   fs.writeFileSync(path.join(outDir, 'report.json'), JSON.stringify(report, null, 2));
 
-  const sourceAssets = path.join(fromDir, 'assets');
+  const sourceAssets = path.join(sourceDir, 'assets');
   if (fs.existsSync(sourceAssets)) {
     fs.cpSync(sourceAssets, assetsDir, { recursive: true });
   } else {
-    console.warn(`⚠️  No assets/ in ${fromDir}; the report renders without artwork.`);
+    console.warn(`⚠️  No assets/ in ${sourceDir}; the report renders without artwork.`);
   }
 
   const missing = ['artistImagePath', 'albumImagePath', 'trackImagePath'].filter(
@@ -288,7 +333,7 @@ function copyRealReport() {
   );
   if (missing.length) console.warn(`⚠️  Missing artwork for: ${missing.join(', ')}`);
 
-  console.log(`✅ Using the real report from ${path.relative(here, fromDir) || '.'}`);
+  console.log(`✅ Using the real report from ${path.relative(here, sourceDir) || '.'}`);
 }
 
 // Two extra looks so the landing page can show that the same month can be
@@ -335,30 +380,50 @@ function renderVariants() {
 }
 
 /**
- * The interactive landing demo: three looks from three synthetic months, each
- * rendered once per accent variant (the top album that would drive the palette).
- * Everything stays inside `.out/demo/<look>/<variant>/`; only the WebP files are
- * committed.
+ * The interactive landing demo: three real months, each rendered once per album
+ * whose cover drives the background and the accent. The palette is computed with
+ * the same median-cut code the web UI runs, so the swatches show exactly what
+ * "use the artwork colours" does in the generator. Everything stays inside
+ * `.out/demo/<look>/<variant>/`; only the WebP files are committed.
  */
-function renderDemo() {
-  const artwork = generateArtwork();
+async function renderDemo() {
+  fs.mkdirSync(coversDir, { recursive: true });
 
   for (const look of DEMO_LOOKS) {
+    const reportDir = demoReportDir(look);
+    const sourceReport = path.join(reportDir, 'report.json');
+    const report = JSON.parse(fs.readFileSync(sourceReport, 'utf-8'));
+    report.userInfo = { ...(report.userInfo || {}), username: ALIAS };
+    const monthAssets = path.join(reportDir, 'assets');
+
     const lookDir = path.join(outDir, 'demo', look.id);
     fs.rmSync(lookDir, { recursive: true, force: true });
     fs.mkdirSync(lookDir, { recursive: true });
 
-    const report = buildReport(artwork, {
-      month: look.month,
-      rotation: look.rotation,
-      totalListens: look.totalListens,
-    });
-
     for (const variant of look.variants) {
+      const { file: cover, source: coverSource } = await resolveCover(report, reportDir, look, variant);
+      const palette = extractPalette(cover);
+      if (palette.bg !== variant.background || palette.accent !== variant.accent) {
+        console.error(
+          `❌ ${look.monthLabel} / ${variant.artist} “${variant.album}”: the cover (${coverSource}) gives ` +
+            `background ${palette.bg} and accent ${palette.accent}, but web/lib/showcase-demo.js ` +
+            `says ${variant.background} and ${variant.accent}.`
+        );
+        console.error(
+          `   Check ${path.relative(root, cover)} (delete it to fetch the cover again) and either fix the ` +
+            'manifest or pick another album.'
+        );
+        process.exit(1);
+      }
+
       const dir = path.join(lookDir, variant.id);
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
-      fs.cpSync(assetsDir, path.join(dir, 'assets'), { recursive: true });
+      fs.cpSync(monthAssets, path.join(dir, 'assets'), { recursive: true });
+
+      console.log(
+        `🎨 ${look.monthLabel} / ${variant.artist} “${variant.album}” — cover from ${coverSource}, ${palette.bg} + ${palette.accent}`
+      );
 
       const result = spawnSync(process.execPath, [path.join(root, 'index.js')], {
         cwd: root,
@@ -370,8 +435,8 @@ function renderDemo() {
           REPORT_DISPLAY_NAME: ALIAS,
           REPORT_FONT: look.font,
           REPORT_FONT_SECONDARY: look.fontSecondary,
-          REPORT_BG: look.background,
-          REPORT_ACCENT: variant.accent,
+          REPORT_BG: palette.bg,
+          REPORT_ACCENT: palette.accent,
           REPORT_MOSAIC_ARTIST_COUNT: String(look.mosaicArtistCount),
           REPORT_FOOTER_TEXT: 'Generated by Story.report',
         },
@@ -385,18 +450,117 @@ function renderDemo() {
   }
 }
 
+/** Downloads the album cover the palette is taken from. */
+async function resolveCover(report, reportDir, look, variant) {
+  const file = path.join(coversDir, `${look.id}-${variant.id}.jpg`);
+  if (fs.existsSync(file)) return { file, source: 'cached' };
+
+  // The month's most-played album is the one the report itself shows, so its
+  // downloaded artwork is both the exact image the UI would sample and the
+  // deterministic choice.
+  const topAlbum = report.listeningData?.topAlbum;
+  if (
+    topAlbum &&
+    report.images?.albumImagePath &&
+    normalizeAlbumKey(topAlbum.artist) === normalizeAlbumKey(variant.artist) &&
+    normalizeAlbumKey(topAlbum.name) === normalizeAlbumKey(variant.album)
+  ) {
+    const local = path.join(reportDir, report.images.albumImagePath);
+    if (fs.existsSync(local)) {
+      fs.copyFileSync(local, file);
+      return { file, source: 'the report’s own album artwork' };
+    }
+  }
+
+  const { artworkUrl, albumMbid } = albumCoverSources(report.listens, variant);
+  const urls = [];
+  if (artworkUrl) urls.push({ url: artworkUrl, source: 'Cover Art Archive' });
+  if (albumMbid) {
+    urls.push({
+      url: `https://coverartarchive.org/release/${albumMbid}/front-250`,
+      source: 'Cover Art Archive',
+    });
+  }
+  for (const { url, source } of urls) {
+    if (await downloadFile(url, file)) return { file, source };
+  }
+
+  // The same Deezer fallback the generator uses for a release without a Cover
+  // Art Archive image.
+  const source = createSource('listenbrainz', { cacheDir });
+  const deezerUrls = await source.getAlbumArtwork({
+    artist: variant.artist,
+    name: variant.album,
+    albumMbid: albumMbid || undefined,
+  });
+  for (const url of deezerUrls) {
+    if (await downloadFile(url, file)) return { file, source: 'Deezer' };
+  }
+
+  console.error(
+    `❌ No cover for ${look.monthLabel} / ${variant.artist} “${variant.album}”. Pick an album that has artwork.`
+  );
+  process.exit(1);
+}
+
+async function downloadFile(url, file, attempts = 3) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(url, { redirect: 'follow' });
+      if (response.ok) {
+        const buffer = Buffer.from(await response.arrayBuffer());
+        if (buffer.length >= 1024) {
+          fs.writeFileSync(file, buffer);
+          return true;
+        }
+      }
+    } catch {
+      // Retry: Cover Art Archive answers 503 when it is busy.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+  }
+  return false;
+}
+
+/** Background + accent of a cover, sampled like `extractPaletteFromAsset`. */
+function extractPalette(file) {
+  const raw = path.join(outDir, 'palette.rgb');
+  execFileSync('ffmpeg', [
+    '-y',
+    '-loglevel',
+    'error',
+    '-i',
+    file,
+    '-vf',
+    'crop=min(iw\\,ih):min(iw\\,ih),scale=96:96',
+    '-f',
+    'rawvideo',
+    '-pix_fmt',
+    'rgb24',
+    raw,
+  ]);
+
+  const data = fs.readFileSync(raw);
+  const pixels = [];
+  for (let index = 0; index < data.length; index += 3) {
+    pixels.push([data[index], data[index + 1], data[index + 2]]);
+  }
+  return extractBackgroundAndAccent(medianCutQuantize(pixels, 8));
+}
+
 // Crop regions of the 1080x1920 report, chosen so each picture shows a real
 // block of the layout instead of a scaled-down whole page.
 const ASSETS = [
-  { name: 'hero-report@1x.webp', source: 'report.png', filter: 'scale=540:-1' },
-  { name: 'hero-report@2x.webp', source: 'report.png', filter: 'scale=810:-1' },
-  { name: 'stats-crop.webp', source: 'report.png', filter: 'crop=2000:700:80:270,scale=720:-1' },
-  { name: 'mosaic-crop.webp', source: 'report.png', filter: 'crop=2000:990:80:1010,scale=720:-1' },
-  { name: 'tag-cloud-crop.webp', source: 'report.png', filter: 'crop=2000:540:80:3120,scale=720:-1' },
+  { name: 'hero-report@1x.webp', source: 'report.png', filter: 'scale=540:-1', quality: 76 },
+  { name: 'hero-report@2x.webp', source: 'report.png', filter: 'scale=810:-1', quality: 74 },
+  { name: 'stats-crop.webp', source: 'report.png', filter: 'crop=2000:700:80:270,scale=720:-1', quality: 74 },
+  { name: 'mosaic-crop.webp', source: 'report.png', filter: 'crop=2000:1040:80:1010,scale=720:-1', quality: 74 },
+  { name: 'tag-cloud-crop.webp', source: 'report.png', filter: 'crop=2000:540:80:3120,scale=720:-1', quality: 74 },
   ...VARIANTS.map((variant) => ({
     name: `variant-${variant.name}.webp`,
     source: path.join('variants', variant.name, 'report.png'),
     filter: 'scale=405:-1',
+    quality: 74,
   })),
 ];
 
@@ -407,35 +571,51 @@ function writeAssets() {
     const output = path.join(publicDir, asset.name);
     execFileSync(
       'ffmpeg',
-      ['-y', '-loglevel', 'error', '-i', input, '-vf', asset.filter, '-quality', '82', output],
+      ['-y', '-loglevel', 'error', '-i', input, '-vf', asset.filter, '-quality', String(asset.quality), output],
       { stdio: 'inherit' }
     );
     console.log(`✅ ${path.relative(root, output)} (${Math.round(fs.statSync(output).size / 1024)} KB)`);
   }
 }
 
-/** Scales each demo render to card size and crops an artwork swatch per accent. */
+/** Scales each demo render to card size and crops the album cover as the swatch. */
 function writeDemoAssets() {
   fs.mkdirSync(publicDir, { recursive: true });
+  // Drop renders of looks or variants that are no longer in the manifest.
+  for (const file of fs.readdirSync(publicDir)) {
+    if (file.startsWith('demo-') && file.endsWith('.webp')) {
+      fs.rmSync(path.join(publicDir, file));
+    }
+  }
+
   for (const look of DEMO_LOOKS) {
-    for (const [index, variant] of look.variants.entries()) {
+    for (const variant of look.variants) {
       const input = path.join(outDir, 'demo', look.id, variant.id, 'report.png');
 
       const screenshot = path.join(publicDir, `demo-${look.id}-${variant.id}.webp`);
       execFileSync(
         'ffmpeg',
-        ['-y', '-loglevel', 'error', '-i', input, '-vf', 'scale=360:-1', '-quality', '78', screenshot],
+        ['-y', '-loglevel', 'error', '-i', input, '-vf', 'scale=320:-1', '-quality', '62', screenshot],
         { stdio: 'inherit' }
       );
 
-      // Different mosaic tiles make the three swatches visually distinct; the
-      // crop is artwork, not a flat accent block.
+      // The swatch is the cover the accent came from, square like the artwork.
       const swatch = path.join(publicDir, `demo-${look.id}-${variant.id}-swatch.webp`);
-      // report.png is rendered at 2x (2160x3840); the mosaic starts near y=1000.
-      const swatchFilter = `crop=520:520:${160 + index * 500}:1000,scale=96:96`;
+      const cover = path.join(coversDir, `${look.id}-${variant.id}.jpg`);
       execFileSync(
         'ffmpeg',
-        ['-y', '-loglevel', 'error', '-i', input, '-vf', swatchFilter, '-quality', '82', swatch],
+        [
+          '-y',
+          '-loglevel',
+          'error',
+          '-i',
+          cover,
+          '-vf',
+          'crop=min(iw\\,ih):min(iw\\,ih),scale=96:96',
+          '-quality',
+          '82',
+          swatch,
+        ],
         { stdio: 'inherit' }
       );
 
@@ -450,7 +630,21 @@ function writeDemoAssets() {
 render();
 renderVariants();
 if (withAssets) {
-  renderDemo();
   writeAssets();
-  writeDemoAssets();
+
+  const missing = missingDemoReports();
+  if (missing.length) {
+    console.warn('');
+    console.warn('⚠️  The interactive demo needs one real report per month and was skipped:');
+    for (const look of missing) {
+      const dir = demoReportDir(look);
+      console.warn(
+        `   - ${look.monthLabel}: ${dir ? path.relative(root, dir) : 'scripts/showcase/.real/<YYYY-MM>'}`
+      );
+    }
+    console.warn('   Render them first (see web/public/showcase/README.md), then re-run with --assets.');
+  } else {
+    await renderDemo();
+    writeDemoAssets();
+  }
 }

@@ -66,10 +66,12 @@ PNGs from the vectors and the showcase render:
 | `web/public/apple-icon.png` | 180×180 | `apple-touch-icon` |
 
 The card is composed in Typst (`scripts/social/card.typ`) with the binary the
-report already needs, so no image library is added. The script verifies the PNG
-dimensions, fails when the card grows past 300 KB (WhatsApp and some crawlers
-drop heavy previews) and points at `npm run social` when an asset is missing.
-Re-run it after a brand change and commit the output.
+report already needs, and the rasterised PNG is re-compressed losslessly with
+`ffmpeg -compression_level 9` (the photographic showcase crop otherwise leaves it
+~25 % over the crawler budget). The script verifies the PNG dimensions, fails
+when the card grows past 300 KB (WhatsApp and some crawlers drop heavy previews)
+and points at `npm run social` when an asset is missing. Re-run it after a brand
+or showcase change and commit the output.
 
 ## First run
 

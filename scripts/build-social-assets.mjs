@@ -7,13 +7,16 @@
  *   web/public/apple-icon.png        180×180   (apple-touch-icon)
  *
  * The card is composed in Typst — the same binary the report already needs — so
- * the repo gains no image library. The PNGs are committed; re-run `npm run
- * social` after a brand change and commit the result.
+ * the repo gains no image library. The rasterised PNG is then re-compressed
+ * losslessly with `ffmpeg` (`-compression_level 9`): the report crop is
+ * photographic, and Typst's default deflate level leaves the card ~25 % larger
+ * than the crawler budget. The PNGs are committed; re-run `npm run social` after
+ * a brand or showcase change and commit the result.
  *
  * Run with:
  *   npm run social
  */
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,10 +72,22 @@ if (missing.length > 0) {
   fail('Social assets need the committed brand vectors and the showcase render.');
 }
 
+/** Re-encodes a PNG with the maximum deflate level, pixel for pixel. */
+function recompressPng(file) {
+  const temp = `${file}.tmp.png`;
+  try {
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', file, '-compression_level', '9', temp]);
+  } catch {
+    fail('ffmpeg could not re-compress the social PNG. Install ffmpeg and retry.');
+  }
+  fs.renameSync(temp, file);
+}
+
 for (const target of TARGETS) {
   compile(target);
 
   const output = path.join(publicDir, target.file);
+  if (target.file === 'opengraph-image.png') recompressPng(output);
   const size = pngSize(output);
   if (size.width !== target.width || size.height !== target.height) {
     fail(`${target.file} is ${size.width}×${size.height}, expected ${target.width}×${target.height}`);
