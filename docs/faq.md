@@ -83,6 +83,12 @@ and — when neither answers — Deezer genres. The legacy Last.fm source uses
 become one word, and non-genre tags (nationalities, "seen live", "favorites",
 decades) are dropped.
 
+Each word is weighted by the artist's playcount **and** by how strongly the
+provider tags that artist: MusicBrainz gives every tag a vote count (Jamiroquai
+is `acid jazz 11`, `funk 6`, `disco 1`), Last.fm a 0–100 count, and Apple/Deezer
+a single vote. A one-vote tag therefore no longer ties with the artist's
+dominant genre, in the story cloud, on `/stats` and in the yearly wrapped deck.
+
 ### Why are there only a few words?
 The cloud shows one word per genre, not per artist, and draws from the month's
 top 40 artists. By default 30 words are drawn; the sidebar slider (or

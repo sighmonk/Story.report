@@ -61,8 +61,11 @@ The registry ships two providers:
     most 10) and Apple's catalogue (`/search?term=…&entity=musicArtist`) returns a
     `primaryGenreName` for the top 10, covering the many acts MusicBrainz has no
     genres for. Both providers are canonicalised (`Hip-Hop/Rap` → `hip hop`,
-    `R&B/Soul` → `r and b`) so one genre is one word, weighted by the playcount of
-    the artists it describes;
+    `R&B/Soul` → `r and b`) so one genre is one word. Each tag is weighted by
+    `artistPlaycount × tagVotes / strongest tag of that artist`
+    (`lib/sources/tag-weights.js`): MusicBrainz counts votes (Jamiroquai is
+    `acid jazz 11`, `funk 6`, `disco 1`), Apple and Deezer count as one vote, and
+    the artist's plays stay the primary signal;
   - tag fallback: when MusicBrainz and Apple both yield nothing, Deezer genres
     fill the word cloud — `/search/artist` → `/artist/{id}/albums` → `genre_id`
     mapped through the cached `/genre` list;

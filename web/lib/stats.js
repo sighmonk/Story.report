@@ -498,7 +498,16 @@ export function buildGenreEvolution({ listens = [], artistTags = [], months = []
   const tagByArtist = new Map();
   for (const entry of artistTags) {
     const key = normalizeName(entry.name);
-    if (key) tagByArtist.set(key, Array.isArray(entry.tags) ? entry.tags : []);
+    if (!key) continue;
+    // Tags arrive as names or `{ name, weight }`; the weight only ranks them.
+    const weights = new Map();
+    for (const tag of Array.isArray(entry.tags) ? entry.tags : []) {
+      const name = typeof tag === 'string' ? tag.trim() : String(tag?.name ?? '').trim();
+      if (!name) continue;
+      const weight = typeof tag === 'string' ? 1 : Number(tag?.weight) || 1;
+      weights.set(name, Math.max(weights.get(name) || 0, weight));
+    }
+    tagByArtist.set(key, weights);
   }
   if (tagByArtist.size === 0) return null;
 
@@ -506,16 +515,17 @@ export function buildGenreEvolution({ listens = [], artistTags = [], months = []
   const totals = new Map();
   for (const listen of listens) {
     const tags = tagByArtist.get(normalizeName(listen.artist));
-    if (!tags?.length) continue;
+    if (!tags || tags.size === 0) continue;
     const key = monthKey(new Date(listen.listenedAt));
     let bucket = byMonth.get(key);
     if (!bucket) {
       bucket = new Map();
       byMonth.set(key, bucket);
     }
-    for (const tag of new Set(tags)) {
+    for (const [tag, weight] of tags) {
+      // The table counts plays; the tag's strength only decides the ranking.
       bucket.set(tag, (bucket.get(tag) || 0) + 1);
-      totals.set(tag, (totals.get(tag) || 0) + 1);
+      totals.set(tag, (totals.get(tag) || 0) + weight);
     }
   }
 
