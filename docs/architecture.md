@@ -154,11 +154,14 @@ chroma damped to a 0.03 floor from `buildCloudPalette()`, and the whole cloud
 shrinks until every requested tag fits. Every colour is clamped to 3.05:1
 against the page in the same hue, so primaviz' `legible()` never lifts a rare
 word into a second colour (`Text Color Mode` is unrelated). `container-inset:
-0pt` and `height: auto` with the negative gap under the **Top tags** label make
-the cloud hug the label and take the rest of the row; the 24–72pt range
-stretches the spiral across the full content width. The wrapped genres slide
-passes a fixed 160pt instead, so it cannot grow past its slide. The cloud is
-wrapped in a Typst
+0pt`, `height: auto` and a 28–92pt range make the cloud fill the full content
+width: the fit grows the words until the spiral reaches both edges, so the left
+and right margins come out even instead of leaving a gap on the right (the
+wrapped genres slide passes a fixed 160pt and the 24–72pt default instead). The
+**Top tags** label is a line of its own above the cloud; the negative gap under
+it only takes back the empty descent half of the label's line box, so the cloud
+container starts below the glyphs and the descender of the `g` stays visible.
+The cloud is wrapped in a Typst
 `block(…, clip: true)`: without that wrapper a report with more than about ten
 tags pushed the cloud onto a second page, which `--pages 1` then dropped (an
 empty cloud).

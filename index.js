@@ -277,9 +277,12 @@ async function downloadImage(urls, baseFilename) {
  * darker, slightly desaturated shade of the same hue. A single `color:` would
  * paint every word the same.
  *
- * The 24–72pt range keeps the spiral stretched across the full content width;
+ * The size range keeps the spiral stretched across the full content width;
  * primaviz shrinks the words proportionally until they fit, down to `min-size`,
- * and the `block` clips a rare overflow instead of starting a new page.
+ * and the `block` clips a rare overflow instead of starting a new page. A wider
+ * range (the monthly story asks for 28–92pt) makes the words big enough that the
+ * spiral reaches both edges, which is what keeps the left and right margins even.
+ * The wrapped genres slide keeps the 24–72pt default for its 160pt canvas.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
  */
@@ -678,7 +681,14 @@ export function generateTypstTemplate(data) {
   const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
   const wordCloudCount = REPORT_OVERRIDES.wordCloudTagCount;
   const cloudWords = Array.isArray(cloudTags) && cloudTags.length > 0 ? cloudTags : topTags;
-  const tagCloud = generateTagCloud(cloudWords, wordCloudCount, accentColorHex, bgColorHex);
+  // The monthly story asks for a larger range than the defaults: primaviz sizes
+  // the words by fitting the canvas, and the wider range makes the spiral reach
+  // both edges of the row, so the cloud fills it evenly instead of leaving a gap
+  // on the right.
+  const tagCloud = generateTagCloud(cloudWords, wordCloudCount, accentColorHex, bgColorHex, {
+    minSize: 28,
+    maxSize: 92,
+  });
 
   // Generate artist mosaic (only if enabled)
   let artistMosaic = '';
@@ -823,7 +833,7 @@ ${REPORT_OVERRIDES.enableTopItems ? `
   ${trackImageElement}
 )
 
-${hasOptionalModules ? '#v(16pt)' : '#v(28pt)'}
+${hasOptionalModules ? '#v(12pt)' : '#v(6pt)'}
 ` : ''}
 
 // Optional modules: insight cards, hour/weekday strips, genre bars.
@@ -831,14 +841,17 @@ ${modules.insights}${modules.bars}${modules.genres}
 
 // Top tags (word cloud), hidden when there is no tag data at all. Genre bars
 // replace the cloud when both modules are enabled so the page keeps its height.
-// The negative gap makes the cloud ignore the label's height and take the rest
-// of the row, like the first version of the report.
+// The label is a line of its own above the cloud. The negative gap only takes
+// back the empty descent/leading half of the label's line box; the cloud
+// container starts about 11pt below the bottom of the glyphs, so the descender
+// of the "g" stays visible (a larger negative gap used to paint the container
+// over it).
 ${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && cloudWords.length > 0 ? `
 #text(size: 28pt, weight: "bold", fill: rgb("${colors.textMuted}"), font: font-secondary)[
   Top tags
 ]
 
-#v(-30pt)
+#v(-12pt)
 
 ${tagCloud}
 
