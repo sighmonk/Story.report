@@ -115,8 +115,11 @@ for every listen without one), top artists/albums/tracks with their share of the
 total, a dense zero-filled plays-per-day array for `monthRange`, 24 hour buckets
 and 7 weekday buckets in local time, and weighted tags from `topTags`. Artist
 grouping merges by display name like `lib/aggregate.js`, so the counts match the
-story image. The charts are hand-rolled CSS/SVG-free markup — no chart library —
-and every figure has an accessible name plus the values as text.
+story image. The charts are hand-rolled CSS/SVG — no chart library — and every
+figure has an accessible name plus the values as text. A top-5 donut, squarified
+artist and album treemaps, a previous-vs-current dumbbell, a 10×10 active-days
+waffle and per-row spark bars sit alongside the existing heatmaps and bar
+charts.
 
 The monthly and wrapped reports draw their tag cloud with primaviz 0.12.1's
 `word-cloud`: a weighted spiral where the heaviest tags are largest and in the
@@ -197,10 +200,12 @@ monthly report:
 2. **Top artists** — ten rows with portraits, play counts and share of the year.
 3. **Top albums** — a 4×3 grid of album covers with captions.
 4. **Top tracks** — twelve rows with the album cover as a thumbnail.
-5. **Genres** — the top tags as bars plus the monthly report's tag cloud.
-6. **Months** — twelve accent bars with counts and the busiest/quietest month.
-7. **Listening clock** — hour and Monday-first weekday strips plus a day-by-day
-   heatmap of the whole year.
+5. **Genres** — a primaviz horizontal bar chart plus the monthly report's
+   primaviz tag cloud.
+6. **Months** — a primaviz bar chart with value labels and the busiest/quietest
+   month.
+7. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
+   weekday × hour heatmap and a calendar heatmap of the whole year.
 8. **Records** — busiest day, longest streak, active days, top-5 share, plays
    per active day and listening time.
 9. **Closing card** — a standalone summary with the top artist's portrait.

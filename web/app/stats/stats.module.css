@@ -731,6 +731,223 @@
   white-space: nowrap;
 }
 
+.donutCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.donutWrap {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.donut {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.donutLegend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.donutLegend li {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.legendSwatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.legendName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legendValue {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.treemapCard {
+  min-width: 0;
+}
+
+.treemap {
+  position: relative;
+  height: 260px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.treemapCell {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px;
+  overflow: hidden;
+  color: #1a1a1a;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.32);
+}
+
+.treemapLabel {
+  overflow: hidden;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.treemapValue {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.waffle {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 3px;
+  max-width: 320px;
+  margin: 12px auto 0;
+}
+
+.waffleCell {
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.waffleOn {
+  background: var(--sand);
+}
+
+.dumbbell {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0 16px;
+}
+
+.dumbbellRow {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 142px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.dumbbellLabel {
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dumbbellTrack {
+  position: relative;
+  height: 18px;
+}
+
+.dumbbellTrack::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.12);
+  content: '';
+}
+
+.dumbbellLine {
+  position: absolute;
+  top: 50%;
+  height: 2px;
+  background: rgba(232, 213, 163, 0.45);
+  transform: translateY(-50%);
+}
+
+.dumbbellDot {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.dumbbellPrevious {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.dumbbellCurrent {
+  background: var(--sand);
+}
+
+.dumbbellValue {
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sparkTrack {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin: 0 0 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.sparkFill {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--sand);
+}
+
+@media (max-width: 479px) {
+  .donutWrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .donut {
+    max-width: 180px;
+    margin: 0 auto;
+  }
+
+  .dumbbellRow {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .dumbbellValue {
+    grid-column: 2;
+    text-align: left;
+  }
+}
+
 @media (min-width: 768px) {
   .comparisonGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));

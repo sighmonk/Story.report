@@ -6,7 +6,13 @@ import StatsAccountForm from '../../components/StatsAccountForm';
 import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import { getRunId } from '../../lib/runs.js';
-import { buildStatsView, formatListeningTime, formatPercent } from '../../lib/stats.js';
+import {
+  buildShareSegments,
+  buildStatsView,
+  buildTreemap,
+  formatListeningTime,
+  formatPercent,
+} from '../../lib/stats.js';
 import {
   defaultRange,
   resolveRequestedRange,
@@ -199,7 +205,208 @@ function GenreBars({ tags }) {
   );
 }
 
+const SHARE_COLORS = ['#e8d5a3', '#c9b184', '#a88e66', '#826b4b', '#5c4a33'];
+const OTHER_COLOR = 'rgba(255, 255, 255, 0.18)';
+
+function DonutChart({ rows, total, title, note, otherLabel }) {
+  const { segments, other } = buildShareSegments(rows, total, { limit: 5, otherLabel });
+  if (!segments.length) return null;
+  const slices = other ? [...segments, other] : segments;
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+
+  return (
+    <figure className={`${styles.card} ${styles.donutCard}`}>
+      <figcaption className={styles.figureCaption}>
+        <span className={styles.cardTitle}>{title}</span>
+        <span className={styles.cardNote}>{note}</span>
+      </figcaption>
+      <div className={styles.donutWrap}>
+        <svg
+          className={styles.donut}
+          viewBox="0 0 100 100"
+          role="img"
+          aria-label={`${title}: ${slices
+            .map((slice) => `${slice.label} ${formatPercent(slice.share)}`)
+            .join(', ')}.`}
+        >
+          <circle
+            cx="50"
+            cy="50"
+            r={radius}
+            fill="none"
+            stroke="rgba(255, 255, 255, 0.07)"
+            strokeWidth="12"
+          />
+          {slices.map((slice, index) => {
+            const length = slice.share * circumference;
+            const circle = (
+              <circle
+                key={`${slice.key}-${index}`}
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={index < SHARE_COLORS.length ? SHARE_COLORS[index] : OTHER_COLOR}
+                strokeWidth="12"
+                strokeDasharray={`${Math.max(0, length - 1)} ${circumference - Math.max(0, length - 1)}`}
+                strokeDashoffset={-offset}
+                transform="rotate(-90 50 50)"
+              />
+            );
+            offset += length;
+            return circle;
+          })}
+        </svg>
+        <ul className={styles.donutLegend}>
+          {slices.map((slice, index) => (
+            <li key={slice.key}>
+              <span
+                className={styles.legendSwatch}
+                style={{
+                  background: index < SHARE_COLORS.length ? SHARE_COLORS[index] : OTHER_COLOR,
+                }}
+                aria-hidden="true"
+              />
+              <span className={styles.legendName}>{slice.label}</span>
+              <span className={styles.legendValue}>{formatPercent(slice.share)}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </figure>
+  );
+}
+
+function TreemapChart({ rows, title, note, limit = 8 }) {
+  const { items } = buildTreemap(rows, { limit });
+  if (!items.length) return null;
+
+  return (
+    <figure className={`${styles.card} ${styles.treemapCard}`}>
+      <figcaption className={styles.figureCaption}>
+        <span className={styles.cardTitle}>{title}</span>
+        <span className={styles.cardNote}>{note}</span>
+      </figcaption>
+      <div
+        className={styles.treemap}
+        role="img"
+        aria-label={`${title}: ${items
+          .map((item) => `${item.label} ${formatPercent(item.share)}`)
+          .join(', ')}.`}
+      >
+        {items.map((item, index) => (
+          <span
+            key={`${item.key}-${index}`}
+            className={styles.treemapCell}
+            style={{
+              left: `${item.x}%`,
+              top: `${item.y}%`,
+              width: `${item.w}%`,
+              height: `${item.h}%`,
+              background: SHARE_COLORS[index % SHARE_COLORS.length],
+            }}
+          >
+            <span className={styles.treemapLabel}>{item.label}</span>
+            <span className={styles.treemapValue}>{formatPercent(item.share)}</span>
+          </span>
+        ))}
+      </div>
+      <details className={styles.details}>
+        <summary className={styles.summary}>Share values</summary>
+        <ul className={styles.dayList}>
+          {items.map((item) => (
+            <li key={item.key}>
+              <span>{item.label}</span>
+              <span>
+                {numberFormatter.format(item.value)} plays · {formatPercent(item.share)}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </figure>
+  );
+}
+
+function ActiveDaysWaffle({ activeDays, days }) {
+  if (!days) return null;
+  const filled = Math.min(100, Math.max(0, Math.round((activeDays / days) * 100)));
+
+  return (
+    <figure className={styles.card}>
+      <figcaption className={styles.figureCaption}>
+        <span className={styles.cardTitle}>Active days</span>
+        <span className={styles.cardNote}>
+          {numberFormatter.format(activeDays)} of {numberFormatter.format(days)} days had a play
+        </span>
+      </figcaption>
+      <div
+        className={styles.waffle}
+        role="img"
+        aria-label={`${activeDays} of ${days} days had at least one play.`}
+      >
+        {Array.from({ length: 100 }, (_, index) => (
+          <span
+            key={index}
+            className={`${styles.waffleCell} ${index < filled ? styles.waffleOn : ''}`}
+          />
+        ))}
+      </div>
+      <p className={styles.cardNote}>Each square is 1% of the selected range.</p>
+    </figure>
+  );
+}
+
+function ComparisonDumbbell({ comparison }) {
+  if (!comparison?.available) return null;
+  const format = (metric, value) =>
+    metric.key === 'listening' ? formatListeningTime(value) : numberFormatter.format(value);
+
+  return (
+    <div
+      className={styles.dumbbell}
+      role="img"
+      aria-label={`Previous versus current: ${comparison.metrics
+        .map((metric) => `${metric.label} ${format(metric, metric.previous)} to ${format(metric, metric.current)}`)
+        .join(', ')}.`}
+    >
+      {comparison.metrics.map((metric) => {
+        const max = Math.max(metric.current, metric.previous, 1);
+        const previous = (metric.previous / max) * 100;
+        const current = (metric.current / max) * 100;
+        const left = Math.min(previous, current);
+        const width = Math.abs(current - previous);
+        return (
+          <div key={metric.key} className={styles.dumbbellRow}>
+            <span className={styles.dumbbellLabel}>{metric.label}</span>
+            <span className={styles.dumbbellTrack}>
+              <span
+                className={styles.dumbbellLine}
+                style={{ left: `${left}%`, width: `${Math.max(width, 0.6)}%` }}
+              />
+              <span
+                className={`${styles.dumbbellDot} ${styles.dumbbellPrevious}`}
+                style={{ left: `${previous}%` }}
+              />
+              <span
+                className={`${styles.dumbbellDot} ${styles.dumbbellCurrent}`}
+                style={{ left: `${current}%` }}
+              />
+            </span>
+            <span className={styles.dumbbellValue}>
+              {format(metric, metric.previous)} → {format(metric, metric.current)}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function TopTable({ id, title, rows, emptyNote }) {
+  const peak = rows.reduce((max, row) => Math.max(max, row.playcount), 0);
   return (
     <section className={styles.card} aria-labelledby={`${id}-heading`}>
       <h2 id={`${id}-heading`} className={styles.cardTitle}>
@@ -251,7 +458,15 @@ function TopTable({ id, title, rows, emptyNote }) {
                     </span>
                   </span>
                 </td>
-                <td className={styles.numberCell}>{numberFormatter.format(row.playcount)}</td>
+                <td className={styles.numberCell}>
+                  <span className={styles.sparkTrack} aria-hidden="true">
+                    <span
+                      className={styles.sparkFill}
+                      style={{ width: `${peak ? Math.round((row.playcount / peak) * 100) : 0}%` }}
+                    />
+                  </span>
+                  <span>{numberFormatter.format(row.playcount)}</span>
+                </td>
                 <td className={styles.numberCell}>{formatPercent(row.share)}</td>
               </tr>
             ))}
@@ -327,34 +542,38 @@ function ComparisonSection({ comparison }) {
         Compared with {comparison.label}
       </h2>
       {comparison.available ? (
-        <div className={styles.comparisonGrid}>
-          {comparison.metrics.map((metric) => {
-            const current =
-              metric.key === 'listening'
-                ? formatListeningTime(metric.current)
-                : numberFormatter.format(metric.current);
-            const previous =
-              metric.key === 'listening'
-                ? formatListeningTime(metric.previous)
-                : numberFormatter.format(metric.previous);
-            const delta =
-              metric.key === 'listening'
-                ? formatListeningTime(Math.abs(metric.delta))
-                : numberFormatter.format(Math.abs(metric.delta));
-            const tone = metric.delta > 0 ? styles.deltaUp : metric.delta < 0 ? styles.deltaDown : '';
-            return (
-              <div key={metric.key} className={styles.comparisonCard}>
-                <p className={styles.cardLabel}>{metric.label}</p>
-                <p className={styles.comparisonValue}>{current}</p>
-                <p className={`${styles.cardNote} ${tone}`}>
-                  {metric.percent === null
-                    ? `no previous data (${previous})`
-                    : `${metric.delta >= 0 ? '+' : '−'}${delta} (${metric.percent >= 0 ? '+' : ''}${Math.round(metric.percent * 100)}%) vs ${previous}`}
-                </p>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          <ComparisonDumbbell comparison={comparison} />
+          <div className={styles.comparisonGrid}>
+            {comparison.metrics.map((metric) => {
+              const current =
+                metric.key === 'listening'
+                  ? formatListeningTime(metric.current)
+                  : numberFormatter.format(metric.current);
+              const previous =
+                metric.key === 'listening'
+                  ? formatListeningTime(metric.previous)
+                  : numberFormatter.format(metric.previous);
+              const delta =
+                metric.key === 'listening'
+                  ? formatListeningTime(Math.abs(metric.delta))
+                  : numberFormatter.format(Math.abs(metric.delta));
+              const tone =
+                metric.delta > 0 ? styles.deltaUp : metric.delta < 0 ? styles.deltaDown : '';
+              return (
+                <div key={metric.key} className={styles.comparisonCard}>
+                  <p className={styles.cardLabel}>{metric.label}</p>
+                  <p className={styles.comparisonValue}>{current}</p>
+                  <p className={`${styles.cardNote} ${tone}`}>
+                    {metric.percent === null
+                      ? `no previous data (${previous})`
+                      : `${metric.delta >= 0 ? '+' : '−'}${delta} (${metric.percent >= 0 ? '+' : ''}${Math.round(metric.percent * 100)}%) vs ${previous}`}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </>
       ) : (
         <p className={styles.cardNote}>
           The previous period could not be fetched, so no comparison is shown.
@@ -684,6 +903,17 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
         </p>
       ) : null}
 
+      <div className={styles.charts}>
+        <DonutChart
+          rows={stats.topArtists}
+          total={totals.scrobbles}
+          title="Top 5 artist share"
+          note="how much of the range the five biggest artists account for"
+          otherLabel="Other artists"
+        />
+        <ActiveDaysWaffle activeDays={stats.range.activeDays} days={stats.range.days} />
+      </div>
+
       {isYear ? (
         <YearSection
           year={year}
@@ -769,6 +999,16 @@ function StatisticsBody({ stats, year, comparison, genreEvolution, newArtists, t
 
         <HourWeekdayMatrix matrix={stats.hourWeekday} />
         <GenreBars tags={stats.tagBars} />
+        <TreemapChart
+          rows={stats.topArtists}
+          title="Artist share"
+          note="the biggest acts, sized by their share of all plays"
+        />
+        <TreemapChart
+          rows={stats.topAlbums}
+          title="Album share"
+          note="the records, sized by their share of all plays"
+        />
       </div>
 
       <figure className={`${styles.card} ${styles.cloudCard}`}>

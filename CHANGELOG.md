@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **primaviz charts in the yearly wrapped deck and matching `/stats`
+  visualizations.** The months slide is now a primaviz `bar-chart`, the genres
+  slide a `horizontal-bar-chart` plus the tag cloud, and the listening-clock
+  slide a weekday × hour `heatmap` and a `calendar-heatmap` of the year (all
+  pinned to `@preview/primaviz:0.12.1` and themed from the report colours).
+  `/stats` adds a top-5 artist donut, squarified artist and album treemaps, a
+  previous-vs-current dumbbell, a 10×10 active-days waffle and spark bars in the
+  top tables. The new wrapped summary field `hourWeekday` and the deck version
+  bump make old wrapped caches refetch once.
 - **`/stats` is a standalone analytics module.** The page now has its own
   account form (ListenBrainz, or Last.fm with a Pro key) and a **Fetch this
   period** action, so a first-time visitor can go from a month, a whole year or

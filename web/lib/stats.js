@@ -580,6 +580,126 @@ export function buildComparison(current, previous, { label = 'Previous period' }
   };
 }
 
+/**
+ * Top-N rows plus an "other" slice, for a share donut. Shares are of `total`
+ * (all plays), not of the rows shown, so the donut is honest when the top list
+ * is shorter than the catalogue.
+ */
+export function buildShareSegments(rows, total, { limit = 5, otherLabel = 'Other' } = {}) {
+  const catalogue = Number(total) || 0;
+  const entries = (Array.isArray(rows) ? rows : [])
+    .map((row) => ({
+      key: String(row?.key ?? row?.name ?? ''),
+      label: String(row?.name ?? ''),
+      count: Number(row?.playcount) || 0,
+    }))
+    .filter((row) => row.label && row.count > 0)
+    .slice(0, Math.max(1, limit));
+
+  const shown = entries.reduce((sum, row) => sum + row.count, 0);
+  const otherCount = Math.max(0, catalogue - shown);
+
+  return {
+    total: catalogue,
+    segments: entries.map((row) => ({
+      ...row,
+      share: catalogue ? row.count / catalogue : 0,
+    })),
+    other: otherCount
+      ? { key: 'other', label: otherLabel, count: otherCount, share: otherCount / catalogue }
+      : null,
+  };
+}
+
+function worstAspect(row, side, area) {
+  const max = Math.max(...row);
+  const min = Math.min(...row);
+  return Math.max((side * side * max) / (area * area), (area * area) / (side * side * min));
+}
+
+/**
+ * Squarified treemap rectangles in a 0…width / 0…height box. Values are the
+ * play counts; the rectangles keep their order and the last row fills the
+ * remaining space. Used by `/stats` for the artist and album share treemaps.
+ */
+export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}) {
+  const entries = (Array.isArray(rows) ? rows : [])
+    .map((row) => ({
+      key: String(row?.key ?? row?.name ?? ''),
+      label: String(row?.name ?? ''),
+      value: Number(row?.playcount) || 0,
+    }))
+    .filter((row) => row.label && row.value > 0)
+    .slice(0, Math.max(1, limit));
+
+  const total = entries.reduce((sum, row) => sum + row.value, 0);
+  if (!entries.length || !total) return { items: [], total: 0 };
+
+  const scale = (width * height) / total;
+  const queue = entries.map((row) => ({ ...row, area: row.value * scale }));
+  const free = { x: 0, y: 0, w: width, h: height };
+  const items = [];
+
+  while (queue.length) {
+    const side = Math.min(free.w, free.h);
+    const row = [];
+    let rowArea = 0;
+    let worst = Infinity;
+
+    while (queue.length) {
+      const candidateArea = rowArea + queue[0].area;
+      const candidate = [...row.map((item) => item.area), queue[0].area];
+      const score = worstAspect(candidate, side, candidateArea);
+      if (score > worst) break;
+      row.push(queue.shift());
+      rowArea = candidateArea;
+      worst = score;
+    }
+
+    if (free.w >= free.h) {
+      const columnWidth = rowArea / side;
+      let y = free.y;
+      for (const item of row) {
+        const itemHeight = item.area / columnWidth;
+        items.push({
+          key: item.key,
+          label: item.label,
+          value: item.value,
+          share: item.value / total,
+          x: free.x,
+          y,
+          w: columnWidth,
+          h: itemHeight,
+        });
+        y += itemHeight;
+      }
+      free.x += columnWidth;
+      free.w -= columnWidth;
+    } else {
+      const rowHeight = rowArea / side;
+      let x = free.x;
+      for (const item of row) {
+        const itemWidth = item.area / rowHeight;
+        items.push({
+          key: item.key,
+          label: item.label,
+          value: item.value,
+          share: item.value / total,
+          x,
+          y: free.y,
+          w: itemWidth,
+          h: rowHeight,
+        });
+        x += itemWidth;
+      }
+      free.y += rowHeight;
+      free.h -= rowHeight;
+    }
+  }
+
+  return { items, total };
+}
+
 export function formatListeningTime(totalMs) {
   const minutes = Math.round((Number(totalMs) || 0) / MS_PER_MINUTE);
   if (minutes < 60) return `${minutes} min`;
