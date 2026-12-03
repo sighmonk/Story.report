@@ -302,7 +302,6 @@ function StatisticsBody({ stats }) {
                 <span
                   key={day.date}
                   className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
-                  title={`${day.date}: ${numberFormatter.format(day.count)} plays`}
                 />
               ))}
             </div>
@@ -360,7 +359,6 @@ function StatisticsBody({ stats }) {
                 key={tag.name}
                 className={styles.tag}
                 style={{ fontSize: `${(0.95 + tag.weight * 1.15).toFixed(2)}rem` }}
-                title={`${tag.name}: ${numberFormatter.format(tag.count)} plays`}
               >
                 {tag.name}
                 <span className={styles.tagCount}>{numberFormatter.format(tag.count)}</span>

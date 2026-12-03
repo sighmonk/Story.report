@@ -2,6 +2,8 @@
 
 import { useRef } from 'react';
 
+import Tooltip from './Tooltip';
+
 /**
  * Month tiles for the last twelve complete months, newest first.
  *
@@ -55,16 +57,17 @@ export default function MonthPicker({
     <div className="month-picker-block">
       {onToggleMultiSelect && (
         <div className="month-picker-toolbar">
-          <button
-            type="button"
-            className={`month-multi-toggle${multiSelect ? ' is-active' : ''}`}
-            aria-pressed={multiSelect}
-            onClick={onToggleMultiSelect}
-            title="Pick more than one month with plain taps"
-          >
-            <span className="month-multi-toggle-dot" aria-hidden="true" />
-            Select months
-          </button>
+          <Tooltip label="Pick more than one month with plain taps">
+            <button
+              type="button"
+              className={`month-multi-toggle${multiSelect ? ' is-active' : ''}`}
+              aria-pressed={multiSelect}
+              onClick={onToggleMultiSelect}
+            >
+              <span className="month-multi-toggle-dot" aria-hidden="true" />
+              Select months
+            </button>
+          </Tooltip>
           {multiSelect && (
             <span className="month-multi-hint">Tap a month to add or remove it.</span>
           )}

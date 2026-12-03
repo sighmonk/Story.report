@@ -1,6 +1,7 @@
 'use client';
 
 import { Alert, Refresh, Spinner } from './icons';
+import Tooltip from './Tooltip';
 import {
   RENDER_PHASE,
   formatElapsed,
@@ -50,10 +51,12 @@ export default function RenderProgress({
         </div>
         <div className="render-progress-actions">
           {onRetry && (
-            <button type="button" onClick={onRetry} style={retryButtonStyle} title="Render the report again">
-              <Refresh />
-              Retry
-            </button>
+            <Tooltip label="Render the report again">
+              <button type="button" onClick={onRetry} style={retryButtonStyle}>
+                <Refresh />
+                Retry
+              </button>
+            </Tooltip>
           )}
           <a href={healthUrl} target="_blank" rel="noopener noreferrer" style={linkStyle}>
             Check server status
@@ -102,10 +105,12 @@ export default function RenderProgress({
       {(queued || stillWorking) && (
         <div className="render-progress-actions">
           {onRetry && (
-            <button type="button" onClick={onRetry} style={retryButtonStyle} title="Render the report again">
-              <Refresh />
-              Retry
-            </button>
+            <Tooltip label="Render the report again">
+              <button type="button" onClick={onRetry} style={retryButtonStyle}>
+                <Refresh />
+                Retry
+              </button>
+            </Tooltip>
           )}
           <a href={healthUrl} target="_blank" rel="noopener noreferrer" style={linkStyle}>
             Server status
