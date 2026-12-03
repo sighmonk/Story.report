@@ -163,8 +163,8 @@ word into a second colour (`Text Color Mode` is unrelated). `container-inset:
 0pt`, `height: auto` and a 28–92pt range make the cloud fill the full content
 width: the fit grows the words until the spiral reaches both edges, so the left
 and right margins come out even instead of leaving a gap on the right (the
-wrapped genres slide passes a fixed 160pt and the 24–72pt default instead). The
-**Top tags** label is a line of its own above the cloud; the negative gap under
+wrapped genres slide passes a fixed height and a wider 30–110pt range instead).
+The **Top tags** label is a line of its own above the cloud; the negative gap under
 it only takes back the empty descent half of the label's line box, so the cloud
 container starts below the glyphs and the descender of the `g` stays visible.
 The cloud is wrapped in a Typst
@@ -291,39 +291,53 @@ account; a recipient with their own account fetches it from the form.
 
 `REPORT_PERIOD=year` (with `REPORT_YEAR`) switches `index.js` from the monthly
 story to the yearly deck. It fetches one whole local year of listens, summarises
-them with `lib/wrapped.js` (monthly plays, listening time and different-artist
-series, per-day series, busiest/quietest month, busiest day and week, streak,
-weekday/hour peaks and strips, top-5 concentration, estimated listening time)
-plus the shared `lib/aggregate.js`, and renders eleven 1080×1920 Typst pages
-from the same typography, colours and helpers as the monthly report:
+them with `lib/wrapped.js` (monthly plays, listening time and different-artist /
+different-album series, per-day series, busiest/quietest month, busiest day and
+week, streak, weekday/hour peaks and strips, top-5 concentration, estimated
+listening time) plus the shared `lib/aggregate.js`, and renders twelve 1080×1920
+Typst pages from the same typography, colours and helpers as the monthly report:
 
 1. **Cover** — a 2×2 collage of the top four artist portraits, the year, plays
    and listening time.
 2. **Year in numbers** — a standalone summary: plays and listening time, unique
    artists/albums/tracks, an eight-portrait mosaic, the top artist, album and
    track, the year's top tags and the active-day/streak footer.
-3. **Top artists** — ten rows with portraits, play counts and share of the year.
-4. **Top albums** — a 4×3 grid of album covers with captions.
-5. **Top tracks** — twelve rows with the album cover as a thumbnail.
-6. **Discovery** — up to three suggestions (artist, album, track) under a
-   "not plays from this year" disclaimer, or an honest empty state.
-7. **Genres** — a primaviz horizontal bar chart plus the monthly report's
-   primaviz tag cloud.
-8. **Months** — a primaviz plays bar chart with value labels, and two smaller
-   series underneath: listening time per month and different artists per month,
-   with the busiest/quietest month.
-9. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
-   weekday × hour heatmap and a calendar heatmap of the whole year.
-10. **Records** — busiest day and week, longest streak, active days, top-5
-    share, plays per active day, listening time and artist count.
-11. **Closing card** — a standalone summary with the top artist's portrait.
+3. **Monthly summary** — the default monthly report rendered for the whole year
+   through the shared body (`lib/monthly-template.js`): header, big play count,
+   counts, mosaic, top items with artwork, word cloud and footer.
+4. **Top artists** — ten rows with portraits, play counts and share, above a
+   waffle chart where one square is 1% of the year's plays, so the accent area
+   visualises the share the list states.
+5. **Top albums** — a 3×4 grid of album covers with captions.
+6. **Top tracks** — twelve rows with the album cover as a thumbnail.
+7. **Discovery** — up to three suggestions (artist, album, track) under a
+   "not plays from this year" disclaimer, plus a panel with the year's numbers
+   and top tags, or an honest empty state.
+8. **Genres** — a primaviz horizontal bar chart with accent fading per rank plus
+   the monthly report's primaviz tag cloud, drawn large enough to fill the slide.
+9. **Months** — a primaviz plays bar chart with the busiest month in the accent,
+   and two smaller series underneath: different albums and different artists per
+   month, with the busiest/quietest month.
+10. **Listening clock** — centred primaviz hour and Monday-first weekday bar
+    charts with the peak bar in the accent, a weekday × hour heatmap and a
+    calendar heatmap of the whole year.
+11. **Records** — busiest day and week, longest streak, active days, top-5
+    share, plays per active day, listening time and artist count, plus a panel
+    with the most played artist.
+12. **Closing card** — a standalone summary with the top artist's portrait.
+
+Every slide is an explicit `#page`, which lets the monthly-style slide reuse the
+monthly report's own margins while the rest of the deck keeps its wider ones, and
+ends with a "Generated by Story.report" footer.
 
 The deck string itself is built by `lib/wrapped-template.js` (`buildWrappedTypst`),
 a pure module that takes fonts, colours, the listening-time unit and a tag-cloud
 callback. `WRAPPED_SLIDE_COUNT` is the length of its slide list, so the compiler
 check and the web UI labels share one source of truth. `npm run wrapped:fixture`
 renders a synthetic year through the same module and fails when any slide spills
-onto a second page.
+onto a second page. The monthly body lives in `lib/monthly-template.js`
+(`buildMonthlyStoryBody`, `generateArtistMosaic`) and is called by both
+`index.js` and the deck, so the monthly layout cannot drift between the two.
 
 Artwork resolution follows the report policy: artist portraits come from the
 listens' own `artworkUrl` first and the provider second; album covers use the
@@ -343,8 +357,10 @@ the year and optional Turnstile token, runs `index.js` through the same render
 queue and returns the slide count. `/api/wrapped-file` serves the caller's own
 `slide-N.png` and `report.pdf`, whitelisted by name and scoped to the `sr_run`
 cookie. The page labels each slide, offers **Download all** (PDF plus every PNG,
-staggered so the browser allows the burst) and keeps the deck scoped to the
-year in the URL.
+staggered so the browser allows the burst), keeps the deck scoped to the year in
+the URL and opens any slide in a full-size gallery dialog with previous/next
+buttons and the keyboard arrows (`web/components/SlideGallery.jsx`, index
+arithmetic in `web/lib/gallery.js`).
 
 The artefact directory is `generated/wrapped/<year>/` for the CLI and
 `generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck shares the
