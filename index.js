@@ -5,6 +5,7 @@ import { pathToFileURL } from 'url';
 import dotenv from 'dotenv';
 import { config } from './config.js';
 import { aggregateListeningData } from './lib/aggregate.js';
+import { layoutCloud } from './lib/cloud.js';
 import { localDateWindow, toEpochSeconds } from './lib/date-range.js';
 import { formatListeningTime, normalizeTimeUnit, summarizeListeningTime } from './lib/duration.js';
 import { normalizeWordCloudTagCount } from './lib/wordcloud.js';
@@ -265,53 +266,58 @@ async function downloadImage(urls, baseFilename) {
 }
 
 /**
- * Generate the tag cloud with primaviz' spiral `word-cloud`.
+ * Generate the tag cloud as Typst: centred rows of words, sized and tinted by
+ * their weight, packed by `lib/cloud.js` into a fixed-height block.
  *
- * primaviz 0.12.1 shrinks the cloud proportionally, down to the smallest
- * legible size, until every word fits; only words that still do not fit then
- * are left out. The heavier tags are drawn larger and in the full accent
- * colour, lighter ones fade toward the background.
+ * primaviz' `word-cloud` needed a spiral placement that gave up past ten tags —
+ * the block moved to a second page and `--pages 1` exported an empty area. Rows
+ * always render, and the block height is fixed, so the cloud cannot push the
+ * report (or a wrapped slide) onto another page.
  *
  * Expects tagsWithCounts: Array<{ name: string, count: number }>
- * accentColor: hex color string (e.g., '#e8d5a3')
- * bgColor: hex background color string (e.g., '#0f0f0f')
  */
 function generateTagCloud(
   tagsWithCounts,
   maxTags = 30,
   accentColor = '#e8d5a3',
   bgColor = '#0f0f0f',
-  { minSize = 24, maxSize = 72, height = 240 } = {}
+  { minSize = 16, maxSize = 44, height = 200, width = 984, gap = 10, rowGap = 8 } = {}
 ) {
-  if (!tagsWithCounts || tagsWithCounts.length === 0) {
-    return '';
-  }
+  const { rows, height: blockHeight } = layoutCloud(tagsWithCounts, {
+    maxWords: maxTags,
+    minSize,
+    maxSize,
+    maxHeight: height,
+    width,
+    gap,
+    rowGap,
+    accent: accentColor,
+    background: bgColor,
+  });
 
-  const topTags = tagsWithCounts
-    .slice(0, maxTags)
-    .map((tag) => ({ name: String(tag.name || '').trim(), count: Number(tag.count) || 0 }))
-    .filter((tag) => tag.name);
+  if (rows.length === 0) return '';
 
-  if (topTags.length === 0) {
-    return '';
-  }
+  const rowMarkup = rows
+    .map((row) => {
+      const words = row.words
+        .map(
+          (word) =>
+            `#text(size: ${word.size}pt${word.bold ? ', weight: "bold"' : ''}, fill: rgb("${word.color}"), ${JSON.stringify(word.name)})`
+        )
+        .join(`#h(${gap}pt)`);
+      return `    [#align(center)[${words}]],`;
+    })
+    .join('\n');
 
-  const words = topTags
-    .map((tag) => `(text: ${JSON.stringify(tag.name)}, weight: ${tag.count})`)
-    .join(',\n    ');
-
-  return `#word-cloud(
-  (words: (
-    ${words},
-  )),
-  width: 100%,
-  height: ${height}pt,
-  min-size: ${minSize}pt,
-  max-size: ${maxSize}pt,
-  padding: 0pt,
-  color: rgb("${accentColor}"),
-  theme: (background: rgb("${bgColor}")),
-)`;
+  return `#block(width: 100%, height: ${blockHeight}pt, clip: true)[
+  #align(center + top)[
+    #set par(justify: false)
+    #stack(
+      spacing: ${rowGap}pt,
+${rowMarkup}
+    )
+  ]
+]`;
 }
 
 /**
@@ -683,7 +689,7 @@ export function generateTypstTemplate(data) {
   const hasOptionalModules = Boolean(modules.insights || modules.bars || modules.genres);
 
   const template = `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": word-cloud
+#import "@preview/primaviz:0.12.1": bar-chart
 
 #set page(
   width: ${page.width},
@@ -1538,7 +1544,7 @@ ${hourWeekdayHeatmap}`
     : '';
 
   return `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": word-cloud, bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
+#import "@preview/primaviz:0.12.1": bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
 
 #set page(
   width: 1080pt,
