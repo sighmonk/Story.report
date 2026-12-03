@@ -1,5 +1,7 @@
 import './landing.css';
 
+import ArtworkDemo from '../components/ArtworkDemo';
+
 const FEATURES = [
   {
     n: '01',
@@ -286,6 +288,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      <ArtworkDemo />
 
       <section id="how" className="section">
         <div className="wrap">
