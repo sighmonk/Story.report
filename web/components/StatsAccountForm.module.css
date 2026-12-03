@@ -112,3 +112,18 @@
   line-height: 1.5;
   color: var(--muted);
 }
+
+.forget {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.forget:hover {
+  color: var(--text);
+}

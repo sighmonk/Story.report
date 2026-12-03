@@ -146,13 +146,14 @@ the caller's own run, `generated/runs/<runId>/report.png`. The run id lives in a
 request without the cookie gets `404`.
 
 ### Where are my Last.fm username and API key stored?
-They are kept in this browser only, and only if **Remember in this browser** is
-ticked (opt-in, unticked by default) — saved in `localStorage` under
-`storyreport.lastfm-creds.v2`. Untick the box to erase them. An older key
-(`storyreport.lastfm-creds`) is deleted automatically on load. The API key is
-never written to disk on the server: it is passed to one render and discarded.
-Both fields are required — the public API does not fall back to the instance's
-`.env`.
+They are kept in this browser only. The source and the usernames for ListenBrainz and Last.fm
+are remembered in `localStorage` under `sr_account_v1`, so the generator, statistics and yearly
+wrapped prefill the same account. The Last.fm API key is never written to storage — it is retyped
+for each render (or kept in memory while you stay on the page) and passed to one render only.
+Use **Forget this account** on any of the three pages to erase the remembered entry. Older keys
+(`storyreport.source`, `storyreport.listenbrainz-username`, `storyreport.lastfm-creds.v2` and the
+original `storyreport.lastfm-creds`, which also held an API key) are migrated and deleted on load.
+Both fields are required — the public API does not fall back to the instance's `.env`.
 
 ### How do I copy or download the finished image?
 In the **Preview** panel use **Copy** to copy the PNG to the clipboard or **Download** to download it. Both buttons become active as soon as a report has been generated. Copying an image requires a secure context (HTTPS or `localhost`) — on plain HTTP over a LAN IP use **Download** instead.

@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import ImportNote from './ImportNote';
+import ForgetAccountButton from './ForgetAccountButton';
+import { migrateLegacyAccount, forgetAccount, saveAccount } from '../lib/account';
 import { readJsonResponse } from '../lib/http-json';
 import { wrappedYearHref } from '../lib/wrapped';
 
@@ -65,10 +67,37 @@ export default function Wrapped({ initialYear, years, slides }) {
   const router = useRouter();
   const [year, setYear] = useState(initialYear);
   const [source, setSource] = useState('listenbrainz');
-  const [username, setUsername] = useState('');
+  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '' });
   const [apiKey, setApiKey] = useState('');
+  const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
+
+  const username = usernames[source];
+
+  function updateUsername(value) {
+    setUsernames((current) => ({ ...current, [source]: value }));
+  }
+
+  // The account comes from the entry shared with /app and /stats, so switching
+  // modules never asks for the same username twice.
+  useEffect(() => {
+    const account = migrateLegacyAccount(window.localStorage);
+    if (!account) return;
+    setSource(account.source);
+    setUsernames({
+      listenbrainz: account.usernames.listenbrainz || '',
+      lastfm: account.usernames.lastfm || '',
+    });
+    setHasRememberedAccount(true);
+  }, []);
+
+  function forgetRememberedAccount() {
+    forgetAccount(window.localStorage);
+    setUsernames({ listenbrainz: '', lastfm: '' });
+    setApiKey('');
+    setHasRememberedAccount(false);
+  }
 
   // The URL drives the server-resolved year (and therefore the slides), so the
   // select follows it when the visitor navigates back or follows a shared link.
@@ -112,6 +141,9 @@ export default function Wrapped({ initialYear, years, slides }) {
         return;
       }
       setStatus({ tone: 'success', text: `${renderYear} is ready — ${data.slides} slides.` });
+      if (saveAccount(window.localStorage, { source, username: username.trim() })) {
+        setHasRememberedAccount(true);
+      }
       // The slide list is resolved on the server from the URL, so the freshly
       // rendered year must become the URL's year before the deck can appear.
       if (renderYear === initialYear) {
@@ -225,7 +257,7 @@ export default function Wrapped({ initialYear, years, slides }) {
           <input
             type="text"
             value={username}
-            onChange={(event) => setUsername(event.target.value)}
+            onChange={(event) => updateUsername(event.target.value)}
             placeholder="e.g. your_username"
             autoComplete="off"
             style={inputStyle}
@@ -265,6 +297,26 @@ export default function Wrapped({ initialYear, years, slides }) {
           Cached per browser and year: switching between years that were already rendered does not
           fetch again until the retention window clears them.
         </p>
+        <p style={{ margin: 0, fontSize: '12px', color: '#6f6f79', lineHeight: 1.5 }}>
+          {hasRememberedAccount
+            ? 'This browser remembers the source and username for the generator, statistics and yearly wrapped. The API key is never stored.'
+            : 'Rendering remembers the source and username in this browser for the generator, statistics and yearly wrapped. The API key is never stored.'}
+        </p>
+        {hasRememberedAccount && (
+          <ForgetAccountButton
+            onForgot={forgetRememberedAccount}
+            style={{
+              alignSelf: 'flex-start',
+              background: 'transparent',
+              border: 'none',
+              padding: 0,
+              color: '#6f6f79',
+              fontSize: '12px',
+              textDecoration: 'underline',
+              cursor: 'pointer',
+            }}
+          />
+        )}
       </form>
 
       {hasSlides ? (

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 import ImportNote from './ImportNote';
 import Turnstile from './Turnstile';
+import ForgetAccountButton from './ForgetAccountButton';
+import { forgetAccount, migrateLegacyAccount, saveAccount } from '../lib/account';
 import { readJsonResponse } from '../lib/http-json';
 import styles from './StatsAccountForm.module.css';
 
@@ -26,14 +28,45 @@ function rangeLabel(range) {
 export default function StatsAccountForm({ range, initialSource = 'listenbrainz', initialUsername = '' }) {
   const router = useRouter();
   const [source, setSource] = useState(initialSource === 'lastfm' ? 'lastfm' : 'listenbrainz');
-  const [username, setUsername] = useState(initialUsername || '');
+  const [usernames, setUsernames] = useState({
+    listenbrainz: initialSource === 'lastfm' ? '' : initialUsername || '',
+    lastfm: initialSource === 'lastfm' ? initialUsername || '' : '',
+  });
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
+  const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const [retryAfter, setRetryAfter] = useState(null);
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileReset, setTurnstileReset] = useState(0);
+
+  const username = usernames[source];
+
+  function updateUsername(value) {
+    setUsernames((current) => ({ ...current, [source]: value }));
+  }
+
+  // Prefer the account this browser remembers (shared with /app and /wrapped)
+  // over the server-passed one, so the same username is never typed twice.
+  useEffect(() => {
+    const account = migrateLegacyAccount(window.localStorage);
+    if (!account) return;
+    setSource(account.source);
+    setUsernames({
+      listenbrainz: account.usernames.listenbrainz || '',
+      lastfm: account.usernames.lastfm || '',
+    });
+    setHasRememberedAccount(true);
+  }, []);
+
+  function forgetRememberedAccount() {
+    forgetAccount(window.localStorage);
+    setUsernames({ listenbrainz: '', lastfm: '' });
+    setApiKey('');
+    setHasRememberedAccount(false);
+    setStatus(null);
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -73,6 +106,9 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
       }
 
       const plays = data.stats?.totals?.scrobbles || 0;
+      if (saveAccount(window.localStorage, { source, username: username.trim() })) {
+        setHasRememberedAccount(true);
+      }
       setStatus({
         tone: 'success',
         text: data.cached
@@ -118,7 +154,7 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
           className={styles.input}
           type="text"
           value={username}
-          onChange={(event) => setUsername(event.target.value)}
+          onChange={(event) => updateUsername(event.target.value)}
           placeholder="e.g. your_username"
           autoComplete="off"
           spellCheck={false}
@@ -175,6 +211,16 @@ export default function StatsAccountForm({ range, initialSource = 'listenbrainz'
         The fetch uses your own account and runs on this server. It is cached for a few hours, so
         reopening the same period is instant and makes no request.
       </p>
+
+      <p className={styles.note}>
+        {hasRememberedAccount
+          ? 'This browser remembers the source and username for the generator, statistics and yearly wrapped. The API key is never stored.'
+          : 'Fetching remembers the source and username in this browser for the generator, statistics and yearly wrapped. The API key is never stored.'}
+      </p>
+
+      {hasRememberedAccount && (
+        <ForgetAccountButton onForgot={forgetRememberedAccount} className={styles.forget} />
+      )}
     </form>
   );
 }
