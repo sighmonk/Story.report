@@ -30,10 +30,14 @@ const html = fs.readFileSync(htmlPath, 'utf8');
 
 // NEXT_PUBLIC_APP_URL is inlined at build time, so a build made without it would
 // ship links to /app on the Pages origin. Catch that before writing any output.
+// The top bar also links to /stats and /wrapped on the app origin, so all three
+// module links must be present.
 const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').trim();
-const expectedAppHref = appUrl || '/app';
-if (!html.includes(`href="${expectedAppHref}"`)) {
-  console.error(`❌ The built landing page has no links to ${expectedAppHref}.`);
+const appBase = (appUrl || '/app').replace(/\/+$/, '').replace(/\/app$/, '');
+const moduleHrefs = [appUrl || '/app', `${appBase}/stats`, `${appBase}/wrapped`];
+const missingHrefs = moduleHrefs.filter((href) => !html.includes(`href="${href}"`));
+if (missingHrefs.length > 0) {
+  console.error(`❌ The built landing page has no links to ${missingHrefs.join(', ')}.`);
   console.error('   Rebuild with NEXT_PUBLIC_APP_URL set (see docs/cloudflare-tunnel.md).');
   process.exit(1);
 }
@@ -135,4 +139,4 @@ fs.writeFileSync(
 );
 
 console.log(`✅ Static landing exported to ${path.relative(root, outDir)} (${assetRefs.length} asset references ok)`);
-console.log(`   Generator links point at: ${expectedAppHref}`);
+console.log(`   Module links point at: ${moduleHrefs.join(', ')}`);
