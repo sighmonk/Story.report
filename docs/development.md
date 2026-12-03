@@ -142,6 +142,9 @@ Web build-time variables (only for the landing page split):
 - Keep `npm start` working as the primary CLI command.
 - Never commit `.env`, `generated/` or `fonts/`.
 - Update the relevant page in `docs/` whenever behaviour changes.
+- Split a change into several focused commits (data and logic, UI, tests, docs)
+  instead of one large commit; the pull request still squash-merges into `main`.
+  Commits are authored by the repository owner, without a Copilot co-author.
 
 ## Verification before opening a pull request
 

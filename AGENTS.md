@@ -158,7 +158,14 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - Every change goes through: issue -> branch -> implementation -> pull request ->
   squash merge into main. Never push directly to main.
 - Commits are authored by the repository owner. Do not add Copilot as a
-  co-author and never request a Copilot code review on a pull request.
+  co-author and never request a Copilot code review on a pull request. An AI
+  assistant commits with the owner's identity and never adds a Co-authored-by
+  trailer.
+- Split the work into several focused commits instead of one large commit: a fix
+  and its test stay together, data and logic changes stay apart from UI changes,
+  and documentation gets its own commit. Do not fold everything into a single
+  commit before opening the pull request; the pull request still squash-merges
+  into main.
 - utils.js is currently unused helper file (can be removed or enhanced for future features).
 
 ## Development workflow
