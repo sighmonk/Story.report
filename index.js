@@ -1128,7 +1128,7 @@ export function buildTemplateData(jsonReport) {
  * The deck version is stored in the cached report.json: a cache written by an
  * older template is ignored (and refetched once) so the new fields always exist.
  */
-const WRAPPED_DECK_VERSION = 2;
+const WRAPPED_DECK_VERSION = 3;
 
 function resolveWrappedYear() {
   const configured = Number.parseInt(process.env.REPORT_YEAR || '', 10);
@@ -1277,89 +1277,10 @@ async function fetchYearData(source, year) {
   };
 }
 
-/** Mixes two `#rrggbb` colours; used for the heatmap levels. */
-function mixHexColors(from, to, amount) {
-  const parse = (hex) => [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
-  const valid = (hex, fallback) => (/^#[0-9a-fA-F]{6}$/.test(String(hex)) ? hex : fallback);
-  const left = parse(valid(from, '#e8d5a3'));
-  const right = parse(valid(to, '#0f0f0f'));
-  const channels = left.map((value, index) =>
-    Math.round(value + (right[index] - value) * amount)
-      .toString(16)
-      .padStart(2, '0')
-  );
-  return `#${channels.join('')}`;
-}
-
 /** Percent of a total, rounded, as plain text. */
 function sharePercent(part, total) {
   if (!total) return '0%';
   return `${Math.round((Number(part) / Number(total)) * 100)}%`;
-}
-
-/**
- * Year heatmap: one column per calendar week, one row per weekday (Monday
- * first). The cells are generated here because Typst's `grid` fills row by row
- * while the daily series is already in date order.
- */
-function wrappedHeatmap(daily, { accent, background }) {
-  if (!Array.isArray(daily) || daily.length === 0) return '';
-
-  const levels = [
-    '#232323',
-    mixHexColors(accent, background, 0.62),
-    mixHexColors(accent, background, 0.42),
-    mixHexColors(accent, background, 0.2),
-    accent,
-  ];
-
-  const first = new Date(`${daily[0].date}T00:00:00`);
-  const offset = (first.getDay() + 6) % 7;
-  const weeks = Math.ceil((offset + daily.length) / 7);
-  const grid = Array.from({ length: 7 }, () => new Array(weeks).fill(null));
-
-  daily.forEach((day, index) => {
-    const slot = offset + index;
-    grid[slot % 7][Math.floor(slot / 7)] = day;
-  });
-
-  const rows = grid
-    .map((row) =>
-      row
-        .map((day) =>
-          day
-            ? `rect(width: 13pt, height: 13pt, fill: rgb("${levels[day.level] || levels[0]}"))`
-            : 'rect(width: 13pt, height: 13pt, fill: none, stroke: none)'
-        )
-        .join(',\n    ')
-    )
-    .join(',\n  ');
-
-  return `#grid(
-  columns: (auto,) * ${weeks},
-  column-gutter: 4pt,
-  row-gutter: 4pt,
-  ${rows},
-)
-
-#v(8pt)
-#grid(columns: (auto, auto, auto, auto, auto, auto, auto), column-gutter: 6pt, align: horizon,
-  [#text(size: 14pt, fill: muted)[less]],
-  ${levels.map((fill) => `[#rect(width: 13pt, height: 13pt, fill: rgb("${fill}"))]`).join(',\n  ')},
-  [#text(size: 14pt, fill: muted)[more]],
-)`;
-}
-
-/** One row of bars, each scaled to the tallest value in the row. */
-function wrappedBarStrip(values, { height, accent, track }) {
-  const max = Math.max(1, ...values);
-  return values
-    .map((value) => {
-      const barHeight = value ? Math.max(4, Math.round((value / max) * height)) : 2;
-      const fill = value === max ? accent : track;
-      return `rect(width: 100%, height: ${barHeight}pt, radius: 2pt, fill: rgb("${fill}"))`;
-    })
-    .join(',\n    ');
 }
 
 function generateWrappedTemplate(data) {
@@ -1415,6 +1336,15 @@ function generateWrappedTemplate(data) {
       .map((cover) => [cover.key, cover.imagePath])
   );
   const pathArg = (imagePath) => (imagePath ? JSON.stringify(imagePath) : 'none');
+  const chartTheme = `(
+  palette: (rgb("${accentColorHex}"),),
+  text-color: rgb("${textColor}"),
+  text-color-light: rgb("#8a8a8a"),
+  background: rgb("${bgColorHex}"),
+  border-color: rgb("#333333"),
+  base-size: 16pt,
+  base-gap: 8pt,
+)`;
 
   // 1. Cover: a collage of the top four portraits above the year.
   const coverPortraits = [...artistImageBy.values()].slice(0, 4);
@@ -1462,70 +1392,107 @@ function generateWrappedTemplate(data) {
     })
     .join('\n');
 
-  // 5. Genres: bars plus the same flowing tag cloud the monthly report uses.
+  // 5. Genres: a primaviz bar chart plus the same primaviz tag cloud the
+  // monthly report uses.
   const genreTags = topTags.slice(0, 8);
-  const genrePeak = Math.max(1, ...genreTags.map((tag) => tag.count));
-  const genreCells = genreTags.flatMap((tag) => {
-    const percent = Math.max(6, Math.round((tag.count / genrePeak) * 100));
-    return [
-      `[#text(size: 27pt)[${escapeTypstMarkup(tag.name)}]]`,
-      `[#box(width: 100%)[#rect(width: ${percent}%, height: 14pt, radius: 7pt, fill: rgb("${accentColorHex}"))]]`,
-      `[#text(size: 22pt, fill: muted)[${formatNumber(tag.count)}]]`,
-    ];
-  });
-  const genreGrid = genreCells.length
-    ? `#grid(
-  columns: (270pt, 1fr, 86pt),
-  column-gutter: 20pt,
-  row-gutter: 20pt,
-  align: horizon,
-  ${genreCells.join(',\n  ')}
+  const genreChart = genreTags.length
+    ? `#horizontal-bar-chart(
+  (
+    labels: (${genreTags.map((tag) => JSON.stringify(tag.name)).join(', ')}),
+    values: (${genreTags.map((tag) => Number(tag.count) || 0).join(', ')}),
+  ),
+  width: 100%,
+  bar-height: 0.55,
+  show-values: true,
+  theme: ${chartTheme},
 )`
     : '';
   const tagCloud = generateTagCloud(genreTags, 24, accentColorHex, bgColorHex);
 
   // 6. Months.
-  const monthMax = Math.max(1, ...months.map((month) => month.count));
-  const busiestMonthNumber = summary.busiestMonth?.month || 0;
-  const monthBars = months
-    .map((month) => {
-      const height = month.count ? 100 + Math.round((month.count / monthMax) * 760) : 12;
-      const fill = month.count ? `rgb("${accentColorHex}")` : 'rgb("#2a2a2a")';
-      return `box(width: 100%, height: ${height}pt, radius: 8pt, fill: ${fill})`;
-    })
-    .join(',\n  ');
-  const monthCounts = months
-    .map((month) => `[#text(size: 20pt, fill: muted)[${month.count}]]`)
-    .join(',\n  ');
-  const monthLabels = months
-    .map(
-      (month) =>
-        `[#text(size: 20pt, fill: ${month.month === busiestMonthNumber ? `rgb("${accentColorHex}")` : 'rgb("#8a8a8a")'})[${month.short}]]`
-    )
-    .join(',\n  ');
+  const monthChart = months.length
+    ? `#bar-chart(
+  (
+    labels: (${months.map((month) => JSON.stringify(month.label || month.short)).join(', ')}),
+    values: (${months.map((month) => Number(month.count) || 0).join(', ')}),
+  ),
+  width: 100%,
+  height: 640pt,
+  bar-width: 0.72,
+  show-values: true,
+  theme: ${chartTheme},
+)`
+    : '';
 
-  // 7. Hour and weekday strips plus the year heatmap.
-  const hourStrip = wrappedBarStrip(hours, {
-    height: 170,
-    accent: accentColorHex,
-    track: '#333333',
-  });
-  const hourLabels = hours
-    .map((_, hour) => {
-      const label = String(hour).padStart(2, '0');
-      const shown = ['00', '06', '12', '18', '23'].includes(label) ? label : '';
-      return `[#text(size: 20pt, fill: muted)[${shown}]]`;
-    })
-    .join(',\n    ');
-  const weekdayStrip = wrappedBarStrip(weekdays, {
-    height: 150,
-    accent: accentColorHex,
-    track: '#333333',
-  });
-  const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-    .map((label) => `[#text(size: 20pt, fill: muted)[${label}]]`)
-    .join(',\n    ');
-  const heatmap = wrappedHeatmap(daily, { accent: accentColorHex, background: bgColorHex });
+  // 7. Hour and weekday bars, the weekday × hour heatmap and the daily
+  // calendar from primaviz. The matrix comes from the wrapped summary; older
+  // caches without it fall back to an empty grid.
+  const hourChart = `#bar-chart(
+  (
+    labels: (${hours.map((_, hour) => JSON.stringify(String(hour).padStart(2, '0'))).join(', ')}),
+    values: (${hours.map((value) => Number(value) || 0).join(', ')}),
+  ),
+  width: 100%,
+  height: 250pt,
+  bar-width: 0.68,
+  show-values: false,
+  theme: ${chartTheme},
+)`;
+  const weekdayChart = `#bar-chart(
+  (
+    labels: ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"),
+    values: (${weekdays.map((value) => Number(value) || 0).join(', ')}),
+  ),
+  width: 100%,
+  height: 230pt,
+  bar-width: 0.6,
+  show-values: false,
+  theme: ${chartTheme},
+)`;
+  const hourWeekday = summary.hourWeekday || {};
+  const hourWeekdayValues = Array.isArray(hourWeekday.values) ? hourWeekday.values : [];
+  const hasHourWeekday = hourWeekdayValues.some(
+    (row) => Array.isArray(row) && row.some((value) => Number(value) > 0)
+  );
+  const hourWeekdayHeatmap =
+    hasHourWeekday && hourWeekdayValues.length === 7
+      ? `#heatmap(
+  (
+    rows: (${(hourWeekday.rows || ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'])
+      .map((row) => JSON.stringify(row))
+      .join(', ')}),
+    cols: (${(hourWeekday.cols || Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0')))
+      .map((col) => JSON.stringify(col))
+      .join(', ')}),
+    values: (${hourWeekdayValues
+      .map((row) => `(${row.map((value) => Number(value) || 0).join(', ')})`)
+      .join(', ')}),
+  ),
+  cell-size: 24pt,
+  show-values: false,
+  show-legend: false,
+  palette: (rgb("#2b2b2b"), rgb("${accentColorHex}")),
+  theme: ${chartTheme},
+)`
+      : '';
+  const hourWeekdayBlock = hourWeekdayHeatmap
+    ? `#text(size: 22pt, fill: muted, font: font-secondary)[Weekday by hour]
+#v(6pt)
+${hourWeekdayHeatmap}`
+    : '';
+  const calendarHeatmap = daily.length
+    ? `#calendar-heatmap(
+  (
+    dates: (${daily.map((day) => JSON.stringify(day.date)).join(', ')}),
+    values: (${daily.map((day) => Number(day.count) || 0).join(', ')}),
+  ),
+  cell-size: 13pt,
+  show-month-labels: true,
+  show-day-labels: true,
+  palette: (rgb("#2b2b2b"), rgb("${accentColorHex}")),
+  theme: ${chartTheme},
+)`
+    : '';
 
   // 8. Records.
   const records = [
@@ -1571,7 +1538,7 @@ function generateWrappedTemplate(data) {
     : '';
 
   return `#import "@preview/fontawesome:0.6.0": *
-#import "@preview/primaviz:0.12.1": word-cloud
+#import "@preview/primaviz:0.12.1": word-cloud, bar-chart, horizontal-bar-chart, heatmap, calendar-heatmap
 
 #set page(
   width: 1080pt,
@@ -1702,9 +1669,9 @@ ${trackRows}
 #kicker[What the year sounded like]
 #v(6pt)
 #slide-title[The genres you lived in]
-#v(40pt)
-${genreGrid}
-#v(1fr)
+#v(30pt)
+${genreChart}
+#v(36pt)
 #text(size: 22pt, weight: "bold", fill: rgb("${textColor}"), font: font-secondary)[Top tags]
 #v(10pt)
 ${tagCloud}
@@ -1717,27 +1684,8 @@ ${tagCloud}
 #kicker[Month by month]
 #v(6pt)
 #slide-title[How the year unfolded]
-#v(70pt)
-#grid(
-  columns: (1fr,) * 12,
-  column-gutter: 14pt,
-  align: bottom,
-  ${monthBars}
-)
-#v(10pt)
-#grid(
-  columns: (1fr,) * 12,
-  column-gutter: 14pt,
-  align: center,
-  ${monthCounts}
-)
-#v(6pt)
-#grid(
-  columns: (1fr,) * 12,
-  column-gutter: 14pt,
-  align: center,
-  ${monthLabels}
-)
+#v(30pt)
+${monthChart}
 #v(1fr)
 #text(size: 26pt)[Busiest month: #text(fill: accent)[${summary.busiestMonth ? `${summary.busiestMonth.label} · ${formatNumber(summary.busiestMonth.count)} plays` : '—'}]]
 #v(10pt)
@@ -1749,40 +1697,15 @@ ${tagCloud}
 #kicker[When you listened]
 #v(6pt)
 #slide-title[Your listening clock]
-#v(40pt)
-#text(size: 22pt, fill: muted, font: font-secondary)[Plays by hour]
-#v(6pt)
-#grid(
-  columns: (1fr,) * 24,
-  column-gutter: 4pt,
-  align: bottom,
-  ${hourStrip}
-)
-#v(4pt)
-#grid(
-  columns: (1fr,) * 24,
-  align: center,
-  ${hourLabels}
-)
-#v(40pt)
-#text(size: 22pt, fill: muted, font: font-secondary)[Plays by weekday]
-#v(8pt)
-#grid(
-  columns: (1fr,) * 7,
-  column-gutter: 10pt,
-  align: bottom,
-  ${weekdayStrip}
-)
-#v(4pt)
-#grid(
-  columns: (1fr,) * 7,
-  align: center,
-  ${weekdayLabels}
-)
+#v(20pt)
+${hourChart}
+${weekdayChart}
 #v(1fr)
 #text(size: 22pt, fill: muted, font: font-secondary)[Every day of the year]
-#v(12pt)
-${heatmap}
+#v(10pt)
+${calendarHeatmap}
+#v(16pt)
+${hourWeekdayBlock}
 #v(1fr)
 #text(size: 28pt)[Peak hour: #text(fill: accent)[${String(summary.hour?.hour ?? 0).padStart(2, '0')}:00]] #text(size: 22pt, fill: muted)[· favourite weekday: #text(fill: accent)[${summary.weekday?.label || '—'}]]
 

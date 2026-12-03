@@ -9,8 +9,10 @@ import {
   buildCumulative,
   buildGenreEvolution,
   buildPerDay,
+  buildShareSegments,
   buildStatsView,
   buildTags,
+  buildTreemap,
   bucketHours,
   bucketWeekdays,
   busiestWeek,
@@ -65,6 +67,80 @@ function makeReport({ listens = [], topTags = [], from = FEBRUARY_FROM, to = FEB
     topTags,
   };
 }
+
+describe('buildShareSegments', () => {
+  const rows = [
+    { key: 'a', name: 'A', playcount: 50 },
+    { key: 'b', name: 'B', playcount: 30 },
+    { key: 'c', name: 'C', playcount: 10 },
+    { key: 'd', name: 'D', playcount: 5 },
+  ];
+
+  it('takes the top N and folds the rest into one slice', () => {
+    const result = buildShareSegments(rows, 100, { limit: 2 });
+    assert.deepEqual(result.segments.map((segment) => segment.label), ['A', 'B']);
+    assert.equal(result.other.count, 20);
+    assert.equal(result.other.share, 0.2);
+    assert.equal(result.segments[0].share, 0.5);
+  });
+
+  it('keeps shares relative to all plays, not just the shown rows', () => {
+    const result = buildShareSegments(rows, 200, { limit: 3 });
+    assert.equal(result.segments[0].share, 0.25);
+    assert.equal(result.other.count, 110);
+  });
+
+  it('omits the other slice when the rows already cover the total', () => {
+    const result = buildShareSegments(rows, 95, { limit: 4 });
+    assert.equal(result.other, null);
+  });
+
+  it('handles empty input', () => {
+    assert.deepEqual(buildShareSegments(null, 0), { total: 0, segments: [], other: null });
+  });
+});
+
+describe('buildTreemap', () => {
+  const rows = [
+    { key: 'a', name: 'A', playcount: 50 },
+    { key: 'b', name: 'B', playcount: 30 },
+    { key: 'c', name: 'C', playcount: 15 },
+    { key: 'd', name: 'D', playcount: 5 },
+  ];
+
+  it('lays out one rectangle per row inside the box', () => {
+    const { items } = buildTreemap(rows, { limit: 4 });
+    assert.equal(items.length, 4);
+    for (const item of items) {
+      assert.ok(item.x >= 0 && item.y >= 0);
+      assert.ok(item.x + item.w <= 100.000001);
+      assert.ok(item.y + item.h <= 100.000001);
+      assert.ok(item.w > 0 && item.h > 0);
+    }
+  });
+
+  it('keeps the rectangle area proportional to the play count', () => {
+    const { items, total } = buildTreemap(rows, { limit: 4 });
+    assert.equal(total, 100);
+    const scale = (100 * 100) / total;
+    for (const item of items) {
+      assert.ok(Math.abs(item.w * item.h - item.value * scale) < 0.000001);
+    }
+  });
+
+  it('squarifies instead of stacking full-width rows', () => {
+    const { items } = buildTreemap(rows, { limit: 4 });
+    assert.ok(items[0].w < 100);
+    assert.ok(items[0].h > items[0].w);
+    assert.ok(items.some((item) => item.w < 99 && item.h < 99));
+  });
+
+  it('limits the rows and handles empty input', () => {
+    const { items } = buildTreemap(rows, { limit: 2 });
+    assert.deepEqual(items.map((item) => item.key), ['a', 'b']);
+    assert.deepEqual(buildTreemap([], {}), { items: [], total: 0 });
+  });
+});
 
 describe('buildPerDay', () => {
   it('returns one zero-filled entry per calendar day of the range', () => {
