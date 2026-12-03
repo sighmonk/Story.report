@@ -4,15 +4,26 @@ import assert from 'node:assert/strict';
 import {
   SPARSE_SCROBBLE_LIMIT,
   UNKNOWN_TRACK_MINUTES,
+  bestWorstDay,
+  buildComparison,
+  buildCumulative,
+  buildGenreEvolution,
   buildPerDay,
   buildStatsView,
   buildTags,
   bucketHours,
   bucketWeekdays,
+  busiestWeek,
+  collectAlbums,
   collectArtists,
+  concentrationShare,
   estimateListeningTime,
+  findNewArtists,
   formatListeningTime,
   formatPercent,
+  hourWeekdayMatrix,
+  monthlyBuckets,
+  yearMonthSeries,
 } from './stats.js';
 
 const FEBRUARY_FROM = Math.floor(new Date(2026, 1, 1, 0, 0, 0).getTime() / 1000);
@@ -32,12 +43,15 @@ function listen(listenedAt, overrides = {}) {
     listenedAt,
     artist,
     artistKey,
+    artistMbids: overrides.artistMbids ?? [],
     album,
     albumKey: `${artistKey}|||${album}`,
+    albumMbid: overrides.albumMbid ?? null,
     track,
     trackKey: `${artistKey}|||${track}`,
+    trackMbid: overrides.trackMbid ?? null,
     durationMs: overrides.durationMs ?? null,
-    artworkUrl: null,
+    artworkUrl: overrides.artworkUrl ?? null,
   };
 }
 
@@ -333,5 +347,202 @@ describe('buildTags', () => {
         [0.5, 'idm'],
       ]
     );
+  });
+});
+
+describe('richer analytics helpers', () => {
+  it('keeps the dominant artwork and MBID on artist rows', () => {
+    const listens = [
+      listen(localTime(2026, 11, 1, 9), { artistMbids: ['mbid-1'], artworkUrl: 'https://img/1.jpg' }),
+      listen(localTime(2026, 11, 2, 9), { artistMbids: ['mbid-1'], artworkUrl: 'https://img/1.jpg' }),
+      listen(localTime(2026, 11, 3, 9), { artworkUrl: 'https://img/2.jpg' }),
+    ];
+    const [artist] = collectArtists(listens);
+    assert.equal(artist.mbid, 'mbid-1');
+    assert.equal(artist.artworkUrl, 'https://img/1.jpg');
+    const [album] = collectAlbums([
+      listen(localTime(2026, 11, 1, 9), { albumMbid: 'release-1', artworkUrl: 'https://img/cover.jpg' }),
+    ]);
+    assert.equal(album.mbid, 'release-1');
+    assert.equal(album.artworkUrl, 'https://img/cover.jpg');
+  });
+
+  it('runs a cumulative total over the dense day series', () => {
+    const perDay = [
+      { date: '2026-11-01', count: 3 },
+      { date: '2026-11-02', count: 0 },
+      { date: '2026-11-03', count: 2 },
+    ];
+    assert.deepEqual(buildCumulative(perDay), [
+      { date: '2026-11-01', count: 3, cumulative: 3 },
+      { date: '2026-11-02', count: 0, cumulative: 3 },
+      { date: '2026-11-03', count: 2, cumulative: 5 },
+    ]);
+  });
+
+  it('buckets the hour-by-weekday matrix Monday first', () => {
+    const monday = localTime(2026, 11, 2, 10);
+    const tuesday = localTime(2026, 11, 3, 11);
+    const matrix = hourWeekdayMatrix([
+      listen(monday),
+      listen(monday + 30 * 60 * 1000),
+      listen(tuesday),
+    ]);
+    assert.equal(matrix.rows[0].short, 'Mon');
+    const mondayTen = matrix.cells.find((cell) => cell.weekday === 1 && cell.hour === 10);
+    assert.equal(mondayTen.count, 2);
+    const tuesdayEleven = matrix.cells.find((cell) => cell.weekday === 2 && cell.hour === 11);
+    assert.equal(tuesdayEleven.count, 1);
+    assert.ok(matrix.peak >= 2);
+  });
+
+  it('finds the busiest and quietest active day', () => {
+    const { best, worst } = bestWorstDay([
+      { date: '2026-11-01', count: 0 },
+      { date: '2026-11-02', count: 2 },
+      { date: '2026-11-03', count: 7 },
+    ]);
+    assert.equal(best.date, '2026-11-03');
+    assert.equal(worst.date, '2026-11-02');
+    assert.deepEqual(bestWorstDay([]), { best: null, worst: null });
+  });
+
+  it('computes the top-5 concentration within 0…1', () => {
+    assert.equal(concentrationShare([{ playcount: 5 }, { playcount: 3 }], 10), 0.8);
+    assert.equal(concentrationShare([{ playcount: 15 }], 10), 1);
+    assert.equal(concentrationShare([], 0), 0);
+  });
+
+  it('builds month buckets with estimated listening time', () => {
+    const months = monthlyBuckets([
+      listen(localTime(2026, 10, 31, 23), { durationMs: 60000 }),
+      listen(localTime(2026, 11, 1, 9)),
+      listen(localTime(2026, 11, 2, 9), { durationMs: 120000 }),
+    ]);
+    assert.deepEqual(months.map((month) => [month.key, month.count]), [
+      ['2026-10', 1],
+      ['2026-11', 2],
+    ]);
+    assert.equal(months[0].listeningMs, 60000);
+    assert.equal(months[1].listeningMs, 120000 + 3.5 * 60 * 1000);
+  });
+
+  it('builds a dense twelve-month series for a year', () => {
+    const monthly = monthlyBuckets([
+      listen(localTime(2026, 2, 1, 9), { durationMs: 60000 }),
+      listen(localTime(2026, 11, 1, 9), { durationMs: 120000 }),
+    ]);
+    const series = yearMonthSeries(2026, monthly);
+    assert.equal(series.length, 12);
+    assert.deepEqual(
+      series.map((month) => [month.label, month.count]),
+      [
+        ['Jan', 0],
+        ['Feb', 1],
+        ['Mar', 0],
+        ['Apr', 0],
+        ['May', 0],
+        ['Jun', 0],
+        ['Jul', 0],
+        ['Aug', 0],
+        ['Sep', 0],
+        ['Oct', 0],
+        ['Nov', 1],
+        ['Dec', 0],
+      ]
+    );
+    assert.equal(series[1].listeningMs, 60000);
+    assert.equal(series[10].listeningMs, 120000);
+  });
+
+  it('finds the busiest ISO week', () => {
+    const week = busiestWeek([
+      listen(localTime(2026, 11, 2, 9)),
+      listen(localTime(2026, 11, 3, 9)),
+      listen(localTime(2026, 11, 10, 9)),
+    ]);
+    assert.equal(week.plays, 2);
+    assert.match(week.key, /^\d{4}-W\d{2}$/);
+  });
+
+  it('turns per-artist tags into a monthly genre series', () => {
+    const listens = [
+      listen(localTime(2026, 10, 1, 9), { artist: 'A', artistKey: 'a' }),
+      listen(localTime(2026, 11, 1, 9), { artist: 'A', artistKey: 'a' }),
+      listen(localTime(2026, 11, 2, 9), { artist: 'B', artistKey: 'b' }),
+    ];
+    const months = monthlyBuckets(listens);
+    const evolution = buildGenreEvolution({
+      listens,
+      months,
+      artistTags: [
+        { name: 'A', tags: ['ambient', 'idm'] },
+        { name: 'B', tags: ['ambient'] },
+      ],
+      limit: 2,
+    });
+    assert.deepEqual(evolution.tags, ['ambient', 'idm']);
+    assert.deepEqual(
+      evolution.months.map((month) => [month.key, month.values.map((value) => value.count)]),
+      [
+        ['2026-10', [1, 1]],
+        ['2026-11', [2, 1]],
+      ]
+    );
+    assert.equal(buildGenreEvolution({ listens, artistTags: [] }), null);
+  });
+
+  it('lists artists that are new against the previous range', () => {
+    const current = collectArtists([
+      listen(localTime(2026, 11, 1, 9), { artist: 'A', artistKey: 'a' }),
+      listen(localTime(2026, 11, 2, 9), { artist: 'B', artistKey: 'b' }),
+    ]);
+    const fresh = findNewArtists(current, [
+      listen(localTime(2026, 10, 1, 9), { artist: 'A', artistKey: 'a' }),
+    ]);
+    assert.deepEqual(fresh.map((artist) => artist.name), ['B']);
+  });
+
+  it('compares the selected range with the previous one', () => {
+    const current = {
+      totals: { scrobbles: 120, artists: 10, albums: 8, tracks: 30, listeningTime: { totalMs: 3600000 } },
+      range: { activeDays: 12 },
+    };
+    const previous = {
+      totals: { scrobbles: 100, artists: 10, albums: 5, tracks: 20, listeningTime: { totalMs: 1800000 } },
+      range: { activeDays: 10 },
+    };
+    const comparison = buildComparison(current, previous);
+    assert.equal(comparison.available, true);
+    const scrobbles = comparison.metrics.find((metric) => metric.key === 'scrobbles');
+    assert.deepEqual(
+      [scrobbles.current, scrobbles.previous, scrobbles.delta, scrobbles.percent],
+      [120, 100, 20, 0.2]
+    );
+    const artists = comparison.metrics.find((metric) => metric.key === 'artists');
+    assert.equal(artists.percent, 0);
+    assert.equal(buildComparison(current, null).available, false);
+  });
+
+  it('exposes the new fields on the whole view model', () => {
+    const report = {
+      monthRange: { from: FEBRUARY_FROM, to: FEBRUARY_TO },
+      userInfo: { username: 'listener' },
+      listens: [
+        listen(localTime(2026, 2, 1, 9)),
+        listen(localTime(2026, 2, 1, 10)),
+        listen(localTime(2026, 2, 2, 10)),
+      ],
+      topTags: [{ name: 'ambient', count: 3 }],
+    };
+    const stats = buildStatsView(report);
+    assert.equal(stats.range.busiestDay.date, '2026-02-01');
+    assert.equal(stats.range.quietestDay.date, '2026-02-02');
+    assert.equal(stats.cumulative.at(-1).cumulative, 3);
+    assert.equal(stats.hourWeekday.cells.length, 7 * 24);
+    assert.equal(stats.months.length, 1);
+    assert.ok(stats.busiestWeek.plays >= 1);
+    assert.ok(stats.totals.concentration > 0);
+    assert.ok(stats.tagBars.length > 0);
   });
 });

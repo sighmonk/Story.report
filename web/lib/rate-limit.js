@@ -131,6 +131,8 @@ export function checkRateLimit({ name, headers, env = process.env, defaultMax = 
 export const RATE_LIMIT_DEFAULTS = {
   generate: 30,
   validate: 60,
+  stats: 10,
+  'stats-export': 60,
   fonts: 10,
   'font-refresh': 3,
   'font-download': 3,

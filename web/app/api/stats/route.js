@@ -1,0 +1,303 @@
+import path from 'path';
+import { NextResponse } from 'next/server';
+
+import { aggregateListeningData } from '../../../../lib/aggregate.js';
+import { buildWrapped } from '../../../../lib/wrapped.js';
+import { createSource } from '../../../../lib/sources/index.js';
+import { readJsonBody, validateAccountInput } from '../../../lib/limits';
+import { logEvent } from '../../../lib/log';
+import { checkRateLimit, clientKey, RATE_LIMIT_DEFAULTS } from '../../../lib/rate-limit';
+import { jsonRoute } from '../../../lib/route-error';
+import {
+  RUN_COOKIE,
+  getRunId,
+  newRunId,
+  repoRoot,
+  runCookieOptions,
+} from '../../../lib/runs';
+import {
+  buildComparison,
+  buildGenreEvolution,
+  buildStatsView,
+  collectArtists,
+  findNewArtists,
+  monthlyBuckets,
+  yearMonthSeries,
+} from '../../../lib/stats';
+import {
+  readStatsCache,
+  statsCacheKey,
+  sweepStatsCache,
+  writeStatsCache,
+} from '../../../lib/stats-cache';
+import {
+  STATS_MAX_LISTENS,
+  describeStatsError,
+  normalizeStatsSource,
+  previousRange,
+  statsRangeLabel,
+  validateStatsRange,
+} from '../../../lib/stats-fetch';
+import { storage } from '../../../lib/storage';
+import { verifyTurnstile } from '../../../lib/turnstile';
+
+export const dynamic = 'force-dynamic';
+
+function toSeconds(date) {
+  return Math.floor(new Date(`${date}T00:00:00`).getTime() / 1000);
+}
+
+function publicEntry(entry, cached) {
+  return {
+    ok: true,
+    cached,
+    from: entry.from,
+    to: entry.to,
+    generatedAt: entry.generatedAt,
+    stats: entry.stats,
+    year: entry.year || null,
+    comparison: entry.comparison || null,
+    genreEvolution: entry.genreEvolution || null,
+    newArtists: entry.newArtists || [],
+    truncated: entry.truncated === true,
+  };
+}
+
+function rejected(error, status = 400, extraHeaders = {}) {
+  return NextResponse.json({ ok: false, error }, { status, headers: extraHeaders });
+}
+
+async function readSource({ sourceId, username, apiKey }) {
+  return createSource(sourceId, {
+    username,
+    apiKey,
+    cacheDir: path.join(repoRoot(), '.cache'),
+  });
+}
+
+async function fetchRange({ source, sourceId, username, range, kind, includeTags = true }) {
+  const listens = await source.getListens({
+    from: toSeconds(range.from),
+    to: toSeconds(range.to),
+  });
+  const truncated = listens.length >= STATS_MAX_LISTENS;
+  const aggregate = aggregateListeningData(listens, {
+    topArtistsLimit: 24,
+    topAlbumsLimit: 12,
+    topTracksLimit: 12,
+  });
+  const topTags = includeTags && listens.length ? await source.getTopTags(aggregate.topArtists) : [];
+  const artistTags =
+    includeTags && listens.length && source.getArtistTags
+      ? await source.getArtistTags(aggregate.topArtists)
+      : [];
+  const generatedAt = new Date().toISOString();
+  const stats = buildStatsView({
+    listens,
+    topTags,
+    monthRange: {
+      from: toSeconds(range.from),
+      to: toSeconds(range.to),
+      label: statsRangeLabel(range.from, range.to),
+    },
+    userInfo: { username },
+    source: sourceId,
+    generatedAt,
+  });
+  const year =
+    kind === 'year'
+      ? buildWrapped({
+          year: Number(range.from.slice(0, 4)),
+          listens,
+          aggregate,
+          topTags,
+          generatedAt,
+        })
+      : null;
+  if (year) {
+    year.monthly = yearMonthSeries(Number(range.from.slice(0, 4)), monthlyBuckets(listens));
+  }
+
+  return { listens, aggregate, topTags, artistTags, stats, year, generatedAt, truncated };
+}
+
+async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true }) {
+  const source = await readSource({ sourceId, username, apiKey });
+  const current = await fetchRange({ source, sourceId, username, range, kind: range.kind });
+
+  let previous = null;
+  if (compare) {
+    try {
+      const previousRangeValue = previousRange(range);
+      previous = await fetchRange({
+        source,
+        sourceId,
+        username,
+        range: { ...previousRangeValue, kind: 'previous' },
+        kind: 'previous',
+        includeTags: false,
+      });
+    } catch (error) {
+      logEvent('warn', 'stats.compare_failed', { source: sourceId, status: error?.status || 0 });
+    }
+  }
+
+  const comparison = buildComparison(current.stats, previous?.stats || null, {
+    label: previous
+      ? statsRangeLabel(previous.stats.range.from, previous.stats.range.to)
+      : 'Previous period',
+  });
+  const genreEvolution = buildGenreEvolution({
+    listens: current.listens,
+    artistTags: current.artistTags,
+    months: current.year?.monthly || current.stats.months,
+    limit: 6,
+  });
+  const newArtists = previous
+    ? findNewArtists(collectArtists(current.listens), previous.listens)
+    : [];
+
+  return {
+    from: range.from,
+    to: range.to,
+    generatedAt: current.generatedAt,
+    stats: current.stats,
+    year: current.year,
+    comparison,
+    genreEvolution,
+    newArtists,
+    truncated: current.truncated,
+  };
+}
+
+function rateLimited(retryAfterSeconds) {
+  return rejected(
+    `Too many statistics requests. Please try again in ${retryAfterSeconds}s.`,
+    429,
+    { 'Retry-After': String(retryAfterSeconds) }
+  );
+}
+
+async function handle({ request, input }) {
+  const limit = checkRateLimit({
+    name: 'stats',
+    headers: request.headers,
+    defaultMax: RATE_LIMIT_DEFAULTS.stats,
+  });
+  if (!limit.ok) return rateLimited(limit.retryAfterSeconds);
+
+  const sourceId = normalizeStatsSource(input.source);
+  const account = validateAccountInput(input, { requireApiKey: sourceId === 'lastfm' });
+  if (!account.ok) return rejected(account.error, account.status);
+
+  const range = validateStatsRange(input);
+  if (!range.ok) return rejected(range.error, range.status);
+
+  const human = await verifyTurnstile({
+    token: input.turnstileToken,
+    remoteIp: clientKey(request.headers),
+  });
+  if (!human.ok) return rejected(human.error, 403);
+
+  const user = account.body.username;
+  const key = statsCacheKey({
+    source: sourceId,
+    username: user,
+    from: range.body.from,
+    to: range.body.to,
+  });
+  const cacheRoot = storage.statsCacheRoot();
+  sweepStatsCache(cacheRoot);
+
+  const runId = getRunId(request) || newRunId();
+  storage.ensureRunDir(runId);
+
+  const cachedEntry = readStatsCache(cacheRoot, key);
+  if (cachedEntry) {
+    storage.writeStats(runId, range.body.from, range.body.to, cachedEntry);
+    const response = NextResponse.json(publicEntry(cachedEntry, true));
+    if (getRunId(request) !== runId) {
+      response.cookies.set(RUN_COOKIE, runId, runCookieOptions());
+    }
+    return response;
+  }
+
+  let entry;
+  try {
+    entry = await buildStatsEntry({
+      sourceId,
+      username: user,
+      apiKey: account.body.apiKey,
+      range: range.body,
+      compare: input.compare !== false && input.compare !== '0',
+    });
+  } catch (error) {
+    const code = String(error?.code || '');
+    const status =
+      error?.name === 'UserNotFoundError' || code === 'user_not_found' || Number(error?.status) === 404
+        ? 404
+        : code.includes('rate_limited') || Number(error?.status) === 429
+          ? 429
+          : 502;
+    logEvent('error', 'stats.fetch_failed', {
+      source: sourceId,
+      status,
+    });
+    return rejected(
+      describeStatsError(error),
+      status,
+      status === 429 ? { 'Retry-After': '60' } : {}
+    );
+  }
+
+  writeStatsCache(cacheRoot, key, entry);
+  storage.writeStats(runId, range.body.from, range.body.to, entry);
+  try {
+    const meta = storage.readRunMeta(runId) || {};
+    storage.writeRunMeta(runId, {
+      ...meta,
+      source: sourceId,
+      username: user,
+      statsFrom: range.body.from,
+      statsTo: range.body.to,
+      updatedAt: new Date().toISOString(),
+    });
+  } catch {
+    // meta is only a prefill hint
+  }
+
+  const response = NextResponse.json(publicEntry(entry, false));
+  if (getRunId(request) !== runId) {
+    response.cookies.set(RUN_COOKIE, runId, runCookieOptions());
+  }
+  return response;
+}
+
+async function GETHandler(request) {
+  // A link cannot carry a Turnstile token; when the instance enforces human
+  // verification, fetching must go through the form (POST).
+  if (process.env.TURNSTILE_SECRET_KEY) {
+    return rejected('Fetching statistics needs the form on this instance.', 403);
+  }
+  const params = request.nextUrl.searchParams;
+  return handle({
+    request,
+    input: {
+      source: params.get('source'),
+      username: params.get('username'),
+      apiKey: params.get('apiKey'),
+      from: params.get('from'),
+      to: params.get('to'),
+      compare: params.get('compare'),
+    },
+  });
+}
+
+async function POSTHandler(request) {
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return rejected(parsed.error, parsed.status);
+  return handle({ request, input: parsed.body });
+}
+
+export const GET = jsonRoute(GETHandler, 'stats');
+export const POST = jsonRoute(POSTHandler, 'stats');

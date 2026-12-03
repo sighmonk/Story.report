@@ -124,16 +124,60 @@ then laid out centre-out (rank 1 at the centre, lighter tags alternating outward
 so the heaviest genres sit where the eye lands first. The order is deterministic
 for the same data and never drops a word.
 
-**Period picker (phase 1).** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
+**Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`
 reuses the generator's month tiles (last twelve complete months), a whole-year
 select and a custom range form, and pushes the selection into the URL so a view
-can be bookmarked and shared. A dot marks the month range already cached in this
-browser. When the requested range is not the cached report the resolver returns
-`notice: 'missing'` (or `'no-report'`) and the page explains how to generate that
-period instead of inventing numbers — fetching arbitrary periods is phase 2. The
-view model reports local calendar dates (`localDayKey`) so the URL range compares
-equal to the cached `monthRange` in every timezone.
+can be bookmarked and shared. A dot marks a month already fetched or rendered in
+this browser. The view model reports local calendar dates (`localDayKey`) so the
+URL range compares equal to a cached range in every timezone.
+
+**Fetching a period (`POST /api/stats`, `GET /api/stats`).** When the requested
+range is not in the run-scoped cache, `web/components/StatsAccountForm.jsx`
+validates the visitor's own account (ListenBrainz username or Last.fm Pro key)
+and posts `{from,to,source,username,apiKey}`. `web/lib/stats-fetch.js` enforces a
+400-day cap, no reversed or future range, and builds the equal-length previous
+range. The route reads listens through the normal `lib/sources/` adapters,
+aggregates them with `lib/aggregate.js`, asks the adapter for tags
+(`getTopTags` / `getArtistTags`), and builds the view with `buildStatsView()`.
+`GET` accepts the same fields in the query string for a bookmarkable fetch, but
+is refused when Turnstile is enabled (a link cannot carry a token); the form uses
+`POST` and passes the token. Known provider failures map to 404 (unknown user),
+429 (rate limit, with `Retry-After`) or 502, and never fall back to server
+credentials.
+
+The computed entry — view model, year summary, comparison, genre evolution and
+new artists, but no listen array or API key — is cached twice:
+
+- `generated/stats/<sha256>.json`, keyed by source + username + range, with a
+  six-hour TTL and a file cap; `web/lib/stats-cache.js` owns the sweep.
+- `generated/runs/<runId>/stats/<from>_<to>.json`, so the `/stats` page can read
+  the caller's own range through `web/lib/storage.js` without the account, and
+  the `sr_run` cookie remains the only access control.
+
+A cached period renders from disk with no network call. A cold year fetch can
+take a while (ListenBrainz paging plus the MusicBrainz 1 req/s genre lookup), so
+the form shows progress and the shared render queue is not involved. The listen
+cap (`STATS_MAX_LISTENS`, 100k) marks the entry `truncated` instead of silently
+dropping data.
+
+**Monthly and yearly views.** `buildStatsView()` adds cumulative plays, a dense
+hour×weekday matrix, best/worst day, top-5 concentration, month buckets with
+listening time and the busiest ISO week. A whole-year range also carries the
+`lib/wrapped.js` summary (12-month trend, heatmap, streaks, peaks), a monthly
+genre-evolution table built from the adapters' per-artist tags, artists that do
+not appear in the previous year, and a comparison of scrobbles, artists, albums,
+tracks, listening time and active days against the previous equal-length range.
+Every chart has an accessible name and its values are also available as text
+(the day list, month values, comparison cards and tables).
+
+**Exports.** `web/app/api/stats-export/route.js` serves CSV tables
+(`topArtists`, `topAlbums`, `topTracks`, `perDay`, `months`) and SVG charts
+(`hours`, `weekdays`, `months`, `cumulative`) from the run-scoped cache, falling
+back to `report.json` for the monthly view. `web/components/StatsExport.jsx`
+downloads them, converts an SVG to PNG on a canvas (no new dependency) and copies
+the bookmarkable `?from&to` link. The link identifies the period, not the
+account; a recipient with their own account fetches it from the form.
 
 ### Yearly wrapped deck
 

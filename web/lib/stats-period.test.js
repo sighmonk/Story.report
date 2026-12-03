@@ -121,4 +121,33 @@ describe('resolveStatsPeriod', () => {
     assert.equal(period.usesCached, true);
     assert.equal(period.requested, null);
   });
+
+  it('uses a fetched statistics range when it is the requested one', () => {
+    const cachedStatsRange = { from: '2026-10-01', to: '2026-10-31' };
+    const period = resolveStatsPeriod({
+      searchParams: cachedStatsRange,
+      cachedRange,
+      cachedStatsRange,
+    });
+    assert.equal(period.usesCached, true);
+    assert.equal(period.source, 'stats');
+    assert.equal(period.notice, null);
+  });
+
+  it('prefers the monthly report when both caches hold the same range', () => {
+    const period = resolveStatsPeriod({
+      searchParams: cachedRange,
+      cachedRange,
+      cachedStatsRange: cachedRange,
+    });
+    assert.equal(period.source, 'report');
+  });
+
+  it('defaults to a fetched range when no monthly report is cached', () => {
+    const cachedStatsRange = { from: '2025-01-01', to: '2025-12-31' };
+    const period = resolveStatsPeriod({ cachedRange: null, cachedStatsRange });
+    assert.equal(period.usesCached, true);
+    assert.equal(period.source, 'stats');
+    assert.deepEqual(period.effective, cachedStatsRange);
+  });
 });
