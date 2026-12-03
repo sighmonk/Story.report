@@ -17,8 +17,8 @@ function DemoCard({ look }) {
             src={variant.image}
             alt={index === active ? variant.alt : ''}
             aria-hidden={index === active ? undefined : 'true'}
-            width="360"
-            height="640"
+            width="320"
+            height="569"
             loading="lazy"
           />
         ))}
@@ -67,7 +67,7 @@ export default function ArtworkDemo() {
           </h2>
           <p>
             The accent is pulled from the album you played most. Choose another album and the
-            background and accent follow it — the same report, three different months below.
+            background and accent follow it — the same report, one real month per card below.
           </p>
         </div>
         <div className="demo-grid">
@@ -76,7 +76,8 @@ export default function ArtworkDemo() {
           ))}
         </div>
         <p className="demo-note">
-          Rendered from the synthetic <code>mixtape.fm</code> showcase, not a real account.
+          Real listening data, shown under the neutral <code>mixtape.fm</code> alias; every
+          palette on a swatch is extracted from that album’s cover.
         </p>
       </div>
     </section>

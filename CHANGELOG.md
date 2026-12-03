@@ -295,6 +295,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **The landing artwork demo runs on a real report.** `web/lib/showcase-demo.js`
+  now describes three real months (September–November 2026) and, per month, the
+  three albums whose covers drive the background and the accent through
+  `web/lib/palette.js`; the swatches are the real covers. `scripts/showcase/build.mjs`
+  resolves each cover (the month report's own artwork, then Cover Art Archive,
+  then the generator's Deezer fallback), fails when a recomputed palette drifts
+  from the manifest, and skips the demo when the real month fixtures are absent.
+  Every file in `web/public/showcase/` was re-rendered after the tag-cloud rework
+  (crop offsets re-checked; ~285 KB hero/crops/gallery and ~185 KB demo), the
+  page alt text now carries the new numbers and tags, and the social PNGs were
+  regenerated (`npm run social`).
 - **Styled tooltips instead of native `title` hints.** Interactive hints on
   `/app` and the shared controls now use one `web/components/Tooltip.jsx`
   component built on `@floating-ui/dom`: it opens on hover, focus and touch

@@ -82,7 +82,8 @@ Primary runtime entrypoint:
 - web/lib/stats-cache.js (global `generated/stats/` cache: key, TTL, sweep)
 - web/lib/stats-fetch.js (bounded range rules, previous range, error messages)
 - web/lib/stats-export.js (pure CSV tables and SVG charts)
-- web/lib/showcase-demo.js (shared manifest for the landing artwork demo)
+- web/lib/showcase-demo.js (shared manifest for the landing artwork demo: three
+  real months and the album-cover palettes their swatches use)
 - web/lib/stats.test.js (unit tests run by `npm --prefix web test`)
 - web/public/brand/ (hand-written logo SVGs: mark.svg, mark-mono.svg, wordmark.svg)
 - web/public/opengraph-image.png (1200x630 social card; regenerate with `npm run social`)
@@ -90,7 +91,10 @@ Primary runtime entrypoint:
 - scripts/social/card.typ, scripts/social/icon.typ (Typst sources for those PNGs)
 - scripts/build-social-assets.mjs (renders and validates the social assets)
 - web/public/showcase/ (real report renders and crops used by the landing page; see its README)
-- scripts/showcase/build.mjs (renders the fictional showcase month and crops the WebP assets)
+- scripts/showcase/build.mjs (renders the real showcase months, the demo looks
+  and the crops; skips the demo without real fixtures)
+- scripts/showcase/report-albums.mjs (finds an album's artwork in a cached
+  `report.json`)
 - web/app/icon.svg (App Router favicon; same mark as brand/mark.svg)
 
 Primary output:

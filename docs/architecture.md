@@ -385,12 +385,16 @@ generator that stays behind the tunnel. See
 [cloudflare-tunnel.md](./cloudflare-tunnel.md#split-landing-page-on-cloudflare-pages-app-on-the-tunnel).
 
 The landing page's interactive colour demo (`web/components/ArtworkDemo.jsx`)
-uses the manifest in `web/lib/showcase-demo.js`: three synthetic months, each
-with three accent variants. `scripts/showcase/build.mjs --assets` imports the
-same manifest and writes the nine `demo-*.webp` renders plus nine artwork
-swatches, so the page can never reference a missing file. Changing a swatch only
-cross-fades pre-rendered images; no canvas or client-side report render is
-involved, and `prefers-reduced-motion` swaps instantly.
+uses the manifest in `web/lib/showcase-demo.js`: three real months, each with
+three albums, and the background/accent pair `web/lib/palette.js` extracts from
+that album's cover — the same median-cut the generator runs when it tints a
+report from artwork. `scripts/showcase/build.mjs --assets` imports the same
+manifest, resolves each cover (the month report's own artwork, Cover Art
+Archive, then Deezer), stops when a recomputed palette no longer matches the
+manifest, and writes the nine `demo-*.webp` renders plus nine cover swatches, so
+the page can never reference a missing file. Changing a swatch only cross-fades
+pre-rendered images; no canvas or client-side report render is involved, and
+`prefers-reduced-motion` swaps instantly.
 
 ## Project Structure
 

@@ -130,7 +130,7 @@ export default function Home() {
                   sizes="(max-width: 720px) 70vw, 310px"
                   width="540"
                   height="960"
-                  alt="Example report: 758 scrobbles in November 2026 for mixtape.fm, with a mosaic of artist artwork, the top artist, album and track, and a tag cloud."
+                  alt="Example report: 764 scrobbles in November 2026 for mixtape.fm, with a mosaic of artist artwork, the top artist, album and track, and a tag cloud."
                   fetchPriority="high"
                 />
               </div>
@@ -199,7 +199,7 @@ export default function Home() {
                   width="720"
                   height="252"
                   loading="lazy"
-                  alt="Crop of a rendered report: 758 scrobbles, 1 day and 20 hours of listening, 327 artists, 466 albums and 609 tracks."
+                  alt="Crop of a rendered report: 764 scrobbles, 1 day and 21 hours of listening, 328 artists, 467 albums and 611 tracks."
                 />
               </div>
               <figcaption>
@@ -215,7 +215,7 @@ export default function Home() {
                   width="720"
                   height="194"
                   loading="lazy"
-                  alt="Crop of a rendered report: a typographic tag cloud with electronic, hip hop and downtempo in the accent colour."
+                  alt="Crop of a rendered report: a typographic tag cloud with hip hop, electronic and ambient in the accent colour."
                 />
               </div>
               <figcaption>

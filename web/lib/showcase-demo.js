@@ -1,14 +1,17 @@
 /**
  * Landing-page artwork demo.
  *
- * Three looks from three different synthetic months of the same fictional
- * listener (`mixtape.fm`). Each look carries three accent variants, rendered
- * because its top album changes; the committed WebP files live in
- * `web/public/showcase/`.
+ * Three real months of one real account, rendered under the `mixtape.fm` alias.
+ * Each look is one month (fonts and mosaic size); its three swatches are the
+ * covers of three albums from that month. The background and accent of a
+ * variant are the pair `web/lib/palette.js` extracts from that cover — the same
+ * median-cut the generator's "use the artwork colours" preset runs — so the
+ * swatch row shows the same report in three real tints.
  *
  * `scripts/showcase/build.mjs` imports this module to render exactly these
- * combinations, so the page can never point at a file the build does not make.
- * Every string here is fictional; no real username or artwork is referenced.
+ * combinations and fails when the palette computed from a cover no longer
+ * matches the hex values below, so the page can never point at a file the build
+ * does not make and the labels never drift from the renders.
  */
 
 const DEMO_ASSET_PREFIX = '/showcase';
@@ -19,110 +22,110 @@ function assetName(lookId, variantId, suffix = '') {
 
 export const DEMO_LOOKS = [
   {
-    id: 'ember',
-    title: 'Warm September',
+    id: 'september',
+    title: 'September 2026',
     month: { year: 2026, month: 9 },
     monthLabel: 'September 2026',
-    totalListens: 1280,
-    rotation: 0,
-    mosaicArtistCount: 5,
+    mosaicArtistCount: 8,
     font: 'Inter',
     fontSecondary: 'Lora',
-    background: '#1a1410',
-    description: 'Inter and Lora on warm charcoal, with a five-artist mosaic.',
+    description: 'Inter and Lora, an eight-artist mosaic, and the palette of the month’s charts.',
     variants: [
       {
-        id: 'amber',
-        accent: '#e8b06a',
-        accentLabel: 'amber',
-        album: 'Harbour Lights',
-        artist: 'Velvet Harbour',
+        id: 'yumi',
+        artist: 'Hoshii',
+        album: 'HER NAME WAS YUMI (DELUXE)',
+        background: '#6a2435',
+        accent: '#6eb2c4',
+        accentLabel: 'cyan',
       },
       {
-        id: 'rose',
-        accent: '#e0708c',
-        accentLabel: 'rose',
-        album: 'Cartography',
-        artist: 'Nocturne Atlas',
+        id: 'plyta',
+        artist: 'Afro Kolektyw',
+        album: 'Płyta pilśniowa',
+        background: '#000000',
+        accent: '#eb2119',
+        accentLabel: 'red',
       },
       {
-        id: 'teal',
-        accent: '#48c9b0',
-        accentLabel: 'teal',
-        album: 'Warm Static',
-        artist: 'Mira Sol',
+        id: 'atezetcore',
+        artist: 'Miły ATZ',
+        album: 'ATEZETCORE: OVERDRIVE',
+        background: '#00090c',
+        accent: '#ecc42d',
+        accentLabel: 'yellow',
       },
     ],
   },
   {
-    id: 'tide',
-    title: 'Cool October',
+    id: 'october',
+    title: 'October 2026',
     month: { year: 2026, month: 10 },
     monthLabel: 'October 2026',
-    totalListens: 1640,
-    rotation: 3,
-    mosaicArtistCount: 8,
+    mosaicArtistCount: 5,
     font: 'Playfair Display',
     fontSecondary: 'Lora',
-    background: '#0c1218',
-    description: 'Playfair Display and Lora on deep blue, with the full eight-artist mosaic.',
+    description: 'Playfair Display and Lora, a five-artist mosaic, tinted from three October albums.',
     variants: [
       {
-        id: 'mint',
-        accent: '#48f0c0',
-        accentLabel: 'mint',
-        album: 'Orchard Glass',
-        artist: 'Glass Orchard',
+        id: 'czlowiek',
+        artist: 'Fisz Emade Tworzywo',
+        album: 'Człowiek nie do końca',
+        background: '#d9c8bb',
+        accent: '#69432f',
+        accentLabel: 'coffee',
       },
       {
-        id: 'sky',
-        accent: '#6fb8ff',
+        id: 'promise',
+        artist: 'Sade',
+        album: 'Promise',
+        background: '#1f1918',
+        accent: '#649ad7',
         accentLabel: 'sky blue',
-        album: 'Paper Weather',
-        artist: 'Kite Season',
       },
       {
-        id: 'coral',
-        accent: '#ff8a6a',
-        accentLabel: 'coral',
-        album: 'Pale Wood',
-        artist: 'Palewood',
+        id: 'travelling',
+        artist: 'Jamiroquai',
+        album: 'Travelling Without Moving (Remastered)',
+        background: '#060910',
+        accent: '#fab529',
+        accentLabel: 'amber',
       },
     ],
   },
   {
-    id: 'nocturne',
-    title: 'Late November',
+    id: 'november',
+    title: 'November 2026',
     month: { year: 2026, month: 11 },
     monthLabel: 'November 2026',
-    totalListens: 1580,
-    rotation: 6,
-    mosaicArtistCount: 5,
+    mosaicArtistCount: 8,
     font: 'JetBrains Mono',
     fontSecondary: 'Inter',
-    background: '#0f0f0f',
-    description: 'JetBrains Mono and Inter on near-black, with a compact five-artist mosaic.',
+    description: 'JetBrains Mono and Inter, an eight-artist mosaic, tinted from three November albums.',
     variants: [
       {
-        id: 'cyan',
-        accent: '#00d9ff',
-        accentLabel: 'cyan',
-        album: 'Tamarind',
-        artist: 'Tamarind Sky',
-      },
-      {
-        id: 'violet',
-        accent: '#b58cff',
+        id: 'la-la-land',
+        artist: 'Emma Stone',
+        album: 'La La Land (Original Motion Picture Soundtrack)',
+        background: '#06072a',
+        accent: '#9573d6',
         accentLabel: 'violet',
-        album: 'Meridian Line',
-        artist: 'Low Meridian',
       },
       {
-        id: 'lime',
-        accent: '#c6f06a',
-        accentLabel: 'lime',
-        album: 'Ember Nova',
-        artist: 'Nova Ember',
+        id: 'music',
+        artist: 'Boards of Canada',
+        album: 'Music Has the Right to Children',
+        background: '#1d4c4b',
+        accent: '#29ccd7',
+        accentLabel: 'aqua',
+      },
+      {
+        id: 'polot',
+        artist: 'Kosma Król',
+        album: 'POLOT',
+        background: '#423022',
+        accent: '#ddc74c',
+        accentLabel: 'gold',
       },
     ],
   },
@@ -132,7 +135,7 @@ export const DEMO_LOOKS = [
     ...variant,
     image: assetName(look.id, variant.id),
     swatch: assetName(look.id, variant.id, '-swatch'),
-    alt: `${look.title}: a report for mixtape.fm in ${look.monthLabel} with a ${look.mosaicArtistCount}-artist mosaic; the ${variant.accentLabel} accent comes from ${variant.artist}’s ${variant.album}.`,
+    alt: `A Story.report for mixtape.fm in ${look.monthLabel} with a mosaic of ${look.mosaicArtistCount} artists; the ${variant.accentLabel} accent and background come from ${variant.artist}’s ${variant.album}.`,
   })),
 }));
 

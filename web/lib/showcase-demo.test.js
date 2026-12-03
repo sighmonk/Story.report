@@ -13,33 +13,41 @@ function assetFile(url) {
 }
 
 describe('showcase demo manifest', () => {
-  it('describes three looks with three accent variants each', () => {
+  it('describes three real months with three album variants each', () => {
     assert.equal(DEMO_LOOKS.length, 3);
+    const months = new Set();
     for (const look of DEMO_LOOKS) {
       assert.equal(look.variants.length, 3);
-      assert.match(look.background, /^#[0-9a-f]{6}$/i);
-      assert.ok(look.mosaicArtistCount === 5 || look.mosaicArtistCount === 8);
-      const months = new Set();
+      assert.match(look.monthLabel, /^\w+ \d{4}$/);
+      assert.equal(look.title, look.monthLabel);
+      assert.ok(Number.isInteger(look.month?.year) && Number.isInteger(look.month?.month));
+      months.add(`${look.month.year}-${look.month.month}`);
+      assert.ok(look.mosaicArtistCount >= 2 && look.mosaicArtistCount <= 10);
       for (const variant of look.variants) {
+        assert.match(variant.background, /^#[0-9a-f]{6}$/i);
         assert.match(variant.accent, /^#[0-9a-f]{6}$/i);
         assert.ok(variant.album);
+        assert.ok(variant.artist);
         assert.ok(variant.alt.includes(variant.album));
+        assert.ok(variant.alt.includes(variant.artist));
         assert.ok(variant.alt.includes(variant.accentLabel));
-        months.add(look.monthLabel);
       }
-      assert.equal(months.size, 1);
     }
+    assert.equal(months.size, 3, 'every look must be a different month');
     assert.equal(DEMO_ASSET_COUNT, 18);
   });
 
-  it('uses unique ids and asset paths', () => {
+  it('uses unique ids, albums and asset paths', () => {
     const looks = new Set();
     const images = new Set();
     const swatches = new Set();
     for (const look of DEMO_LOOKS) {
       assert.ok(!looks.has(look.id));
       looks.add(look.id);
+      const albums = new Set();
       for (const variant of look.variants) {
+        assert.ok(!albums.has(variant.album), `${variant.album} repeats inside ${look.id}`);
+        albums.add(variant.album);
         assert.ok(!images.has(variant.image));
         assert.ok(!swatches.has(variant.swatch));
         images.add(variant.image);
