@@ -334,8 +334,13 @@ The deck string itself is built by `lib/wrapped-template.js` (`buildWrappedTypst
 a pure module that takes fonts, colours, the listening-time unit and a tag-cloud
 callback. `WRAPPED_SLIDE_COUNT` is the length of its slide list, so the compiler
 check and the web UI labels share one source of truth. `npm run wrapped:fixture`
-renders a synthetic year through the same module and fails when any slide spills
-onto a second page. The monthly body lives in `lib/monthly-template.js`
+renders a synthetic year with long artist, album and track names plus a 30-tag
+cloud through the same module and fails when any slide spills onto a second page.
+Every long free-form label on a slide goes through `truncateDeckLabel` (at most
+two lines at the slide's type size), the year-in-numbers highlight rows stack the
+name above its meta, and the monthly-style slide draws its tag cloud at a fixed
+height and its mosaic as fixed square cells, so a long name or a portrait
+artwork cannot grow a page. The monthly body lives in `lib/monthly-template.js`
 (`buildMonthlyStoryBody`, `generateArtistMosaic`) and is called by both
 `index.js` and the deck, so the monthly layout cannot drift between the two.
 

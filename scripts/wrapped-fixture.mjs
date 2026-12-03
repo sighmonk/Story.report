@@ -23,18 +23,18 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const YEAR = 2025;
 
 const ARTISTS = [
-  ['Boards of Canada', 'Music Has the Right to Children', ['Roygbiv', 'Olson', 'Turquoise Hexagon Sun']],
+  ['The Brian Jonestown Massacre', 'Their Satanic Majesties Second Request', ['Anemone', 'Straight Up and Down', 'Vacuum Boots']],
+  ['Godspeed You! Black Emperor', 'Lift Your Skinny Fists Like Antennas to Heaven', ['Storm', 'Static', 'Sleep']],
+  ['The Revolutionary Army of the Infant Jesus', 'The Sea of Tranquility', ['Bright Shadows', 'Lament', 'Procession']],
+  ['Explosions in the Sky', 'The Earth Is Not a Cold Dead Place', ['The Only Moment We Were Alone', 'First Breath After Coma', 'Your Hand in Mine']],
   ['Autechre', 'Amber', ['Foil', 'Montreal', 'Nine']],
   ['Aphex Twin', 'Selected Ambient Works 85-92', ['Xtal', 'Tha', 'Ageispolis']],
   ['Björk', 'Homogenic', ['Jóga', 'Bachelorette', 'Hunter']],
   ['Massive Attack', 'Mezzanine', ['Teardrop', 'Angel', 'Inertia Creeps']],
   ['Portishead', 'Dummy', ['Roads', 'Sour Times', 'Glory Box']],
   ['Burial', 'Untrue', ['Archangel', 'Near Dark', 'Etched Headplate']],
-  ['Four Tet', 'There Is Love in You', ['Angel Echoes', 'Love Cry', 'Sing']],
   ['A Tribe Called Quest', 'The Low End Theory', ['Excursions', 'Check the Rhime', 'Verses from the Abstract']],
   ['Jamiroquai', 'Travelling Without Moving', ['Virtual Insanity', 'Cosmic Girl', 'Alright']],
-  ['Sade', 'Love Deluxe', ['No Ordinary Love', 'Kiss of Life', 'Cherish the Day']],
-  ['Nujabes', 'Modal Soul', ['Feather', 'Luv(sic) Part 3', 'Ordinary Joe']],
 ];
 
 function fixtureListens() {
@@ -91,17 +91,35 @@ function main() {
   });
   const topTags = [
     { name: 'IDM', count: 40 },
-    { name: 'ambient', count: 32 },
-    { name: 'electronic', count: 24 },
-    { name: 'trip-hop', count: 18 },
-    { name: 'downtempo', count: 15 },
-    { name: 'experimental', count: 12 },
-    { name: 'house', count: 10 },
-    { name: 'jazz', count: 8 },
-    { name: 'soul', count: 7 },
-    { name: 'hip hop', count: 6 },
-    { name: 'alternative rock', count: 5 },
-    { name: 'synth-pop', count: 4 },
+    { name: 'ambient', count: 36 },
+    { name: 'electronic', count: 32 },
+    { name: 'trip-hop', count: 28 },
+    { name: 'downtempo', count: 24 },
+    { name: 'experimental', count: 22 },
+    { name: 'post-rock', count: 20 },
+    { name: 'shoegaze', count: 18 },
+    { name: 'alternative rock', count: 16 },
+    { name: 'art rock', count: 15 },
+    { name: 'psychedelic rock', count: 14 },
+    { name: 'indie rock', count: 13 },
+    { name: 'house', count: 12 },
+    { name: 'jazz', count: 11 },
+    { name: 'soul', count: 10 },
+    { name: 'hip hop', count: 9 },
+    { name: 'funk', count: 8 },
+    { name: 'krautrock', count: 7 },
+    { name: 'progressive rock', count: 6 },
+    { name: 'space rock', count: 6 },
+    { name: 'dream pop', count: 5 },
+    { name: 'slowcore', count: 5 },
+    { name: 'post-punk', count: 4 },
+    { name: 'acid jazz', count: 4 },
+    { name: 'neo soul', count: 3 },
+    { name: 'big beat', count: 3 },
+    { name: 'breakbeat', count: 2 },
+    { name: 'techno', count: 2 },
+    { name: 'drum and bass', count: 1 },
+    { name: 'jazz fusion', count: 1 },
   ];
   const summary = buildWrapped({ year: YEAR, listens, aggregate, topTags });
 
@@ -111,9 +129,24 @@ function main() {
       userInfo: { username: 'fixture listener' },
       discovery: {
         suggestions: [
-          { kind: 'artist', name: 'Nirvana', reason: 'Similar to Autechre' },
-          { kind: 'album', name: 'Bleach', artist: 'Nirvana', year: 1989, reason: 'From Nirvana' },
-          { kind: 'track', name: 'Lithium', artist: 'Nirvana', reason: 'Recommended for you' },
+          {
+            kind: 'artist',
+            name: 'The Very Long Named Band From Outer Space',
+            reason: 'Similar to The Brian Jonestown Massacre',
+          },
+          {
+            kind: 'album',
+            name: 'Lift Your Skinny Fists Like Antennas to Heaven',
+            artist: 'Godspeed You! Black Emperor',
+            year: 2000,
+            reason: 'From Godspeed You! Black Emperor',
+          },
+          {
+            kind: 'track',
+            name: 'The Only Moment We Were Alone',
+            artist: 'Explosions in the Sky',
+            reason: 'Recommended because you played Explosions in the Sky all year',
+          },
         ],
       },
     },

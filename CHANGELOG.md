@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **The yearly wrapped deck no longer renders extra pages for long names.**
+  Artist, album and track labels are ellipsized to at most two lines on every
+  slide (`truncateDeckLabel`), the year-in-numbers highlight rows stack the name
+  above its meta instead of squeezing both into one row, the monthly-style slide
+  gets a fixed-height tag cloud and fixed square mosaic cells, and the album
+  grid uses smaller covers with tighter captions. A year full of long titles can
+  no longer push a slide onto a second page. `npm run wrapped:fixture` now uses
+  long names and a 30-tag cloud so the page-count check guards that fit.
+
 ### Added
 
 - **A fuller yearly wrapped deck, with a gallery preview.** The deck grows to
