@@ -30,6 +30,7 @@ const look = {
   displayName: 'Maja',
   mosaicArtistCount: 5,
   wordCloudTagCount: 30,
+  wordCloudIncludeTags: true,
   enableMosaic: true,
   enableStatistics: false,
   enableTopItems: true,
@@ -88,6 +89,13 @@ describe('validateLayoutConfig', () => {
     assert.equal(keep(0).wordCloudTagCount, undefined);
     assert.equal(keep(31).wordCloudTagCount, undefined);
     assert.equal(keep(12.5).wordCloudTagCount, undefined);
+  });
+
+  it('keeps the include-tags switch as a boolean', () => {
+    const keep = (value) => validateLayoutConfig({ font: 'Inter', wordCloudIncludeTags: value });
+    assert.equal(keep(true).wordCloudIncludeTags, true);
+    assert.equal(keep(false).wordCloudIncludeTags, false);
+    assert.equal(keep('yes').wordCloudIncludeTags, undefined);
   });
 
   it('falls back to the default month for a reversed range', () => {

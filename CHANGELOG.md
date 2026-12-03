@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **An "also include tags" switch for the tag cloud.** ListenBrainz keeps
+  `/stats`, the genre bars and the wrapped deck on the official genre vocabulary,
+  but the adapters now also expose `getTagPool()` and the monthly cloud can widen
+  to the non-genre MusicBrainz tags (`topTagsExtra` in `report.json`,
+  `REPORT_WORDCLOUD_INCLUDE_TAGS`, and an **Also include tags** checkbox with an
+  "Off: genres only" hint). Last.fm uses its artist tags as the pool.
 - **primaviz charts in the yearly wrapped deck and matching `/stats`
   visualizations.** The months slide is now a primaviz `bar-chart`, the genres
   slide a `horizontal-bar-chart` plus the tag cloud, and the listening-clock
@@ -372,6 +378,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tag cloud fills the row and fades like the first version.** The fixed
+  160pt block kept the spiral in a narrow band, and the single `color:` painted
+  every word the same accent. The monthly story now draws the cloud with
+  `height: auto` and the old negative gap under **Top tags**, so it takes the
+  rest of the row, and passes `color: auto` with the accent → background palette
+  from `buildCloudPalette()`, so rare tags recede again. The wrapped genres slide
+  keeps its fixed 160pt.
 - **The tag cloud spans the full content width again.** The spiral was drawn
   with a 14–40pt range inside the fixed 160pt block, which bunched the words
   into an oval in the middle of the page. `generateTagCloud()` restores the

@@ -71,7 +71,7 @@ async function POSTHandler(request) {
   const user = account.body.username;
   const key = account.body.apiKey;
   const { font, fontSecondary, bg, accent, from, to, footer, mosaicArtistCount, wordCloudTagCount, textColorMode, displayName } = report.body;
-  const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, timeUnits } = body;
+  const { forceFetch, enableMosaic, enableStatistics, enableTopItems, enableWordCloud, includeTags, timeUnits } = body;
   const {
     enableBusiestDay,
     enableRhythm,
@@ -133,6 +133,7 @@ async function POSTHandler(request) {
   if (to) env.REPORT_DATE_TO = to;
   if (mosaicArtistCount) env.REPORT_MOSAIC_ARTIST_COUNT = String(mosaicArtistCount);
   if (wordCloudTagCount) env.REPORT_WORDCLOUD_TAG_COUNT = String(wordCloudTagCount);
+  if (includeTags !== undefined) env.REPORT_WORDCLOUD_INCLUDE_TAGS = String(includeTags);
   if (enableMosaic !== undefined) env.REPORT_ENABLE_MOSAIC = String(enableMosaic);
   if (enableStatistics !== undefined) env.REPORT_ENABLE_STATISTICS = String(enableStatistics);
   if (enableTopItems !== undefined) env.REPORT_ENABLE_TOP_ITEMS = String(enableTopItems);

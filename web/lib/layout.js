@@ -83,6 +83,7 @@ export function validateLayoutConfig(raw) {
     'enableStatistics',
     'enableTopItems',
     'enableWordCloud',
+    'wordCloudIncludeTags',
     'enableBusiestDay',
     'enableRhythm',
     'enableWeekday',

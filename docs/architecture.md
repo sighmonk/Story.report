@@ -24,6 +24,7 @@ getArtistArtwork({ name, artistMbid }) -> string[]
 getAlbumArtwork({ artist, name })      -> string[]
 getTrackArtwork({ artist, name })      -> string[]
 getTopTags(artists)                    -> [{ name, count }]
+getTagPool(artists)                    -> { genres: [{ name, count }], tags: [{ name, count }] }
 ```
 
 A `Listen` (`lib/listens.js`) carries the timestamp, display names plus stable
@@ -144,16 +145,24 @@ artist and album treemaps, a previous-vs-current dumbbell, a 10×10 active-days
 waffle and per-row spark bars sit alongside the existing heatmaps and bar
 charts.
 
-The monthly and wrapped reports draw their tag cloud with primaviz 0.12.1's
-`word-cloud` (`@preview/primaviz`): a spiral placement where the heaviest tags
-are largest and in the accent colour, lighter ones fading toward the background,
-and the whole cloud shrinks until every requested tag fits. The 24–72pt type
-range stretches the spiral across the full content width instead of bunching the
-words into an oval around the middle. The block is pinned
-to a fixed height and wrapped in a Typst `block(height: …, clip: true)`, so the
-chart can never grow past the space the page has left: without that wrapper a
-report with more than about ten tags pushed the cloud onto a second page, which
-`--pages 1` then dropped (an empty cloud). `/stats` lists the same ranking as
+The monthly report draws its tag cloud with primaviz 0.12.1's `word-cloud`
+(`@preview/primaviz`): a spiral placement where the heaviest tags are largest and
+in the accent colour, the rarest blended 70% toward the page background by
+`buildCloudPalette()`, and the whole cloud shrinks until every requested tag
+fits. With `height: auto` and the negative gap under the **Top tags** label the
+cloud takes the rest of the row; the 24–72pt range stretches the spiral across
+the full content width. The wrapped genres slide passes a fixed 160pt instead,
+so it cannot grow past its slide. The cloud is wrapped in a Typst
+`block(…, clip: true)`: without that wrapper a report with more than about ten
+tags pushed the cloud onto a second page, which `--pages 1` then dropped (an
+empty cloud).
+
+The cloud reads the genre ranking by default. `getTagPool()` on the adapters
+returns the non-genre tags too (MusicBrainz user tags for ListenBrainz; Last.fm
+has no genre vocabulary, so its artist tags are the pool), stored as
+`topTagsExtra` in `report.json`. The sidebar's **Also include tags** switch
+merges them with `mergeCloudTags()`; `/stats`, the wrapped deck and the genre
+bars keep reading `topTags` (genres only). `/stats` lists that ranking as
 explicit rows — rank, tag, a weight bar and the count — because the HTML cloud
 was harder to read than a plain ordered list and the report already carries the
 visual version.
