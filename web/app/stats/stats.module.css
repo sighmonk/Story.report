@@ -163,6 +163,47 @@
   min-width: 0;
 }
 
+/* Collapsible analytics card: the caption doubles as the native <summary>. */
+details.card > summary {
+  margin-bottom: 0;
+  list-style: none;
+}
+
+details.card[open] > summary {
+  margin-bottom: 12px;
+}
+
+details.card > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.card > summary:focus-visible {
+  outline: 2px solid var(--sand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* CSS-only chevron, so the disclosure needs no icon asset. */
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+details.card[open] > summary .chevron {
+  transform: rotate(225deg);
+}
+
 /* Plays per day: one column per week with Monday at the top, so a year grows
    sideways. `--heatmap-weeks` is set per render and caps the cell size. */
 .heatmap {

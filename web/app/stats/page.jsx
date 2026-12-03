@@ -86,6 +86,26 @@ function CardCaption({ title, note, children }) {
   );
 }
 
+// Analytics cards start open and carry the caption as their native summary, so
+// collapsing one needs no client JavaScript.
+function CollapsibleCard({ title, note, className = '', actions, children }) {
+  return (
+    <details className={`${styles.card}${className ? ` ${className}` : ''}`} open>
+      <summary className={styles.figureCaption}>
+        <span className={styles.figureHeading}>
+          <h2 className={styles.cardTitle}>{title}</h2>
+          {note ? <span className={styles.cardNote}>{note}</span> : null}
+        </span>
+        <span className={styles.cardActions}>
+          {actions}
+          <span className={styles.chevron} aria-hidden="true" />
+        </span>
+      </summary>
+      {children}
+    </details>
+  );
+}
+
 function BarChart({ rows, detail = false }) {
   const peak = rows.reduce((max, row) => Math.max(max, row.count), 0);
 
@@ -926,13 +946,10 @@ function ComparisonDumbbell({ comparison }) {
   );
 }
 
-function TopTable({ id, title, rows, emptyNote, kind }) {
+function TopTable({ title, rows, emptyNote, kind }) {
   const peak = rows.reduce((max, row) => Math.max(max, row.playcount), 0);
   return (
-    <section className={styles.card} aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className={styles.cardTitle}>
-        {title}
-      </h2>
+    <CollapsibleCard title={title}>
       {rows.length === 0 ? (
         <p className={styles.cardNote}>{emptyNote || 'No plays in this range.'}</p>
       ) : (
@@ -1014,7 +1031,7 @@ function TopTable({ id, title, rows, emptyNote, kind }) {
           </tbody>
         </table>
       )}
-    </section>
+    </CollapsibleCard>
   );
 }
 
@@ -1696,8 +1713,11 @@ function StatisticsBody({
       )}
 
       <div className={styles.charts}>
-        <figure className={`${styles.card} ${styles.heatmapCard}`}>
-          <CardCaption title="Plays per day" note={heatmapNote}>
+        <CollapsibleCard
+          title="Plays per day"
+          note={heatmapNote}
+          className={styles.heatmapCard}
+          actions={
             <ChartZoom
               title="Plays per day"
               note={heatmapNote}
@@ -1711,12 +1731,16 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <HeatmapBody perDay={stats.perDay} label={heatmapLabel} />
-        </figure>
+        </CollapsibleCard>
 
-        <figure className={`${styles.card} ${styles.cumulativeCard}`}>
-          <CardCaption title="Cumulative plays" note="running total across the range">
+        <CollapsibleCard
+          title="Cumulative plays"
+          note="running total across the range"
+          className={styles.cumulativeCard}
+          actions={
             <ChartZoom
               title="Cumulative plays"
               note="running total across the range"
@@ -1726,12 +1750,15 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <CumulativeChart points={stats.cumulative} />
-        </figure>
+        </CollapsibleCard>
 
-        <figure className={styles.card}>
-          <CardCaption title="Hour of day" note="when the plays started, local time">
+        <CollapsibleCard
+          title="Hour of day"
+          note="when the plays started, local time"
+          actions={
             <ChartZoom
               title="Hour of day"
               note="when the plays started, local time"
@@ -1741,12 +1768,15 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <BarChart rows={hourRows} />
-        </figure>
+        </CollapsibleCard>
 
-        <figure className={styles.card}>
-          <CardCaption title="Day of week" note="Monday first, local time">
+        <CollapsibleCard
+          title="Day of week"
+          note="Monday first, local time"
+          actions={
             <ChartZoom
               title="Day of week"
               note="Monday first, local time"
@@ -1756,13 +1786,16 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <BarChart rows={weekdayRows} />
-        </figure>
+        </CollapsibleCard>
 
         {hasMatrix ? (
-          <figure className={styles.card}>
-            <CardCaption title="Hour by weekday" note={matrixNote}>
+          <CollapsibleCard
+            title="Hour by weekday"
+            note={matrixNote}
+            actions={
               <ChartZoom
                 title="Hour by weekday"
                 note={matrixNote}
@@ -1774,16 +1807,19 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <div className={styles.matrixWrap} role="img" aria-label={matrixLabel}>
               <HourWeekdayBody matrix={stats.hourWeekday} />
             </div>
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {stats.tagBars?.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Artist genres" note={tagNote}>
+          <CollapsibleCard
+            title="Artist genres"
+            note={tagNote}
+            actions={
               <ChartZoom
                 title="Artist genres"
                 note={tagNote}
@@ -1793,14 +1829,17 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={stats.tagBars} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {albumTags.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Album genres" note={albumNote}>
+          <CollapsibleCard
+            title="Album genres"
+            note={albumNote}
+            actions={
               <ChartZoom
                 title="Album genres"
                 note={albumNote}
@@ -1810,14 +1849,17 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={albumTags} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {trackTags.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Track tags" note={trackNote}>
+          <CollapsibleCard
+            title="Track tags"
+            note={trackNote}
+            actions={
               <ChartZoom
                 title="Track tags"
                 note={trackNote}
@@ -1827,14 +1869,18 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={trackTags} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {stats.topArtists?.length ? (
-          <figure className={`${styles.card} ${styles.treemapCard}`}>
-            <CardCaption title="Artist share" note={artistShareNote}>
+          <CollapsibleCard
+            title="Artist share"
+            note={artistShareNote}
+            className={styles.treemapCard}
+            actions={
               <ChartZoom
                 title="Artist share"
                 note={artistShareNote}
@@ -1851,19 +1897,23 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <TreemapBody
               rows={stats.topArtists}
               title="Artist share"
               total={totals.scrobbles}
               otherLabel="Other artists"
             />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {stats.topAlbums?.length ? (
-          <figure className={`${styles.card} ${styles.treemapCard}`}>
-            <CardCaption title="Album share" note={albumShareNote}>
+          <CollapsibleCard
+            title="Album share"
+            note={albumShareNote}
+            className={styles.treemapCard}
+            actions={
               <ChartZoom
                 title="Album share"
                 note={albumShareNote}
@@ -1880,20 +1930,24 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <TreemapBody
               rows={stats.topAlbums}
               title="Album share"
               total={totals.scrobbles}
               otherLabel="Other albums"
             />
-          </figure>
+          </CollapsibleCard>
         ) : null}
       </div>
 
-      <figure className={`${styles.card} ${styles.cloudCard}`}>
-        <CardCaption title="Genres and tags" note={tagNote}>
-          {stats.tags.length > 0 ? (
+      <CollapsibleCard
+        title="Genres and tags"
+        note={tagNote}
+        className={styles.cloudCard}
+        actions={
+          stats.tags.length > 0 ? (
             <ChartZoom
               title="Genres and tags"
               note={tagNote}
@@ -1903,30 +1957,28 @@ function StatisticsBody({
                 </div>
               }
             />
-          ) : null}
-        </CardCaption>
+          ) : null
+        }
+      >
         {stats.tags.length === 0 ? (
           <p className={styles.cardNote}>No tags were available for this range.</p>
         ) : (
           <ol className={styles.tagRank}>{tagRows}</ol>
         )}
-      </figure>
+      </CollapsibleCard>
 
       <div className={styles.tables}>
         <TopTable
-          id="top-artists"
           title={isYear ? 'Top artists of the year' : 'Top artists'}
           rows={stats.topArtists}
           kind="artist"
         />
         <TopTable
-          id="top-albums"
           title={isYear ? 'Top albums of the year' : 'Top albums'}
           rows={stats.topAlbums}
           kind="album"
         />
         <TopTable
-          id="top-tracks"
           title={isYear ? 'Top tracks of the year' : 'Top tracks'}
           rows={stats.topTracks}
           kind="track"
