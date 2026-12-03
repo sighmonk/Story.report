@@ -158,15 +158,16 @@ past its slide. The cloud is wrapped in a Typst
 tags pushed the cloud onto a second page, which `--pages 1` then dropped (an
 empty cloud).
 
-The cloud reads the genre ranking by default. `getTagPool()` on the adapters
-returns the non-genre tags too (MusicBrainz user tags for ListenBrainz; Last.fm
-has no genre vocabulary, so its artist tags are the pool), stored as
-`topTagsExtra` in `report.json`. The sidebar's **Also include tags** switch
-merges them with `mergeCloudTags()`; `/stats`, the wrapped deck and the genre
-bars keep reading `topTags` (genres only). `/stats` lists that ranking as
-explicit rows — rank, tag, a weight bar and the count — because the HTML cloud
-was harder to read than a plain ordered list and the report already carries the
-visual version.
+The cloud reads the genre ranking plus the non-genre tags by default.
+`getTagPool()` on the adapters returns both (MusicBrainz user tags for
+ListenBrainz; Last.fm has no genre vocabulary, so its artist tags are the pool),
+stored as `topTagsExtra` in `report.json`. The sidebar's **Also include tags**
+switch (checked by default) merges them with `mergeCloudTags()`; unticking it or
+setting `REPORT_WORDCLOUD_INCLUDE_TAGS=false` keeps genres only. `/stats`, the
+wrapped deck and the genre bars keep reading `topTags` (genres only). `/stats`
+lists that ranking as explicit rows — rank, tag, a weight bar and the count —
+because the HTML cloud was harder to read than a plain ordered list and the
+report already carries the visual version.
 
 **Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`

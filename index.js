@@ -71,8 +71,9 @@ const REPORT_OVERRIDES = {
   mosaicArtistCount: parseInt(process.env.REPORT_MOSAIC_ARTIST_COUNT || '8', 10),
   // How many words the tag cloud draws (1…30, default 30).
   wordCloudTagCount: normalizeWordCloudTagCount(process.env.REPORT_WORDCLOUD_TAG_COUNT),
-  // Widen the cloud from genres to genres + the provider's non-genre tags.
-  includeTags: process.env.REPORT_WORDCLOUD_INCLUDE_TAGS === 'true',
+  // Include the provider's non-genre tags by default; set it to `false` for
+  // genres only.
+  includeTags: process.env.REPORT_WORDCLOUD_INCLUDE_TAGS !== 'false',
   enableMosaic: process.env.REPORT_ENABLE_MOSAIC !== 'false',
   enableStatistics: process.env.REPORT_ENABLE_STATISTICS !== 'false',
   enableTopItems: process.env.REPORT_ENABLE_TOP_ITEMS !== 'false',
@@ -273,7 +274,8 @@ async function downloadImage(urls, baseFilename) {
  * passes no height); the wrapped genres slide passes a fixed 160pt so it cannot
  * grow past its slide. `color: auto` plus `buildCloudPalette()` brings back the
  * first version's fade: the heaviest tags in the full accent, the rarest at a
- * darker shade of the same hue. A single `color:` would paint every word the same.
+ * darker, slightly desaturated shade of the same hue. A single `color:` would
+ * paint every word the same.
  *
  * The 24–72pt range keeps the spiral stretched across the full content width;
  * primaviz shrinks the words proportionally until they fit, down to `min-size`,

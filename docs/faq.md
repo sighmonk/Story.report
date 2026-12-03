@@ -216,10 +216,9 @@ more words so every tag still fits), in shades of your accent colour: the full
 accent for the bigger genres, a darker (or, on light backgrounds, lighter) shade
 of the same hue for the smaller ones.
 
-ListenBrainz reports genres only by default. Tick **Also include tags** in the
-sidebar to widen the cloud to the artist's non-genre MusicBrainz tags as well
-(off: genres only). Last.fm has no separate genre vocabulary, so its artist tags
-are used as the pool.
+ListenBrainz includes the artist's non-genre MusicBrainz tags by default. Untick
+**Also include tags** in the sidebar to keep the cloud to genres only. Last.fm
+has no separate genre vocabulary, so its artist tags are used as the pool.
 
 ### Why does the report not say the listening time is estimated?
 Some providers (and some imported histories) carry no track duration, so the
