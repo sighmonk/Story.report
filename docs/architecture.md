@@ -141,7 +141,9 @@ the header links to the listener's public ListenBrainz or Last.fm profile. Links
 are resolved while rendering, so a cached stats entry gets them without being
 invalidated. The charts are hand-rolled CSS/SVG — no chart library — and every
 figure has an accessible name plus the values as text. A top-5 donut, squarified
-artist and album treemaps, a previous-vs-current dumbbell, a 10×10 active-days
+artist and album treemaps whose tiles carry the row's artwork under a dark scrim
+(light labels, colour tiles only when an artist or album has no image), a
+previous-vs-current dumbbell, a 10×10 active-days
 waffle and per-row spark bars sit alongside the existing heatmaps and bar
 charts.
 

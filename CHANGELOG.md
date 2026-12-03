@@ -25,7 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   slide a `horizontal-bar-chart` plus the tag cloud, and the listening-clock
   slide a weekday × hour `heatmap` and a `calendar-heatmap` of the year (all
   pinned to `@preview/primaviz:0.12.1` and themed from the report colours).
-  `/stats` adds a top-5 artist donut, squarified artist and album treemaps, a
+  `/stats` adds a top-5 artist donut, squarified artist and album treemaps whose
+  tiles show the artist or album artwork under a scrim with light labels (and
+  keep the colour tile when no artwork exists), a
   previous-vs-current dumbbell, a 10×10 active-days waffle and spark bars in the
   top tables. The new wrapped summary field `hourWeekday` and the deck version
   bump make old wrapped caches refetch once.
