@@ -79,8 +79,7 @@ export default function Home() {
             />
           </a>
           <nav className="nav-links" aria-label="Sections">
-            <a href="#features">Features</a>
-            <a href="#how">How it works</a>
+            <a href={STATS_URL}>Statistics</a>
             <a href={WRAPPED_URL}>Yearly wrapped</a>
             <a href="https://github.com/sighmonk/Story.report/tree/main/docs">Docs</a>
             <a href="https://github.com/sighmonk/Story.report">GitHub</a>
