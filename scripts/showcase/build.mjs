@@ -27,6 +27,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { albumArtwork, artistArtwork, slug, trackArtwork } from './artwork.mjs';
+import { DEMO_LOOKS } from '../../web/lib/showcase-demo.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..', '..');
@@ -94,23 +95,33 @@ const TAGS = [
 
 const MONTH = { year: 2026, month: 11 }; // November 2026, local time
 const TOTAL_LISTENS = 1580;
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function key(name) {
   return name.toLowerCase().replace(/\s+/g, ' ');
 }
 
-function buildListens() {
-  const listens = [];
-  const daysInMonth = new Date(MONTH.year, MONTH.month, 0).getDate();
+function monthRangeFor({ year, month }) {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  return {
+    from: Math.floor(new Date(year, month - 1, 1, 0, 0, 0).getTime() / 1000),
+    to: Math.floor(new Date(year, month, 0, 23, 59, 59).getTime() / 1000),
+    label: `01 ${MONTH_NAMES[month - 1]} ${year} - ${String(daysInMonth).padStart(2, '0')} ${MONTH_NAMES[month - 1]} ${year}`,
+  };
+}
 
-  for (let index = 0; index < TOTAL_LISTENS; index += 1) {
-    const artistIndex = index % ARTISTS.length;
-    const day = 1 + Math.floor((index * daysInMonth) / TOTAL_LISTENS);
+function buildListens({ month = MONTH, totalListens = TOTAL_LISTENS, rotation = 0 } = {}) {
+  const listens = [];
+  const daysInMonth = new Date(month.year, month.month, 0).getDate();
+
+  for (let index = 0; index < totalListens; index += 1) {
+    const artistIndex = (index + rotation) % ARTISTS.length;
+    const day = 1 + Math.floor((index * daysInMonth) / totalListens);
     const hour = 7 + ((index * 7) % 17);
     const minute = (index * 13) % 60;
     const listenedAt = new Date(
-      MONTH.year,
-      MONTH.month - 1,
+      month.year,
+      month.month - 1,
       Math.min(day, daysInMonth),
       hour,
       minute
@@ -133,49 +144,49 @@ function buildListens() {
   return listens;
 }
 
-function buildReport(artwork) {
-  const listens = buildListens();
-  const perArtist = ARTISTS.map((name, index) => ({
+function buildReport(artwork, { month = MONTH, rotation = 0, totalListens = TOTAL_LISTENS } = {}) {
+  const listens = buildListens({ month, rotation, totalListens });
+  // Rotating the artist list gives each demo look a different top album while
+  // keeping the same fictional catalogue and generated artwork.
+  const slots = ARTISTS.map((_, index) => (index + rotation) % ARTISTS.length);
+  const perArtist = slots.map((slot, index) => ({
     rank: index + 1,
-    key: key(name),
-    name,
+    key: key(ARTISTS[slot]),
+    name: ARTISTS[slot],
     playcount: 420 - index * 27,
     artistMbids: [],
-    imagePath: artwork.artists[name] || null,
+    imagePath: artwork.artists[ARTISTS[slot]] || null,
   }));
+  const topSlot = slots[0];
 
   return {
-    generatedAt: new Date(MONTH.year, MONTH.month, 1).toISOString(),
+    generatedAt: new Date(month.year, month.month, 1).toISOString(),
     source: 'listenbrainz',
-    monthRange: {
-      from: Math.floor(new Date(MONTH.year, MONTH.month - 1, 1, 0, 0, 0).getTime() / 1000),
-      to: Math.floor(new Date(MONTH.year, MONTH.month, 0, 23, 59, 59).getTime() / 1000),
-      label: '01 Nov 2026 - 30 Nov 2026',
-    },
+    monthRange: monthRangeFor(month),
     userInfo: { username: ALIAS, totalListens: 48210 },
     listens,
     listeningData: {
-      monthlyScrobbles: TOTAL_LISTENS,
+      monthlyScrobbles: totalListens,
       uniqueTracks: 412,
       uniqueArtists: 96,
       uniqueAlbums: 138,
       topArtists: perArtist,
       topAlbum: {
         rank: 1,
-        key: `${key(ARTISTS[0])}|||${ALBUMS[0]}`,
-        name: ALBUMS[0],
-        artist: ARTISTS[0],
+        key: `${key(ARTISTS[topSlot])}|||${ALBUMS[topSlot]}`,
+        name: ALBUMS[topSlot],
+        artist: ARTISTS[topSlot],
         playcount: 310,
         albumMbid: null,
       },
       topTrack: {
         rank: 1,
-        key: `${key(ARTISTS[0])}|||${TRACKS[0]}`,
-        name: TRACKS[0],
-        artist: ARTISTS[0],
+        key: `${key(ARTISTS[topSlot])}|||${TRACKS[topSlot]}`,
+        name: TRACKS[topSlot],
+        artist: ARTISTS[topSlot],
         playcount: 64,
       },
-      topTrackAlbumName: ALBUMS[0],
+      topTrackAlbumName: ALBUMS[topSlot],
     },
     topTags: TAGS,
     topArtistsImages: perArtist.slice(0, 10).map((artist) => ({
@@ -184,9 +195,9 @@ function buildReport(artwork) {
       imagePath: artist.imagePath,
     })),
     images: {
-      artistImagePath: artwork.artists[ARTISTS[0]],
-      albumImagePath: artwork.albums[ALBUMS[0]],
-      trackImagePath: artwork.tracks[TRACKS[0]],
+      artistImagePath: artwork.artists[ARTISTS[topSlot]],
+      albumImagePath: artwork.albums[ALBUMS[topSlot]],
+      trackImagePath: artwork.tracks[TRACKS[topSlot]],
     },
   };
 }
@@ -323,6 +334,57 @@ function renderVariants() {
   }
 }
 
+/**
+ * The interactive landing demo: three looks from three synthetic months, each
+ * rendered once per accent variant (the top album that would drive the palette).
+ * Everything stays inside `.out/demo/<look>/<variant>/`; only the WebP files are
+ * committed.
+ */
+function renderDemo() {
+  const artwork = generateArtwork();
+
+  for (const look of DEMO_LOOKS) {
+    const lookDir = path.join(outDir, 'demo', look.id);
+    fs.rmSync(lookDir, { recursive: true, force: true });
+    fs.mkdirSync(lookDir, { recursive: true });
+
+    const report = buildReport(artwork, {
+      month: look.month,
+      rotation: look.rotation,
+      totalListens: look.totalListens,
+    });
+
+    for (const variant of look.variants) {
+      const dir = path.join(lookDir, variant.id);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(report, null, 2));
+      fs.cpSync(assetsDir, path.join(dir, 'assets'), { recursive: true });
+
+      const result = spawnSync(process.execPath, [path.join(root, 'index.js')], {
+        cwd: root,
+        stdio: 'inherit',
+        env: {
+          ...process.env,
+          REPORT_OUTPUT_DIR: dir,
+          REPORT_SOURCE: 'listenbrainz',
+          REPORT_DISPLAY_NAME: ALIAS,
+          REPORT_FONT: look.font,
+          REPORT_FONT_SECONDARY: look.fontSecondary,
+          REPORT_BG: look.background,
+          REPORT_ACCENT: variant.accent,
+          REPORT_MOSAIC_ARTIST_COUNT: String(look.mosaicArtistCount),
+          REPORT_FOOTER_TEXT: 'Generated by Story.report',
+        },
+      });
+
+      if (result.status !== 0) {
+        console.error(`❌ index.js failed to render the ${look.id}/${variant.id} demo look.`);
+        process.exit(result.status || 1);
+      }
+    }
+  }
+}
+
 // Crop regions of the 1080x1920 report, chosen so each picture shows a real
 // block of the layout instead of a scaled-down whole page.
 const ASSETS = [
@@ -352,6 +414,43 @@ function writeAssets() {
   }
 }
 
+/** Scales each demo render to card size and crops an artwork swatch per accent. */
+function writeDemoAssets() {
+  fs.mkdirSync(publicDir, { recursive: true });
+  for (const look of DEMO_LOOKS) {
+    for (const [index, variant] of look.variants.entries()) {
+      const input = path.join(outDir, 'demo', look.id, variant.id, 'report.png');
+
+      const screenshot = path.join(publicDir, `demo-${look.id}-${variant.id}.webp`);
+      execFileSync(
+        'ffmpeg',
+        ['-y', '-loglevel', 'error', '-i', input, '-vf', 'scale=360:-1', '-quality', '78', screenshot],
+        { stdio: 'inherit' }
+      );
+
+      // Different mosaic tiles make the three swatches visually distinct; the
+      // crop is artwork, not a flat accent block.
+      const swatch = path.join(publicDir, `demo-${look.id}-${variant.id}-swatch.webp`);
+      // report.png is rendered at 2x (2160x3840); the mosaic starts near y=1000.
+      const swatchFilter = `crop=520:520:${160 + index * 500}:1000,scale=96:96`;
+      execFileSync(
+        'ffmpeg',
+        ['-y', '-loglevel', 'error', '-i', input, '-vf', swatchFilter, '-quality', '82', swatch],
+        { stdio: 'inherit' }
+      );
+
+      console.log(
+        `✅ ${path.relative(root, screenshot)} (${Math.round(fs.statSync(screenshot).size / 1024)} KB), ` +
+          `${path.relative(root, swatch)} (${Math.round(fs.statSync(swatch).size / 1024)} KB)`
+      );
+    }
+  }
+}
+
 render();
 renderVariants();
-if (withAssets) writeAssets();
+if (withAssets) {
+  renderDemo();
+  writeAssets();
+  writeDemoAssets();
+}

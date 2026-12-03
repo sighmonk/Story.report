@@ -1,13 +1,17 @@
 # Landing showcase assets
 
-These WebP files are **real renders of the real report template**, produced from a
-real month of listening (November 2026) with the username replaced by the neutral
-alias `mixtape.fm`. The artwork, the artists and the numbers are real; nobody's
-username is shipped here.
+The hero, crop and gallery files are **real renders of the real report template**,
+produced from a real month of listening (November 2026) with the username replaced
+by the neutral alias `mixtape.fm`. Nobody's username is shipped here.
 
-Only the `.webp` files are committed. The report that produced them — listens,
-downloaded artwork and `report.json` — lives in `scripts/showcase/.real/`, which
-is git-ignored.
+The `demo-*` files are a separate, fully **synthetic** fixture for the interactive
+artwork demo: three fictional months of the same fictional `mixtape.fm` listener,
+with generated abstract artwork (`scripts/showcase/artwork.mjs`). No real account,
+artist or artwork appears in them.
+
+Only the `.webp` files are committed. The reports that produced them — listens,
+downloaded artwork and `report.json` — live in `scripts/showcase/.real/` and
+`scripts/showcase/.out/`, both git-ignored.
 
 | File | Size | Used for |
 | --- | --- | --- |
@@ -18,8 +22,22 @@ is git-ignored.
 | `tag-cloud-crop.webp` | 720×194 | "Tag cloud" panel |
 | `variant-serif.webp` | 405×720 | Gallery: Playfair Display + Lora, amber accent |
 | `variant-mono.webp` | 405×720 | Gallery: JetBrains Mono, mint accent |
+| `demo-<look>-<accent>.webp` | 360×640 | Interactive demo: 3 looks × 3 accent variants |
+| `demo-<look>-<accent>-swatch.webp` | 96×96 | Interactive demo: artwork swatch for each accent |
 
-Total weight: ~320 KB, under the 400 KB mobile / 700 KB desktop budget.
+Total weight: ~320 KB for the hero/crops/gallery plus ~134 KB for the nine demo
+renders and nine swatches. The demo images are below the fold and `loading="lazy"`,
+so the initial page stays inside the 400 KB mobile / 700 KB desktop budget.
+
+## Interactive artwork demo
+
+`web/lib/showcase-demo.js` is the single source of truth for the three demo
+looks (month, mosaic size, fonts, background, three accents and album names).
+`scripts/showcase/build.mjs` imports it and renders exactly those combinations
+into `scripts/showcase/.out/demo/<look>/<variant>/`; `web/components/ArtworkDemo.jsx`
+reads the same manifest, so the page can never point at a missing file. Changing
+a swatch only cross-fades pre-rendered images — no canvas, no client-side
+rendering.
 
 ## Refreshing them from real data
 
@@ -47,7 +65,8 @@ Total weight: ~320 KB, under the 400 KB mobile / 700 KB desktop budget.
    `scripts/showcase/.out/`, rewrites `userInfo.username` to `mixtape.fm`, renders
    the default look plus the serif and mono variants with
    `REPORT_DISPLAY_NAME=mixtape.fm`, and crops/scales them with `ffmpeg` into this
-   directory. `typst` and `ffmpeg` must be on `PATH`.
+   directory. `--assets` also renders the nine synthetic demo looks from
+   `web/lib/showcase-demo.js`. `typst` and `ffmpeg` must be on `PATH`.
 
 3. Update the alt text in `web/app/page.jsx` if the numbers or the top items
    changed: the page describes the real scrobbles, listening time, artist and

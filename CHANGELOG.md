@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **An interactive artwork-colour demo on the landing page.** Three synthetic
+  `mixtape.fm` months (5- and 8-artist mosaics, different font pairings and
+  backgrounds) are each rendered in three accent variants by
+  `scripts/showcase/build.mjs`, using the shared manifest in
+  `web/lib/showcase-demo.js`. `web/components/ArtworkDemo.jsx` cross-fades the
+  pre-rendered WebP images when a swatch is chosen (instant under
+  `prefers-reduced-motion`), with keyboard-reachable `aria-pressed` swatches and
+  alt text naming the fictional artist, album and accent. The nine renders and
+  nine swatches add ~134 KB below the fold and stay lazy-loaded.
 - **A richer yearly wrapped deck.** `/wrapped` renders nine 1080×1920 slides
   instead of seven text-only ones: a cover collage of the top four artist
   portraits, top artists with portraits and their share of the year, a 4×3 grid
