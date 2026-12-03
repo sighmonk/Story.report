@@ -42,6 +42,14 @@ export default function SiteFooter({ compact = false }) {
         >
           Docs
         </a>
+        <a
+          href="https://github.com/sighmonk/Story.report/issues/new/choose"
+          target="_blank"
+          rel="noopener noreferrer"
+          style={linkStyle}
+        >
+          Report a bug
+        </a>
       </nav>
       {!compact && (
         <p style={{ margin: 0, lineHeight: 1.5 }}>

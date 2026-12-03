@@ -167,6 +167,9 @@ In the **Preview** panel use **Copy** to copy the PNG to the clipboard or **Down
 ### How do I export a custom date range?
 The report covers the previous full calendar month by default. Click a month tile to pick one month, turn on **Select months** to add or remove months with plain taps, Shift-click another tile to extend the range, or open **Advanced** for the `Date From` / `Date To` inputs. The tiles show which months already have a cached report for this browser.
 
+### How do I report a bug or suggest a feature?
+Use **Report a bug** in the footer — the landing page, the generator, the statistics page, the yearly wrapped deck and the legal pages all carry it. It opens the GitHub issue chooser, so a bug report starts from the bug template and a feature request from the feature one. Security problems belong in the private advisory link the chooser shows, not in a public issue.
+
 ## Customization
 
 ### Which modules can I disable?
