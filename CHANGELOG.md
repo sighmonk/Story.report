@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **A richer yearly wrapped deck with a year-in-numbers slide.** The deck now
+  opens with a standalone summary — plays, listening time, unique
+  artists/albums/tracks, an eight-artist mosaic, the top artist/album/track and
+  the year's tags — and its month slide draws listening time and different
+  artists per month next to the plays chart. Records add the busiest week. The
+  cover, records and closing type are larger. The template moved to
+  `lib/wrapped-template.js` (`buildWrappedTypst`, with `WRAPPED_SLIDE_COUNT`
+  taken from its slide list) and `npm run wrapped:fixture` renders a synthetic
+  year through it, failing when a slide spills. Ten slides; the deck version
+  bump refetches old caches once.
 - **An "also include tags" switch for the tag cloud.** ListenBrainz keeps
   `/stats`, the genre bars and the wrapped deck on the official genre vocabulary,
   but the adapters now also expose `getTagPool()` and the monthly cloud includes
