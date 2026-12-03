@@ -272,8 +272,8 @@ async function downloadImage(urls, baseFilename) {
  * With `height: 'auto'` the spiral takes the rest of the row (the monthly story
  * passes no height); the wrapped genres slide passes a fixed 160pt so it cannot
  * grow past its slide. `color: auto` plus `buildCloudPalette()` brings back the
- * first version's fade: the heaviest tags in the full accent, the rarest blended
- * toward the page background. A single `color:` would paint every word the same.
+ * first version's fade: the heaviest tags in the full accent, the rarest at a
+ * darker shade of the same hue. A single `color:` would paint every word the same.
  *
  * The 24–72pt range keeps the spiral stretched across the full content width;
  * primaviz shrinks the words proportionally until they fit, down to `min-size`,
@@ -320,6 +320,7 @@ function generateTagCloud(
     color: auto,
     theme: (
       background: rgb("${bgColor}"),
+      container-inset: 0pt,
       palette: (
         ${palette},
       ),
@@ -835,7 +836,7 @@ ${REPORT_OVERRIDES.enableWordCloud && !REPORT_OVERRIDES.enableGenreBars && cloud
   Top tags
 ]
 
-#v(-20pt)
+#v(-30pt)
 
 ${tagCloud}
 

@@ -382,9 +382,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   160pt block kept the spiral in a narrow band, and the single `color:` painted
   every word the same accent. The monthly story now draws the cloud with
   `height: auto` and the old negative gap under **Top tags**, so it takes the
-  rest of the row, and passes `color: auto` with the accent → background palette
-  from `buildCloudPalette()`, so rare tags recede again. The wrapped genres slide
-  keeps its fixed 160pt.
+  rest of the row, and passes `color: auto` with the accent-hue palette from
+  `buildCloudPalette()` (same hue and saturation, lightness falling to 28%), so
+  rare tags recede in the accent instead of turning grey. The wrapped genres
+  slide keeps its fixed 160pt.
 - **The tag cloud spans the full content width again.** The spiral was drawn
   with a 14–40pt range inside the fixed 160pt block, which bunched the words
   into an oval in the middle of the page. `generateTagCloud()` restores the

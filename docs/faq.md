@@ -212,8 +212,9 @@ In the web UI, open **Color Presets from Image** and click `Top Artist`, `Top Al
 Tags are displayed with primaviz' `word-cloud`: a spiral cloud that fills the
 rest of the page under the **Top tags** label. The most played word is drawn at
 up to **72pt**, the least played at **24pt** (both shrink further as you ask for
-more words so every tag still fits), in shades of your accent colour: brighter
-for the bigger genres, darker and dimmer for the smaller ones.
+more words so every tag still fits), in shades of your accent colour: the full
+accent for the bigger genres, a darker (or, on light backgrounds, lighter) shade
+of the same hue for the smaller ones.
 
 ListenBrainz reports genres only by default. Tick **Also include tags** in the
 sidebar to widen the cloud to the artist's non-genre MusicBrainz tags as well
