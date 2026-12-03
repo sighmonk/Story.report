@@ -379,6 +379,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The tag cloud keeps one accent hue at the legibility floor.** With a darker
+  artwork accent (the November top track: `#a67e73` on `#0a0908`) the OKLCH ramp
+  dipped below primaviz' 3:1 threshold, and `legible()` lifted the rare words
+  toward white, so the cloud showed two colours. `buildCloudPalette()` now clamps
+  every colour to 3.05:1 in the same hue and keeps a 0.03 chroma floor, so
+  `legible()` leaves the palette alone; `Text Color Mode` is unrelated.
 - **The tag cloud fills the row and fades like the first version.** The fixed
   160pt block kept the spiral in a narrow band, and the single `color:` painted
   every word the same accent. The monthly story now draws the cloud with
