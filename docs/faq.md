@@ -76,16 +76,26 @@ Yes. Click a **month tile** to report on that whole month, turn on **Select mont
 No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on listens inside that window.
 
 ### What is on each yearly wrapped slide?
-`/wrapped` renders ten 1080×1920 slides from one calendar year: a cover collage
-of the top four artist portraits; a **year in numbers** summary (plays,
+`/wrapped` renders eleven 1080×1920 slides from one calendar year: a cover
+collage of the top four artist portraits; a **year in numbers** summary (plays,
 listening time, unique artists/albums/tracks, an eight-artist mosaic, the top
 artist, album and track, and the year's top tags) that can be posted alone; top
-artists; top albums; top tracks; genres with the tag cloud; a month slide with
-the plays, listening time and different-artists series; the listening clock with
-a year heatmap; records (busiest day and week, longest streak, active days,
-top-5 share, plays per active day, listening time); and a closing card. The
-template lives in `lib/wrapped-template.js`, so `npm run wrapped:fixture` can
-render the whole deck from synthetic data without an account.
+artists; top albums; top tracks; a **discovery** slide with suggestions; genres
+with the tag cloud; a month slide with the plays, listening time and
+different-artists series; the listening clock with a year heatmap; records
+(busiest day and week, longest streak, active days, top-5 share, plays per
+active day, listening time); and a closing card. The template lives in
+`lib/wrapped-template.js`, so `npm run wrapped:fixture` can render the whole
+deck from synthetic data without an account.
+
+### Where do the suggestions come from?
+The **Beyond your rotation** card on `/stats` and the matching wrapped slide
+come from public ListenBrainz data — similar artists and collaborative-filtering
+recommendations — plus Deezer for the album slot. They are suggestions, not
+plays: an artist outside the range's top 20 that you barely played, an album or
+track you did not play at all. No ListenBrainz token is requested or stored, and
+a lookup that fails only drops its own slot. The Last.fm source has no
+discovery data, so the block is hidden there.
 
 ### Where do top tags come from?
 Top tags are assembled from the top artists in the selected month: MusicBrainz

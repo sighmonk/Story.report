@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Discovery suggestions on `/stats` and in the wrapped deck.** A
+  **Beyond your rotation** card suggests an artist you barely played, an album
+  and a track absent from the range, from public ListenBrainz similarity and
+  collaborative-filtering data plus Deezer releases (Last.fm hides the block).
+  The deck gains an eleventh slide with the same suggestions and an honest
+  "not plays" disclaimer. Every lookup is optional, token-free, disk-cached and
+  capped to one short attempt; a failing slot is dropped. Stats cache version 3
+  and deck version 5 refetch older entries once.
 - **A richer yearly wrapped deck with a year-in-numbers slide.** The deck now
   opens with a standalone summary — plays, listening time, unique
   artists/albums/tracks, an eight-artist mosaic, the top artist/album/track and

@@ -294,8 +294,8 @@ story to the yearly deck. It fetches one whole local year of listens, summarises
 them with `lib/wrapped.js` (monthly plays, listening time and different-artist
 series, per-day series, busiest/quietest month, busiest day and week, streak,
 weekday/hour peaks and strips, top-5 concentration, estimated listening time)
-plus the shared `lib/aggregate.js`, and renders ten 1080×1920 Typst pages from
-the same typography, colours and helpers as the monthly report:
+plus the shared `lib/aggregate.js`, and renders eleven 1080×1920 Typst pages
+from the same typography, colours and helpers as the monthly report:
 
 1. **Cover** — a 2×2 collage of the top four artist portraits, the year, plays
    and listening time.
@@ -305,16 +305,18 @@ the same typography, colours and helpers as the monthly report:
 3. **Top artists** — ten rows with portraits, play counts and share of the year.
 4. **Top albums** — a 4×3 grid of album covers with captions.
 5. **Top tracks** — twelve rows with the album cover as a thumbnail.
-6. **Genres** — a primaviz horizontal bar chart plus the monthly report's
+6. **Discovery** — up to three suggestions (artist, album, track) under a
+   "not plays from this year" disclaimer, or an honest empty state.
+7. **Genres** — a primaviz horizontal bar chart plus the monthly report's
    primaviz tag cloud.
-7. **Months** — a primaviz plays bar chart with value labels, and two smaller
+8. **Months** — a primaviz plays bar chart with value labels, and two smaller
    series underneath: listening time per month and different artists per month,
    with the busiest/quietest month.
-8. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
+9. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
    weekday × hour heatmap and a calendar heatmap of the whole year.
-9. **Records** — busiest day and week, longest streak, active days, top-5 share,
-   plays per active day, listening time and artist count.
-10. **Closing card** — a standalone summary with the top artist's portrait.
+10. **Records** — busiest day and week, longest streak, active days, top-5
+    share, plays per active day, listening time and artist count.
+11. **Closing card** — a standalone summary with the top artist's portrait.
 
 The deck string itself is built by `lib/wrapped-template.js` (`buildWrappedTypst`),
 a pure module that takes fonts, colours, the listening-time unit and a tag-cloud
@@ -348,6 +350,31 @@ The artefact directory is `generated/wrapped/<year>/` for the CLI and
 `generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck shares the
 per-browser run id (and the retention sweep and disk budget) with the monthly
 report.
+
+### Discovery suggestions
+
+`/stats` shows a **Beyond your rotation** card and the deck has a matching
+slide, both filled by `lib/discovery.js`. Up to three slots resolve
+independently, in this order:
+
+- **Artist** — a similar artist the listener barely played: outside the range's
+  top 20 (matched by name and MBID) and below `max(3, ceil(2% of the range's
+  plays))`, zero plays first, then the highest ListenBrainz similarity.
+- **Album** — a release by a top artist (or by the suggested artist) that does
+  not appear in the range, from Deezer's artist albums, skipping live, remix,
+  compilation and deluxe releases.
+- **Track** — a recording absent from the range (MBID first, then normalised
+  artist + title), from the user's collaborative-filtering recommendations with
+  ListenBrainz radio as the fallback.
+
+The adapter methods (`getSimilarArtists`, `getArtistAlbums`,
+`getRecommendedTracks`, `getRadioRecordings`, `getRecordingMetadata`) are
+optional, public and token-free. Every lookup is cached for 30 days in
+`REPORT_CACHE_DIR`, capped to five seed MBIDs and one short attempt, and a
+failing slot is dropped instead of failing the page or the render. A source
+without the methods — Last.fm — hides the whole block. The copy says the
+suggestions come from similarity and collaborative filtering, and they never
+feed the report's totals or mix all-time counts into the range metrics.
 
 ### Landing page hosting
 
