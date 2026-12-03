@@ -113,13 +113,12 @@ A period renders from one of two sources, both read through `web/lib/storage.js`
 With neither, the page answers 200 with an explicit empty state and the account
 form — it never invents numbers.
 
-The page is reached from three places: the generator preview panel renders a
+The page is reached from two places: the generator preview panel renders a
 **Statistics** link (the `Chart` glyph from `web/components/icons.jsx`) next to
-the share actions once a report image exists, the landing page links to it from
-the top bar and the "What actually lands in the image" section, and the
-generator/wrapped pages link across. All of them point at `/stats` on the
-generator origin, which `NEXT_PUBLIC_APP_URL` resolves for the split Cloudflare
-Pages deployment.
+the share actions once a report image exists, and the landing page links to it
+from the top bar and the "What actually lands in the image" section. Both point
+at `/stats` on the generator origin, which `NEXT_PUBLIC_APP_URL` resolves for the
+split Cloudflare Pages deployment.
 
 `web/lib/stats.js` derives the view model from the same `listens` array the
 report was built from: totals, listening time (known `durationMs` plus 3.5 min
