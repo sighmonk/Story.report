@@ -170,7 +170,8 @@ setting `REPORT_WORDCLOUD_INCLUDE_TAGS=false` keeps genres only. `/stats`, the
 wrapped deck and the genre bars keep reading `topTags` (genres only). `/stats`
 lists that ranking as explicit rows — rank, tag, a weight bar and the count —
 because the HTML cloud was harder to read than a plain ordered list and the
-report already carries the visual version.
+report already carries the visual version. Every tag name on `/stats` (the
+ranking and the genre bars) links to its MusicBrainz tag page.
 
 **Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`

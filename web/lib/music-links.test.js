@@ -7,6 +7,7 @@ import {
   lastfmUrl,
   musicbrainzUrl,
   profileUrl,
+  tagUrl,
 } from './music-links.js';
 
 describe('lastfmUrl', () => {
@@ -105,5 +106,18 @@ describe('profileUrl', () => {
   it('returns null for an unknown source or an empty username', () => {
     assert.equal(profileUrl('spotify', 'maja'), null);
     assert.equal(profileUrl('lastfm', '  '), null);
+  });
+});
+
+describe('tagUrl', () => {
+  it('points at the MusicBrainz tag page', () => {
+    assert.equal(tagUrl('acid jazz'), 'https://musicbrainz.org/tag/acid%20jazz');
+    assert.equal(tagUrl('r&b'), 'https://musicbrainz.org/tag/r%26b');
+    assert.equal(tagUrl('  synthpop '), 'https://musicbrainz.org/tag/synthpop');
+  });
+
+  it('returns null without a name', () => {
+    assert.equal(tagUrl(''), null);
+    assert.equal(tagUrl(null), null);
   });
 });
