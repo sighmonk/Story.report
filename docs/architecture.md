@@ -141,14 +141,18 @@ artist and album treemaps, a previous-vs-current dumbbell, a 10×10 active-days
 waffle and per-row spark bars sit alongside the existing heatmaps and bar
 charts.
 
-The monthly and wrapped reports draw their tag cloud with primaviz 0.12.1's
-`word-cloud`: a weighted spiral where the heaviest tags are largest and in the
-full accent colour, lighter ones fade toward the background. primaviz shrinks
-the cloud proportionally until every requested tag fits, so the report keeps the
-same words as `/stats`. `/stats` still lays its HTML cloud out with the shared
-`orderCloudWords()` helper from `lib/wordcloud.js`: tags are ranked by count and
-placed centre-out (rank 1 at the centre, lighter tags alternating outward), so
-the heaviest genres sit where the eye lands first.
+The monthly and wrapped reports draw their tag cloud with `lib/cloud.js`: the
+words are ranked by count and packed into centred rows, the heaviest tag largest
+and in the full accent colour, the lightest still readable after fading toward
+the background. The layout is computed in JS (estimated word widths, generous
+margin) and emitted as a fixed-height Typst block, so the cloud always renders on
+the page it belongs to — primaviz' `word-cloud` used a spiral placement that gave
+up past about ten tags and pushed the block onto a second page, which `--pages 1`
+then dropped. The report keeps the same words as `/stats`. `/stats` lays its own
+HTML cloud out with the shared `orderCloudWords()` helper from
+`lib/wordcloud.js`: tags are ranked by count and placed centre-out (rank 1 at the
+centre, lighter tags alternating outward), so the heaviest genres sit where the
+eye lands first.
 
 **Period picker.** The page reads `?from=YYYY-MM-DD&to=YYYY-MM-DD`
 through `web/lib/stats-period.js`; the client `web/components/StatsPeriodPicker.jsx`
@@ -221,7 +225,7 @@ monthly report:
 3. **Top albums** — a 4×3 grid of album covers with captions.
 4. **Top tracks** — twelve rows with the album cover as a thumbnail.
 5. **Genres** — a primaviz horizontal bar chart plus the monthly report's
-   primaviz tag cloud.
+   row-based tag cloud (`lib/cloud.js`).
 6. **Months** — a primaviz bar chart with value labels and the busiest/quietest
    month.
 7. **Listening clock** — primaviz hour and Monday-first weekday bar charts, a
