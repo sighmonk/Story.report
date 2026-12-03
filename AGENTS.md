@@ -214,6 +214,9 @@ When changing visual layout:
 - Keep the optional-module density rule (compact rows, genre bars replace the
   cloud, mosaic shrinks to one row from the second module) so the report never
   spills to a second page.
+- The yearly deck also has one fixed page per slide: pass long labels through
+  `truncateDeckLabel`, keep the monthly-style cloud at a fixed height, and keep
+  `npm run wrapped:fixture` (long names, 30 tags) at 12 pages.
 - Avoid introducing unsupported fonts by default on Windows.
 
 When changing the web UI:
