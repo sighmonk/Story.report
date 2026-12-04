@@ -82,11 +82,11 @@ The report endpoints must never be cached or abused:
   token; with neither set the check is skipped. Application-side limits (rate
   limits, body caps, disk budget) protect the container even when Cloudflare is
   bypassed — see [deployment.md](./deployment.md#abuse-protection).
-- **Response headers** — Cloudflare adds HSTS from the SSL/TLS panel. Add
-  `X-Content-Type-Options: nosniff` and `Referrer-Policy: strict-origin-when-cross-origin`
-  with a **Transform Rule → Modify response header** on the app hostname. The app
-  itself sends no HSTS header, so the edge is the only place it can be set
-  without rebuilding the image.
+- **Response headers** — Cloudflare adds HSTS from the SSL/TLS panel. The Next
+  app sends `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin` for every route
+  (`web/next.config.mjs`), so direct access to the container gets them too. Do
+  not duplicate them in a Transform Rule.
 - **WAF** — enable the managed ruleset; block obvious scanners.
 - **Bot Fight Mode** is optional; it can interfere with legitimate link previews
   from social platforms.
