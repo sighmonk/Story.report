@@ -124,14 +124,17 @@ generator form renders the widget on the published image.
 
 `GITHUB_TOKEN` is used for the registry push — no extra secret is needed for GHCR.
 
-Never commit these values to the repository. The runtime Last.fm credentials live
-in `/srv/story-report/.env` on the server (mode `600`), not in Git.
+Never commit these values to the repository. The server keeps only
+`IMAGE_TAG` and, when Turnstile is enabled, `TURNSTILE_SECRET_KEY` in
+`/srv/story-report/.env` (mode `600`): the web app is credential-free because
+every visitor brings their own source account. Source credentials in `.env` are
+only needed for the CLI.
 
 ## Server layout
 
 ```text
 /srv/story-report/
-├── .env               # IMAGE_TAG, TURNSTILE_SECRET_KEY, source credentials
+├── .env               # IMAGE_TAG (+ TURNSTILE_SECRET_KEY when enabled)
 ├── .cloudflared.env   # TUNNEL_TOKEN
 ├── deploy.sh          # pull the pinned image, restart, verify health
 ├── rollback.sh        # pin a previous sha- tag and restart

@@ -1,8 +1,8 @@
 # Self-hosting example: Story.report + Cloudflare Tunnel.
 #
 # Copy to /srv/story-report/docker-compose.yml and provide:
-#   /srv/story-report/.env              -> IMAGE_TAG=sha-<commit>, TURNSTILE_SECRET_KEY,
-#                                          source credentials
+#   /srv/story-report/.env              -> IMAGE_TAG=sha-<commit> (+ TURNSTILE_SECRET_KEY
+#                                          when Turnstile is enabled)
 #   /srv/story-report/.cloudflared.env  -> TUNNEL_TOKEN=<token from the dashboard>
 #
 # Both files are secrets: never commit them.
