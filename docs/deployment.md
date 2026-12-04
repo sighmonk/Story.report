@@ -18,10 +18,12 @@ host. Web renders land in `generated/runs/<runId>/` (one directory per browser,
 kept private by an `httpOnly` cookie), CLI runs in `generated/`. Everything else
 (fonts, node_modules, `.next`) is inside the image.
 
-Build arguments allow pinning versions:
+Build arguments allow pinning versions and set the public Turnstile site key
+(see [Human verification](#human-verification-turnstile)):
 
 ```bash
-docker build --build-arg TYPST_VERSION=0.15.1 --build-arg NODE_VERSION=20 -t story-report .
+docker build --build-arg TYPST_VERSION=0.15.1 --build-arg NODE_VERSION=20 \
+  --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAA -t story-report .
 ```
 
 Images built from `main` are published to the GitHub Container Registry:
@@ -30,6 +32,8 @@ Images built from `main` are published to the GitHub Container Registry:
 docker pull ghcr.io/sighmonk/story.report:latest
 docker pull ghcr.io/sighmonk/story.report:sha-<commit>
 ```
+
+The package is public, so a server can pull it without registry credentials.
 
 ## Render queue and retention
 
@@ -92,7 +96,7 @@ families without a restart.
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
 | `.github/workflows/ci.yml` | Pull requests, pushes to `main` | Installs dependencies, validates every JS file, builds the web app, runs the web unit tests, exports the static landing bundle, renders a sample report, runs a secret scan |
-| `.github/workflows/cd.yml` | Pushes to `main` | Builds and pushes the container image, then deploys over SSH and waits for the health endpoint |
+| `.github/workflows/cd.yml` | Pushes to `main` | Builds and pushes the container image to GHCR, then runs `deploy.sh` over SSH; the host pins the new `sha-` tag, pulls it and waits for the health endpoint |
 | `.github/workflows/pages.yml` | Pull requests and pushes to `main` that touch the landing page | Builds `web-landing/dist` and deploys it to Cloudflare Pages; skipped with a notice when the Cloudflare secrets are absent |
 | `.github/workflows/codeql.yml` | Push to `main`, weekly | CodeQL analysis for JavaScript/TypeScript |
 
@@ -114,6 +118,10 @@ Configured under **Settings → Secrets and variables → Actions**:
 Repository **variables** used by the Pages workflow: `APP_URL` (generator origin),
 `SITE_URL` (landing origin) and `PAGES_PROJECT` (Pages project name).
 
+`TURNSTILE_SITE_KEY` (a repository **variable**, not a secret: the site key is
+public) is passed to the image build as `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, so the
+generator form renders the widget on the published image.
+
 `GITHUB_TOKEN` is used for the registry push — no extra secret is needed for GHCR.
 
 Never commit these values to the repository. The runtime Last.fm credentials live
@@ -123,20 +131,26 @@ in `/srv/story-report/.env` on the server (mode `600`), not in Git.
 
 ```text
 /srv/story-report/
-├── .env            # LASTFM_API_KEY, LASTFM_USERNAME (never committed)
-├── deploy.sh       # pull latest image, restart, verify health
+├── .env               # IMAGE_TAG, TURNSTILE_SECRET_KEY, source credentials
+├── .cloudflared.env   # TUNNEL_TOKEN
+├── deploy.sh          # pull the pinned image, restart, verify health
+├── rollback.sh        # pin a previous sha- tag and restart
 ├── docker-compose.yml
-└── generated/      # persistent report output
+└── generated/         # persistent report output
 ```
 
-`deploy.sh` is intentionally not part of this repository because it is
-host-specific. A minimal version:
+The compose file pins `image: ghcr.io/sighmonk/story.report:${IMAGE_TAG}`; the
+tag lives in `.env` (`IMAGE_TAG=sha-<12 hex chars>`). `deploy.sh` and
+`rollback.sh` are intentionally not part of this repository because they are
+host-specific. A minimal `deploy.sh`:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 
 cd /srv/story-report
+TAG="sha-$(git -C app rev-parse --short=12 HEAD 2>/dev/null || echo unknown)"
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${TAG}/" .env
 docker compose pull
 docker compose up -d --remove-orphans
 for _ in $(seq 1 30); do
@@ -150,8 +164,92 @@ echo "health check failed" >&2
 exit 1
 ```
 
+The CD job sshs into the host and runs this through `sudo -n`; the runner does
+not know the tag in advance, so the host derives it from the checked-out commit
+that triggered the run. If you prefer the runner to pass the tag, export it as
+`IMAGE_TAG` and have the script honour `IMAGE_TAG` when it is already set.
+
 The CI job calls it non-interactively (`sudo -n /srv/story-report/deploy.sh`), so
 the deploy user needs a matching `sudoers` entry restricted to that script.
+
+## Uptime monitoring
+
+Point an external (or on-host) probe at `GET /api/health` and alert when it has
+failed for 5 minutes. With the Prometheus stack already running on the host, a
+blackbox exporter covers both the tunnel and the origin:
+
+```yaml
+# /srv/monitoring/docker-compose.yml (excerpt)
+  blackbox:
+    image: prom/blackbox-exporter:latest
+    restart: unless-stopped
+    volumes:
+      - ./blackbox/blackbox.yml:/config/blackbox.yml:ro
+
+  prometheus:
+    # existing service; add the probe target and the rule file below
+```
+
+```yaml
+# /srv/monitoring/blackbox/blackbox.yml
+modules:
+  http_2xx:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200]
+```
+
+```yaml
+# /srv/monitoring/prometheus/prometheus.yml (additions)
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+scrape_configs:
+  - job_name: story-report
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    static_configs:
+      - targets:
+          - https://report.example.com/api/health
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox:9115
+```
+
+```yaml
+# /srv/monitoring/prometheus/rules/story-report.yml
+groups:
+  - name: story-report
+    rules:
+      - alert: StoryReportDown
+        expr: probe_success{job="story-report"} == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Story.report health check failing for 5 minutes"
+          description: "{{ $labels.instance }} has answered no 2xx since 5m."
+      - alert: StoryReportSlow
+        expr: probe_duration_seconds{job="story-report"} > 3
+        for: 15m
+        labels:
+          severity: warn
+```
+
+Route both rules to the existing ntfy instance (or Grafana → contact points) so
+the alert also leaves the host: a probe that runs on the same machine cannot
+report a dead ISP link or a powered-off host.
+
+The health payload is the source for the other thresholds: alert when
+`storage.freeBytes` drops below a few GB, when `storage.bytes` approaches
+`storage.maxBytes`, or when `metrics.p95Ms` stays above a second for a while.
 
 ## Go-live checklist
 
@@ -168,7 +266,8 @@ verified from the repository alone.
       `/_next/static/*` (see
       [cloudflare-tunnel.md](./cloudflare-tunnel.md#4-tune-caching-and-security)).
 - [ ] `docker compose` uses `restart: unless-stopped` and a pinned image tag
-      (`sha-<commit>`), so a rollback is a tag change.
+      (`sha-<commit>`), so a rollback is a tag change
+      ([deploy/docker-compose.yml](../deploy/docker-compose.yml)).
 
 **Abuse protection (shipped + owner)**
 
@@ -190,7 +289,8 @@ verified from the repository alone.
       (`web/lib/log.js`).
 - [ ] *(owner)* Uptime monitor on `/api/health`; alert when `ok` is false for
       5 minutes, when `storage.freeBytes` drops, or when
-      `metrics.p95Ms` stays high.
+      `metrics.p95Ms` stays high — see **Uptime monitoring** above for the
+      blackbox-exporter, rule and ntfy wiring.
 
 **Legal and privacy (shipped)**
 
@@ -238,14 +338,24 @@ verification step. Alert on `storage.freeBytes` and on `storage.bytes` nearing
 
 ## Rollback
 
+The image tag lives in `.env`, so a rollback never rebuilds anything:
+
 ```bash
-docker pull ghcr.io/sighmonk/story.report:sha-<previous-commit>
-docker tag ghcr.io/sighmonk/story.report:sha-<previous-commit> ghcr.io/sighmonk/story.report:latest
-docker compose up -d
+cd /srv/story-report
+PREVIOUS=sha-<previous-commit>
+sed -i "s/^IMAGE_TAG=.*/IMAGE_TAG=${PREVIOUS}/" .env
+docker compose pull app
+docker compose up -d --remove-orphans
+curl -fsS http://127.0.0.1:3000/api/health | jq '{ok, version}'
 ```
 
+`rollback.sh` on the host wraps the same three steps. The previous image stays
+in the local Docker cache, so the pull is usually a no-op and the switch takes
+seconds. Afterwards generate one report to confirm the rolled-back build works,
+then record the tag you returned to.
+
 Alternatively revert the offending commit with a pull request; the CD pipeline
-republishes the previous state.
+publishes and deploys the previous state as a fresh `sha-` tag.
 
 ## Public hosting
 
@@ -254,11 +364,20 @@ a custom domain.
 
 ### Human verification (Turnstile)
 
-`/api/generate` accepts an optional Cloudflare Turnstile token. Set
-`TURNSTILE_SECRET_KEY` at runtime to require it and
-`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build time so the generator renders the
-widget. With no secret the check is skipped, so local development and
-single-user deployments are unchanged.
+`/api/generate` accepts an optional Cloudflare Turnstile token. Create a
+**Managed** widget for the production hostname in the Cloudflare dashboard, then:
+
+- put the **site key** in the repository variable `TURNSTILE_SITE_KEY` so the CD
+  build passes it as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (the key is inlined into
+  the client bundle, so it cannot be added to a running container), and
+- put the **secret key** in `/srv/story-report/.env` as `TURNSTILE_SECRET_KEY`.
+
+With the secret set, `/api/generate` and `/api/wrapped` reject requests without a
+valid token; with the site key set, the generator renders the widget. With
+neither set the check is skipped, so local development and single-user
+deployments are unchanged. Setting only the secret makes the API refuse every
+request, because the form cannot produce a token — set both or neither, and
+rebuild the image (`deploy.sh`) after changing the site key.
 
 ### Legal pages
 
