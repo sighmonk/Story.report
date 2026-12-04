@@ -7,6 +7,9 @@
 #
 # Versions can be overridden at build time, e.g.:
 #   docker build --build-arg TYPST_VERSION=0.15.1 -t story-report .
+# The public Turnstile site key is inlined into the client bundle, so it must be
+# present at build time as well:
+#   docker build --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAA... -t story-report .
 ARG NODE_VERSION=20
 ARG TYPST_VERSION=0.15.1
 
@@ -33,6 +36,10 @@ RUN npm --prefix web ci
 
 # --- build Next.js ---
 FROM deps AS build
+# NEXT_PUBLIC_* variables are inlined at build time; the companion secret
+# (TURNSTILE_SECRET_KEY) stays a runtime environment variable.
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 COPY . .
 RUN npm --prefix web run build
 # Bundle Google Fonts so Typst can render a rich catalog without system fonts.

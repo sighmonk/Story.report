@@ -1,13 +1,18 @@
 # Self-hosting example: Story.report + Cloudflare Tunnel.
 #
 # Copy to /srv/story-report/docker-compose.yml and provide:
-#   /srv/story-report/.env              -> LASTFM_API_KEY, LASTFM_USERNAME
+#   /srv/story-report/.env              -> IMAGE_TAG=sha-<commit>, TURNSTILE_SECRET_KEY,
+#                                          source credentials
 #   /srv/story-report/.cloudflared.env  -> TUNNEL_TOKEN=<token from the dashboard>
 #
 # Both files are secrets: never commit them.
+#
+# IMAGE_TAG is the tag CD published to GHCR (sha- plus the first 12 characters of
+# the commit). Pin it: a rollback is then a one-line change plus
+# `docker compose up -d`, without rebuilding anything.
 services:
   app:
-    image: ghcr.io/sighmonk/story.report:latest
+    image: ghcr.io/sighmonk/story.report:${IMAGE_TAG:?set IMAGE_TAG in .env to the published sha-<commit> tag}
     container_name: story-report
     restart: unless-stopped
     env_file:
