@@ -69,9 +69,21 @@ The report endpoints must never be cached or abused:
 
 - **Cache rules** — bypass cache for `/api/*` and `/api/report-image`; cache only
   static Next.js assets (`/_next/static/*`).
-- **Rate limiting** — add a rule for `POST /api/generate` (e.g. 10 requests per
-  minute per IP) and `POST /api/validate` (e.g. 30 per minute per IP). Rendering
-  is CPU-heavy and each request costs Last.fm API quota.
+- **Rate limiting** — add a rule for `POST /api/generate` (and `/api/wrapped`,
+  the other render endpoint) so a burst never reaches the queue. The free plan
+  allows **one** rule, a fixed 10-second period and a 10-second mitigation
+  timeout; the live instance uses `2 requests / 10 s` per IP, which is
+  `12 renders/min` — well under the app-side `RATE_LIMIT_GENERATE_MAX=30`
+  because renders are CPU-heavy and each one costs source API quota. Paid plans
+  can use longer periods and add a second rule for `POST /api/validate`
+  (e.g. 30/min). Application limits still enforce their own 429 when Cloudflare
+  is bypassed.
+- **Bot protection** — the live instance relies on those limits plus the WAF
+  managed ruleset; Turnstile is wired in the app and image
+  (`TURNSTILE_SITE_KEY` repository variable + `TURNSTILE_SECRET_KEY` on the
+  host) but stays off while the limits are enough. Turn it on by setting both.
+  If the instance is only for you, a Zero Trust Access policy in front of the
+  hostname is the stronger option.
 - **Turnstile** — protect the generate form on a public instance so anonymous
   visitors cannot loop requests. Create a **Managed** widget for the production
   hostname in the Cloudflare dashboard, put its site key in the repository

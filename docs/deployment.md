@@ -296,9 +296,10 @@ verified from the repository alone.
       (`web/lib/rate-limit.js`).
 - [x] Body caps, read-only disk budget, render timeout and queue cap
       (`web/lib/limits.js`, `web/lib/disk-budget.js`, `web/lib/render-queue.js`).
-- [ ] *(owner)* Turnstile widget keys set on the public instance
-      (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` at build, `TURNSTILE_SECRET_KEY` at
-      runtime) — see **Human verification** below.
+- [ ] Turnstile is optional: the instance can launch on the rate limits alone
+      (app + edge). To enable it, set the `TURNSTILE_SITE_KEY` repository
+      variable and `TURNSTILE_SECRET_KEY` on the host — see **Human
+      verification** below.
 - [ ] *(owner)* Cloudflare rate-limiting rules as an edge backstop.
 
 **Observability (shipped + owner)**
