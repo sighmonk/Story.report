@@ -243,9 +243,29 @@ groups:
           severity: warn
 ```
 
-Route both rules to the existing ntfy instance (or Grafana → contact points) so
-the alert also leaves the host: a probe that runs on the same machine cannot
-report a dead ISP link or a powered-off host.
+```yaml
+# /srv/monitoring/alertmanager/alertmanager.yml
+route:
+  receiver: ntfy
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 2m
+  repeat_interval: 4h
+receivers:
+  - name: ntfy
+    webhook_configs:
+      - url: http://ntfy/<topic>     # ntfy container on a shared Docker network
+        send_resolved: true
+```
+
+Attach Alertmanager to the ntfy network (`networks: [default, ntfy]`, with
+`ntfy` declared `external: name: ntfy_default`) so `http://ntfy/<topic>` resolves
+inside Docker, and subscribe the phone app to that topic. Add
+`alerting.alertmanagers` to `prometheus.yml` pointing at `alertmanager:9093`.
+
+Keep an external watchdog as well: a probe that runs on the same machine cannot
+report a dead ISP link or a powered-off host. A free UptimeRobot/Better Stack
+monitor on the same URL, or a Cloudflare Health Check, closes that gap.
 
 The health payload is the source for the other thresholds: alert when
 `storage.freeBytes` drops below a few GB, when `storage.bytes` approaches
