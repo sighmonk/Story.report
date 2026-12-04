@@ -57,7 +57,11 @@ In the tunnel configuration add a **Public hostname**:
 
 Cloudflare creates the proxied `CNAME` record automatically. Set
 **SSL/TLS → Overview → Full (strict)** so traffic between the edge and the tunnel
-is always encrypted.
+is always encrypted, then turn on **Always Use HTTPS** and **HSTS**
+(**SSL/TLS → Edge Certificates**): start with a six-month `max-age`, keep
+`includeSubDomains` off unless every subdomain is HTTPS, and leave preload off
+until the zone has been stable for a while. HSTS is a one-way switch — browsers
+remember it for the `max-age` you set.
 
 ## 4. Tune caching and security
 
@@ -65,17 +69,36 @@ The report endpoints must never be cached or abused:
 
 - **Cache rules** — bypass cache for `/api/*` and `/api/report-image`; cache only
   static Next.js assets (`/_next/static/*`).
-- **Rate limiting** — add a rule for `POST /api/generate` (e.g. 10 requests per
-  minute per IP) and `POST /api/validate` (e.g. 30 per minute per IP). Rendering
-  is CPU-heavy and each request costs Last.fm API quota.
+- **Rate limiting** — add a rule for `POST /api/generate` (and `/api/wrapped`,
+  the other render endpoint) so a burst never reaches the queue. The free plan
+  allows **one** rule, a fixed 10-second period and a 10-second mitigation
+  timeout; the live instance uses `2 requests / 10 s` per IP, which is
+  `12 renders/min` — well under the app-side `RATE_LIMIT_GENERATE_MAX=30`
+  because renders are CPU-heavy and each one costs source API quota. Paid plans
+  can use longer periods and add a second rule for `POST /api/validate`
+  (e.g. 30/min). Application limits still enforce their own 429 when Cloudflare
+  is bypassed.
+- **Bot protection** — the live instance relies on those limits plus the WAF
+  managed ruleset; Turnstile is wired in the app and image
+  (`TURNSTILE_SITE_KEY` repository variable + `TURNSTILE_SECRET_KEY` on the
+  host) but stays off while the limits are enough. Turn it on by setting both.
+  If the instance is only for you, a Zero Trust Access policy in front of the
+  hostname is the stronger option.
 - **Turnstile** — protect the generate form on a public instance so anonymous
-  visitors cannot loop requests. Create a Turnstile widget in the Cloudflare
-  dashboard, then set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (build time for the app
-  image) and `TURNSTILE_SECRET_KEY` (runtime). With only the secret set the API
-  rejects requests without a token; with neither set the check is skipped.
-  Application-side limits (rate limits, body caps, disk budget) protect the
-  container even when Cloudflare is bypassed — see
-  [deployment.md](./deployment.md#abuse-protection).
+  visitors cannot loop requests. Create a **Managed** widget for the production
+  hostname in the Cloudflare dashboard, put its site key in the repository
+  variable `TURNSTILE_SITE_KEY` (the CD build passes it as
+  `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, because Next inlines it at build time) and
+  its secret in `/srv/story-report/.env` as `TURNSTILE_SECRET_KEY`. With only
+  the secret set the API rejects every request, because the form cannot produce a
+  token; with neither set the check is skipped. Application-side limits (rate
+  limits, body caps, disk budget) protect the container even when Cloudflare is
+  bypassed — see [deployment.md](./deployment.md#abuse-protection).
+- **Response headers** — Cloudflare adds HSTS from the SSL/TLS panel. The Next
+  app sends `X-Content-Type-Options: nosniff` and
+  `Referrer-Policy: strict-origin-when-cross-origin` for every route
+  (`web/next.config.mjs`), so direct access to the container gets them too. Do
+  not duplicate them in a Transform Rule.
 - **WAF** — enable the managed ruleset; block obvious scanners.
 - **Bot Fight Mode** is optional; it can interfere with legitimate link previews
   from social platforms.
@@ -86,18 +109,34 @@ The report endpoints must never be cached or abused:
 ## 5. Verify
 
 ```bash
-curl -fsS https://report.example.com/api/health
+curl -fsS https://report.example.com/api/health | jq '{ok, queue, storage, metrics}'
+curl -sSI https://report.example.com/api/health | grep -iE 'cache-control|strict-transport|cf-cache-status'
 ```
 
 Then generate a report in the browser and confirm the preview PNG loads with
-`Cache-Control: no-store`.
+`Cache-Control: no-store`. A burst above the configured limit must answer `429`
+with `Retry-After` instead of queueing:
+
+```bash
+for i in $(seq 1 40); do
+  curl -s -o /dev/null -w '%{http_code}\n' -X POST \
+    -H 'Content-Type: application/json' -d '{}' \
+    https://report.example.com/api/generate
+done | sort | uniq -c
+```
+
+Expect a mix of `400` and `429`; the first `429` arrives at the 31st request with
+the default `RATE_LIMIT_GENERATE_MAX=30`. HSTS is only sent over HTTPS and only
+after the edge setting is saved — check it on a fresh connection
+(`curl -sSI https://…` sends no cached policy).
 
 ## 6. Operate
 
 - Keep `cloudflared` and the app on `restart: unless-stopped`.
 - Point an uptime monitor at `/api/health`; alert when `ok` is false, when
   `storage.bytes` approaches `storage.maxBytes`, or when `metrics.p95Ms` stays
-  high.
+  high. The blackbox-exporter rule set is in
+  [deployment.md](./deployment.md#uptime-monitoring).
 - Back up `/srv/story-report/.env` outside the repository.
 - Watch disk usage: every web render writes `generated/runs/<runId>/report.png`,
   `report.json` and `assets/*` (the CLI writes to `generated/`). Run directories
