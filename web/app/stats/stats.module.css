@@ -163,38 +163,109 @@
   min-width: 0;
 }
 
+/* Collapsible analytics card: the caption doubles as the native <summary>. */
+details.card > summary {
+  margin-bottom: 0;
+  list-style: none;
+}
+
+details.card[open] > summary {
+  margin-bottom: 12px;
+}
+
+details.card > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.card > summary:focus-visible {
+  outline: 2px solid var(--sand);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.cardActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* CSS-only chevron, so the disclosure needs no icon asset. */
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform 160ms ease;
+}
+
+details.card[open] > summary .chevron {
+  transform: rotate(225deg);
+}
+
+/* Plays per day: one column per week with Monday at the top, so a year grows
+   sideways. `--heatmap-weeks` is set per render and caps the cell size. */
 .heatmap {
-  max-width: 520px;
+  --heat-cell: 26px;
   margin-top: 4px;
+}
+
+.heatmapMonthRow,
+.heatmapBody {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 4px;
+}
+
+.heatmapMonthRow {
+  margin-bottom: 4px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.heatmapMonths {
+  display: grid;
+  grid-template-columns: repeat(var(--heatmap-weeks), minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  max-width: calc(var(--heatmap-weeks) * var(--heat-cell));
+}
+
+.heatmapMonth {
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .heatmapWeekdays {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-  margin-bottom: 4px;
-  font-size: 10px;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  font-size: 9px;
   text-align: center;
   color: var(--muted);
 }
 
 .heatmapGrid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 3px;
+  width: 100%;
+  max-width: calc(var(--heatmap-weeks) * var(--heat-cell));
+  aspect-ratio: var(--heatmap-weeks) / 7;
 }
 
 .heatCell {
   display: block;
-  aspect-ratio: 1 / 1;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 3px;
   background: rgba(255, 255, 255, 0.04);
 }
 
 .heatCellEmpty {
   display: block;
-  aspect-ratio: 1 / 1;
 }
 
 .heat0 {
@@ -582,14 +653,6 @@
   .tables {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-
-  .heatmapCard {
-    grid-column: auto;
-  }
-
-  .heatmap {
-    max-width: none;
-  }
 }
 
 /* ---------- richer analytics ---------- */
@@ -936,6 +999,12 @@
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
 }
 
+/* The remainder tile carries no artwork and no share colour. */
+.treemapCellOther {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .treemapValue {
   font-size: 10px;
   font-variant-numeric: tabular-nums;
@@ -1089,6 +1158,13 @@
 }
 
 .zoomLarge .heatmap {
+  --heat-cell: 40px;
+  overflow-x: auto;
+}
+
+.zoomLarge .heatmapGrid,
+.zoomLarge .heatmapMonths {
+  width: calc(var(--heatmap-weeks) * var(--heat-cell));
   max-width: none;
 }
 

@@ -10,11 +10,13 @@ import Tooltip from '../../components/Tooltip';
 import { getRunId } from '../../lib/runs.js';
 import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
 import {
+  buildHeatmapWeeks,
   buildShareSegments,
   buildStatsView,
   buildTreemap,
   formatListeningTime,
   formatPercent,
+  sortTags,
 } from '../../lib/stats.js';
 import {
   defaultRange,
@@ -81,6 +83,26 @@ function CardCaption({ title, note, children }) {
       </div>
       {children}
     </figcaption>
+  );
+}
+
+// Analytics cards start open and carry the caption as their native summary, so
+// collapsing one needs no client JavaScript.
+function CollapsibleCard({ title, note, className = '', actions, children }) {
+  return (
+    <details className={`${styles.card}${className ? ` ${className}` : ''}`} open>
+      <summary className={styles.figureCaption}>
+        <span className={styles.figureHeading}>
+          <h2 className={styles.cardTitle}>{title}</h2>
+          {note ? <span className={styles.cardNote}>{note}</span> : null}
+        </span>
+        <span className={styles.cardActions}>
+          {actions}
+          <span className={styles.chevron} aria-hidden="true" />
+        </span>
+      </summary>
+      {children}
+    </details>
   );
 }
 
@@ -365,8 +387,8 @@ function DonutBody({ rows, total, title, otherLabel, expanded = false }) {
   );
 }
 
-function TreemapBody({ rows, title, limit = 8, expanded = false }) {
-  const { items } = buildTreemap(rows, { limit });
+function TreemapBody({ rows, title, limit = 8, expanded = false, total, otherLabel }) {
+  const { items } = buildTreemap(rows, { limit, total, otherLabel });
   if (!items.length) return null;
 
   return (
@@ -384,14 +406,16 @@ function TreemapBody({ rows, title, limit = 8, expanded = false }) {
             label={`${item.label} · ${numberFormatter.format(item.value)} plays · ${formatPercent(item.share)}`}
           >
             <span
-              className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}`}
+              className={`${styles.treemapCell}${item.artwork ? ` ${styles.treemapCellArtwork}` : ''}${
+                item.isOther ? ` ${styles.treemapCellOther}` : ''
+              }`}
               tabIndex={0}
               style={{
                 left: `${item.x}%`,
                 top: `${item.y}%`,
                 width: `${item.w}%`,
                 height: `${item.h}%`,
-                background: SHARE_COLORS[index % SHARE_COLORS.length],
+                background: item.isOther ? undefined : SHARE_COLORS[index % SHARE_COLORS.length],
                 ...(item.artwork
                   ? {
                       backgroundImage: `linear-gradient(180deg, rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.78)), url("${item.artwork}")`,
@@ -424,28 +448,49 @@ function TreemapBody({ rows, title, limit = 8, expanded = false }) {
   );
 }
 
-function HeatmapBody({ perDay, weekStart, label, expanded = false }) {
+function HeatmapBody({ perDay, label, expanded = false }) {
   const playedDays = perDay.filter((day) => day.count > 0);
+  const { weeks, weekdays } = buildHeatmapWeeks(perDay);
 
   return (
     <>
-      <div className={styles.heatmap} role="img" aria-label={label}>
-        <div className={styles.heatmapWeekdays} aria-hidden="true">
-          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((day, index) => (
-            <span key={`${day}-${index}`}>{day}</span>
-          ))}
+      <div
+        className={styles.heatmap}
+        role="img"
+        aria-label={label}
+        style={{ '--heatmap-weeks': String(Math.max(1, weeks.length)) }}
+      >
+        <div className={styles.heatmapMonthRow} aria-hidden="true">
+          <span />
+          <div className={styles.heatmapMonths}>
+            {weeks.map((week) => (
+              <span key={week.key} className={styles.heatmapMonth}>
+                {week.label}
+              </span>
+            ))}
+          </div>
         </div>
-        <div className={styles.heatmapGrid} aria-hidden="true">
-          {Array.from({ length: weekStart }, (_, index) => (
-            <span key={`offset-${index}`} className={styles.heatCellEmpty} />
-          ))}
-          {perDay.map((day) => (
-            <span
-              key={day.date}
-              className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
-              title={`${day.date} · ${numberFormatter.format(day.count)} ${day.count === 1 ? 'play' : 'plays'}`}
-            />
-          ))}
+        <div className={styles.heatmapBody} aria-hidden="true">
+          <div className={styles.heatmapWeekdays}>
+            {weekdays.map((day) => (
+              <span key={day.weekday}>{day.short.slice(0, 1)}</span>
+            ))}
+          </div>
+          <div className={styles.heatmapGrid}>
+            {weeks.map((week) =>
+              week.days.map((day, index) =>
+                day ? (
+                  <span
+                    key={`${week.key}-${day.date}`}
+                    className={`${styles.heatCell} ${styles[`heat${day.level}`]}`}
+                    title={`${day.date} · ${numberFormatter.format(day.count)} ${day.count === 1 ? 'play' : 'plays'}`}
+                  />
+                ) : (
+                  <span key={`${week.key}-empty-${index}`} className={styles.heatCellEmpty} />
+                )
+              )
+            )}
+          </div>
         </div>
       </div>
       <div className={styles.legend} aria-hidden="true">
@@ -901,13 +946,10 @@ function ComparisonDumbbell({ comparison }) {
   );
 }
 
-function TopTable({ id, title, rows, emptyNote, kind }) {
+function TopTable({ title, rows, emptyNote, kind }) {
   const peak = rows.reduce((max, row) => Math.max(max, row.playcount), 0);
   return (
-    <section className={styles.card} aria-labelledby={`${id}-heading`}>
-      <h2 id={`${id}-heading`} className={styles.cardTitle}>
-        {title}
-      </h2>
+    <CollapsibleCard title={title}>
       {rows.length === 0 ? (
         <p className={styles.cardNote}>{emptyNote || 'No plays in this range.'}</p>
       ) : (
@@ -989,7 +1031,7 @@ function TopTable({ id, title, rows, emptyNote, kind }) {
           </tbody>
         </table>
       )}
-    </section>
+    </CollapsibleCard>
   );
 }
 
@@ -1466,7 +1508,6 @@ function StatisticsBody({
 }) {
   const { totals } = stats;
   const listening = totals.listeningTime;
-  const weekStart = stats.perDay.length ? (stats.perDay[0].weekday + 6) % 7 : 0;
   const heatmapLabel = stats.range.busiestDay
     ? `Calendar heatmap of plays per day. Busiest day ${stats.range.busiestDay.date} with ${numberFormatter.format(stats.range.busiestDay.count)} plays.`
     : 'Calendar heatmap of plays per day.';
@@ -1496,34 +1537,39 @@ function StatisticsBody({
   const tagNote = 'weighted by the playcount of the artists they describe';
   const albumNote = 'weighted by how often you played each release';
   const trackNote = 'weighted by how often you played each recording';
-  const tagRows = stats.tags.map((tag, index) => (
-    <Tooltip
-      key={tag.name}
-      label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(tag.weight)} of the top tag`}
-    >
-      <li className={styles.tagRankRow}>
-        <span className={styles.tagRankNumber} aria-hidden="true">
-          {index + 1}
-        </span>
-        <a
-          className={`${styles.tagRankName} ${styles.tagLink}`}
-          href={tagUrl(tag.name)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`Open ${tag.name} on MusicBrainz`}
-        >
-          {tag.name}
-        </a>
-        <span className={styles.tagRankTrack} aria-hidden="true">
-          <span
-            className={styles.tagRankFill}
-            style={{ width: `${Math.round(tag.weight * 100)}%` }}
-          />
-        </span>
-        <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
-      </li>
-    </Tooltip>
-  ));
+  const sortedTags = sortTags(stats.tags);
+  const tagPeak = sortedTags.reduce((max, tag) => Math.max(max, tag.count), 0);
+  const tagRows = sortedTags.map((tag, index) => {
+    const weight = Number.isFinite(tag.weight) ? tag.weight : tagPeak ? tag.count / tagPeak : 0;
+    return (
+      <Tooltip
+        key={tag.name}
+        label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(weight)} of the top tag`}
+      >
+        <li className={styles.tagRankRow}>
+          <span className={styles.tagRankNumber} aria-hidden="true">
+            {index + 1}
+          </span>
+          <a
+            className={`${styles.tagRankName} ${styles.tagLink}`}
+            href={tagUrl(tag.name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open ${tag.name} on MusicBrainz`}
+          >
+            {tag.name}
+          </a>
+          <span className={styles.tagRankTrack} aria-hidden="true">
+            <span
+              className={styles.tagRankFill}
+              style={{ width: `${Math.round(weight * 100)}%` }}
+            />
+          </span>
+          <span className={styles.tagRankCount}>{numberFormatter.format(tag.count)}</span>
+        </li>
+      </Tooltip>
+    );
+  });
 
   return (
     <>
@@ -1667,8 +1713,11 @@ function StatisticsBody({
       )}
 
       <div className={styles.charts}>
-        <figure className={`${styles.card} ${styles.heatmapCard}`}>
-          <CardCaption title="Plays per day" note={heatmapNote}>
+        <CollapsibleCard
+          title="Plays per day"
+          note={heatmapNote}
+          className={styles.heatmapCard}
+          actions={
             <ChartZoom
               title="Plays per day"
               note={heatmapNote}
@@ -1676,19 +1725,22 @@ function StatisticsBody({
                 <div className={styles.zoomLarge}>
                   <HeatmapBody
                     perDay={stats.perDay}
-                    weekStart={weekStart}
                     label={heatmapLabel}
                     expanded
                   />
                 </div>
               }
             />
-          </CardCaption>
-          <HeatmapBody perDay={stats.perDay} weekStart={weekStart} label={heatmapLabel} />
-        </figure>
+          }
+        >
+          <HeatmapBody perDay={stats.perDay} label={heatmapLabel} />
+        </CollapsibleCard>
 
-        <figure className={`${styles.card} ${styles.cumulativeCard}`}>
-          <CardCaption title="Cumulative plays" note="running total across the range">
+        <CollapsibleCard
+          title="Cumulative plays"
+          note="running total across the range"
+          className={styles.cumulativeCard}
+          actions={
             <ChartZoom
               title="Cumulative plays"
               note="running total across the range"
@@ -1698,12 +1750,15 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <CumulativeChart points={stats.cumulative} />
-        </figure>
+        </CollapsibleCard>
 
-        <figure className={styles.card}>
-          <CardCaption title="Hour of day" note="when the plays started, local time">
+        <CollapsibleCard
+          title="Hour of day"
+          note="when the plays started, local time"
+          actions={
             <ChartZoom
               title="Hour of day"
               note="when the plays started, local time"
@@ -1713,12 +1768,15 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <BarChart rows={hourRows} />
-        </figure>
+        </CollapsibleCard>
 
-        <figure className={styles.card}>
-          <CardCaption title="Day of week" note="Monday first, local time">
+        <CollapsibleCard
+          title="Day of week"
+          note="Monday first, local time"
+          actions={
             <ChartZoom
               title="Day of week"
               note="Monday first, local time"
@@ -1728,13 +1786,16 @@ function StatisticsBody({
                 </div>
               }
             />
-          </CardCaption>
+          }
+        >
           <BarChart rows={weekdayRows} />
-        </figure>
+        </CollapsibleCard>
 
         {hasMatrix ? (
-          <figure className={styles.card}>
-            <CardCaption title="Hour by weekday" note={matrixNote}>
+          <CollapsibleCard
+            title="Hour by weekday"
+            note={matrixNote}
+            actions={
               <ChartZoom
                 title="Hour by weekday"
                 note={matrixNote}
@@ -1746,16 +1807,19 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <div className={styles.matrixWrap} role="img" aria-label={matrixLabel}>
               <HourWeekdayBody matrix={stats.hourWeekday} />
             </div>
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {stats.tagBars?.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Artist genres" note={tagNote}>
+          <CollapsibleCard
+            title="Artist genres"
+            note={tagNote}
+            actions={
               <ChartZoom
                 title="Artist genres"
                 note={tagNote}
@@ -1765,14 +1829,17 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={stats.tagBars} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {albumTags.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Album genres" note={albumNote}>
+          <CollapsibleCard
+            title="Album genres"
+            note={albumNote}
+            actions={
               <ChartZoom
                 title="Album genres"
                 note={albumNote}
@@ -1782,14 +1849,17 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={albumTags} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {trackTags.length ? (
-          <figure className={styles.card}>
-            <CardCaption title="Track tags" note={trackNote}>
+          <CollapsibleCard
+            title="Track tags"
+            note={trackNote}
+            actions={
               <ChartZoom
                 title="Track tags"
                 note={trackNote}
@@ -1799,14 +1869,18 @@ function StatisticsBody({
                   </div>
                 }
               />
-            </CardCaption>
+            }
+          >
             <GenreBars tags={trackTags} />
-          </figure>
+          </CollapsibleCard>
         ) : null}
 
         {stats.topArtists?.length ? (
-          <figure className={`${styles.card} ${styles.treemapCard}`}>
-            <CardCaption title="Artist share" note={artistShareNote}>
+          <CollapsibleCard
+            title="Artist share"
+            note={artistShareNote}
+            className={styles.treemapCard}
+            actions={
               <ChartZoom
                 title="Artist share"
                 note={artistShareNote}
@@ -1816,37 +1890,64 @@ function StatisticsBody({
                       rows={stats.topArtists}
                       title="Artist share"
                       limit={12}
+                      total={totals.scrobbles}
+                      otherLabel="Other artists"
                       expanded
                     />
                   </div>
                 }
               />
-            </CardCaption>
-            <TreemapBody rows={stats.topArtists} title="Artist share" />
-          </figure>
+            }
+          >
+            <TreemapBody
+              rows={stats.topArtists}
+              title="Artist share"
+              total={totals.scrobbles}
+              otherLabel="Other artists"
+            />
+          </CollapsibleCard>
         ) : null}
 
         {stats.topAlbums?.length ? (
-          <figure className={`${styles.card} ${styles.treemapCard}`}>
-            <CardCaption title="Album share" note={albumShareNote}>
+          <CollapsibleCard
+            title="Album share"
+            note={albumShareNote}
+            className={styles.treemapCard}
+            actions={
               <ChartZoom
                 title="Album share"
                 note={albumShareNote}
                 large={
                   <div className={styles.zoomLarge}>
-                    <TreemapBody rows={stats.topAlbums} title="Album share" limit={12} expanded />
+                    <TreemapBody
+                      rows={stats.topAlbums}
+                      title="Album share"
+                      limit={12}
+                      total={totals.scrobbles}
+                      otherLabel="Other albums"
+                      expanded
+                    />
                   </div>
                 }
               />
-            </CardCaption>
-            <TreemapBody rows={stats.topAlbums} title="Album share" />
-          </figure>
+            }
+          >
+            <TreemapBody
+              rows={stats.topAlbums}
+              title="Album share"
+              total={totals.scrobbles}
+              otherLabel="Other albums"
+            />
+          </CollapsibleCard>
         ) : null}
       </div>
 
-      <figure className={`${styles.card} ${styles.cloudCard}`}>
-        <CardCaption title="Genres and tags" note={tagNote}>
-          {stats.tags.length > 0 ? (
+      <CollapsibleCard
+        title="Genres and tags"
+        note={tagNote}
+        className={styles.cloudCard}
+        actions={
+          stats.tags.length > 0 ? (
             <ChartZoom
               title="Genres and tags"
               note={tagNote}
@@ -1856,30 +1957,28 @@ function StatisticsBody({
                 </div>
               }
             />
-          ) : null}
-        </CardCaption>
+          ) : null
+        }
+      >
         {stats.tags.length === 0 ? (
           <p className={styles.cardNote}>No tags were available for this range.</p>
         ) : (
           <ol className={styles.tagRank}>{tagRows}</ol>
         )}
-      </figure>
+      </CollapsibleCard>
 
       <div className={styles.tables}>
         <TopTable
-          id="top-artists"
           title={isYear ? 'Top artists of the year' : 'Top artists'}
           rows={stats.topArtists}
           kind="artist"
         />
         <TopTable
-          id="top-albums"
           title={isYear ? 'Top albums of the year' : 'Top albums'}
           rows={stats.topAlbums}
           kind="album"
         />
         <TopTable
-          id="top-tracks"
           title={isYear ? 'Top tracks of the year' : 'Top tracks'}
           rows={stats.topTracks}
           kind="track"

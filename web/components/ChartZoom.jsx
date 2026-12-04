@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import styles from './ChartZoom.module.css';
 
@@ -18,6 +19,11 @@ export default function ChartZoom({ title, note, label = 'Expand', large }) {
   const closeRef = useRef(null);
   const previousOverflow = useRef('');
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const unlockScroll = useCallback(() => {
     document.body.style.overflow = previousOverflow.current;
@@ -65,44 +71,55 @@ export default function ChartZoom({ title, note, label = 'Expand', large }) {
         ref={triggerRef}
         type="button"
         className={styles.trigger}
-        onClick={handleOpen}
+        onClick={(event) => {
+          // The trigger sits inside a card <summary>; without this the click
+          // would also toggle the card.
+          event.preventDefault();
+          event.stopPropagation();
+          handleOpen();
+        }}
         aria-haspopup="dialog"
       >
         {label}
       </button>
-      <dialog
-        ref={dialogRef}
-        className={styles.dialog}
-        aria-label={`${title} — expanded`}
-        onClose={handleClose}
-        onCancel={(event) => {
-          event.preventDefault();
-          close();
-        }}
-        onClick={(event) => {
-          // A click on the backdrop targets the dialog element itself.
-          if (event.target === dialogRef.current) close();
-        }}
-      >
-        <div className={styles.panel}>
-          <header className={styles.head}>
-            <div>
-              <h2 className={styles.title}>{title}</h2>
-              {note ? <p className={styles.note}>{note}</p> : null}
-            </div>
-            <button
-              ref={closeRef}
-              type="button"
-              className={styles.close}
-              onClick={close}
-              aria-label="Close expanded chart"
+      {mounted
+        ? createPortal(
+            <dialog
+              ref={dialogRef}
+              className={styles.dialog}
+              aria-label={`${title} — expanded`}
+              onClose={handleClose}
+              onCancel={(event) => {
+                event.preventDefault();
+                close();
+              }}
+              onClick={(event) => {
+                // A click on the backdrop targets the dialog element itself.
+                if (event.target === dialogRef.current) close();
+              }}
             >
-              ✕
-            </button>
-          </header>
-          <div className={styles.body}>{large}</div>
-        </div>
-      </dialog>
+              <div className={styles.panel}>
+                <header className={styles.head}>
+                  <div>
+                    <h2 className={styles.title}>{title}</h2>
+                    {note ? <p className={styles.note}>{note}</p> : null}
+                  </div>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    className={styles.close}
+                    onClick={close}
+                    aria-label="Close expanded chart"
+                  >
+                    ✕
+                  </button>
+                </header>
+                <div className={styles.body}>{large}</div>
+              </div>
+            </dialog>,
+            document.body
+          )
+        : null}
     </>
   );
 }

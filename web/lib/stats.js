@@ -170,6 +170,45 @@ export function buildPerDay(fromMs, toMs, listens) {
   }));
 }
 
+/**
+ * Buckets the dense per-day series into Monday-first calendar columns: one
+ * column per week and seven cells per column, so a year grows sideways instead
+ * of down. Padding slots are `null`; `label` names the week that starts a new
+ * month so the calendar can carry a month header.
+ */
+export function buildHeatmapWeeks(perDay) {
+  const days = Array.isArray(perDay) ? perDay : [];
+  const weekdays = WEEKDAY_ORDER.map((weekday) => ({
+    weekday,
+    label: WEEKDAY_LABELS[weekday],
+    short: WEEKDAY_LABELS[weekday].slice(0, 3),
+  }));
+  if (!days.length) return { weeks: [], weekdays };
+
+  const weeks = [];
+  let week = null;
+  let previousColumn = null;
+  let lastMonth = null;
+
+  for (const day of days) {
+    const column = (Number(day.weekday) + 6) % 7;
+    // The series is dense and chronological, so a column that does not move
+    // forward starts the next week.
+    if (!week || column <= previousColumn) {
+      week = { key: `week-${weeks.length}`, label: '', days: new Array(DAYS_PER_WEEK).fill(null) };
+      weeks.push(week);
+    }
+    week.days[column] = day;
+    previousColumn = column;
+    if (day.month !== lastMonth) {
+      week.label = MONTH_LABELS[(Number(day.month) || 1) - 1] || '';
+      lastMonth = day.month;
+    }
+  }
+
+  return { weeks, weekdays };
+}
+
 export function bucketHours(listens) {
   const counts = new Array(HOURS_PER_DAY).fill(0);
   for (const listen of listens) {
@@ -343,15 +382,19 @@ function rank(items, totalPlays, limit = TOP_ITEM_LIMIT) {
     }));
 }
 
-export function buildTags(topTags, limit = 24) {
-  const entries = (Array.isArray(topTags) ? topTags : [])
-    .map((tag) => ({ name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
+/** Heaviest tag first; ties stay alphabetical so the list is stable. */
+export function sortTags(tags) {
+  return (Array.isArray(tags) ? tags : [])
+    .map((tag) => ({ ...tag, name: String(tag?.name || '').trim(), count: Number(tag?.count) || 0 }))
     .filter((tag) => tag.name && tag.count > 0)
     .sort(
       (left, right) =>
         right.count - left.count || left.name.localeCompare(right.name, 'en')
-    )
-    .slice(0, limit);
+    );
+}
+
+export function buildTags(topTags, limit = 24) {
+  const entries = sortTags(topTags).slice(0, limit);
 
   const peak = entries.reduce((max, tag) => Math.max(max, tag.count), 0);
   // Plain rank order: the page lists the tags top-down, heaviest first.
@@ -630,10 +673,15 @@ function worstAspect(row, side, area) {
 
 /**
  * Squarified treemap rectangles in a 0…width / 0…height box. Values are the
- * play counts; the rectangles keep their order and the last row fills the
- * remaining space. Used by `/stats` for the artist and album share treemaps.
+ * play counts; `total` is the number of plays in the whole catalogue so the
+ * remaining plays become an "Other" tile. The rectangles keep their order and
+ * the last row fills the remaining space. Used by `/stats` for the artist and
+ * album share treemaps.
  */
-export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}) {
+export function buildTreemap(
+  rows,
+  { limit = 8, width = 100, height = 100, total: catalogueTotal = null, otherLabel = 'Other' } = {}
+) {
   const entries = (Array.isArray(rows) ? rows : [])
     .map((row) => ({
       key: String(row?.key ?? row?.name ?? ''),
@@ -644,11 +692,20 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
     .filter((row) => row.label && row.value > 0)
     .slice(0, Math.max(1, limit));
 
-  const total = entries.reduce((sum, row) => sum + row.value, 0);
+  const shown = entries.reduce((sum, row) => sum + row.value, 0);
+  const requestedTotal = Number(catalogueTotal);
+  const total =
+    Number.isFinite(requestedTotal) && requestedTotal > shown ? requestedTotal : shown;
   if (!entries.length || !total) return { items: [], total: 0 };
 
+  const tiles = entries.map((row) => ({ ...row, isOther: false }));
+  const other = total - shown;
+  if (other > 0) {
+    tiles.push({ key: 'other', label: otherLabel, value: other, artwork: null, isOther: true });
+  }
+
   const scale = (width * height) / total;
-  const queue = entries.map((row) => ({ ...row, area: row.value * scale }));
+  const queue = tiles.map((row) => ({ ...row, area: row.value * scale }));
   const free = { x: 0, y: 0, w: width, h: height };
   const items = [];
 
@@ -678,6 +735,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           label: item.label,
           value: item.value,
           artwork: item.artwork,
+          isOther: item.isOther,
           share: item.value / total,
           x: free.x,
           y,
@@ -698,6 +756,7 @@ export function buildTreemap(rows, { limit = 8, width = 100, height = 100 } = {}
           label: item.label,
           value: item.value,
           artwork: item.artwork,
+          isOther: item.isOther,
           share: item.value / total,
           x,
           y: free.y,

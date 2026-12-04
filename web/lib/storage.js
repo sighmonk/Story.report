@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { ensureRunDir, repoRoot, runDir } from './runs';
+import { ensureRunDir, repoRoot, runDir } from './runs.js';
+import { STATS_CACHE_VERSION } from './stats-cache.js';
 
 // Access to run artefacts goes through this module only. Today there is exactly
 // one driver, `local`, which keeps everything under
@@ -53,11 +54,15 @@ function createLocalStorage() {
       return path.join(this.statsDir(runId), `${name}.json`);
     },
 
+    // A per-run entry left by an older build can carry an older ranking; only
+    // the current version is safe to render.
     readStats(runId, from, to) {
       const file = this.statsFilePath(runId, from, to);
       if (!file || !fs.existsSync(file)) return null;
       try {
-        return JSON.parse(fs.readFileSync(file, 'utf-8'));
+        const entry = JSON.parse(fs.readFileSync(file, 'utf-8'));
+        if (!entry || entry.version !== STATS_CACHE_VERSION) return null;
+        return entry;
       } catch {
         return null;
       }
@@ -67,7 +72,7 @@ function createLocalStorage() {
       const file = this.statsFilePath(runId, from, to);
       if (!file) throw new Error('Invalid stats range.');
       fs.mkdirSync(this.statsDir(runId), { recursive: true });
-      fs.writeFileSync(file, `${JSON.stringify(entry, null, 2)}\n`);
+      fs.writeFileSync(file, `${JSON.stringify({ ...entry, version: STATS_CACHE_VERSION }, null, 2)}\n`);
       return file;
     },
 

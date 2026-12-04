@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`/stats` never renders a stale analytics entry.** The per-run
+  `generated/runs/<runId>/stats/` cache is stamped with `STATS_CACHE_VERSION`
+  and rejected when it does not match, the version is bumped so entries written
+  before the tag-ranking change are ignored, and the **Genres and tags** card
+  sorts its rows heaviest-first (`sortTags()`), so `acid jazz` can no longer
+  disappear below an old ordering.
+- **The artist and album share treemaps cover the whole range.** Each tile is
+  now sized by all plays in the range and the rows outside the top list fold
+  into a neutral **Other artists** / **Other albums** tile, so the shares add up
+  to 100% of the catalogue and match the Top 5 donut.
+- **Plays per day is a wide horizontal calendar.** `buildHeatmapWeeks()` draws
+  one column per Monday-first week with month labels along the top and weekday
+  initials on the left, and the card keeps the full row width at every
+  breakpoint, so a year is a short strip instead of a 53-row column. The zoom
+  dialog keeps the same layout with larger cells.
 - **The yearly wrapped deck no longer renders extra pages for long names.**
   Artist, album and track labels are ellipsized to at most two lines on every
   slide (`truncateDeckLabel`), the year-in-numbers highlight rows stack the name
@@ -17,6 +32,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   grid uses smaller covers with tighter captions. A year full of long titles can
   no longer push a slide onto a second page. `npm run wrapped:fixture` now uses
   long names and a 30-tag cloud so the page-count check guards that fit.
+
+### Changed
+
+- **The analytics cards and top tables on `/stats` can be collapsed.** Each
+  chart card and the three top tables is a native `<details open>` whose
+  `<summary>` carries the title, note and Expand control, with a rotating
+  chevron and a keyboard focus ring. Everything starts expanded; the zoom dialog
+  is portaled to `document.body` so it opens without toggling the card, even
+  when the card is collapsed.
 
 ### Added
 
