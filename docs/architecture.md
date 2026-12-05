@@ -248,6 +248,12 @@ when the request settles (`web/lib/fetch-progress.js`). The listen
 cap (`STATS_MAX_LISTENS`, 100k) marks the entry `truncated` instead of silently
 dropping data.
 
+The whole request also runs under a wall-clock budget (`STATS_TIMEOUT_MS`,
+default 60 s): when it expires the route aborts the listen pagination through the
+`AbortSignal` the adapters pass to `lib/sources/http.js` and answers `504` with a
+readable message instead of holding the connection. A client that goes away
+aborts the same signal and answers `499`.
+
 **Monthly and yearly views.** `buildStatsView()` adds cumulative plays, a dense
 hour×weekday matrix, best/worst day, top-5 concentration, month buckets with
 listening time and the busiest ISO week. A whole-year range also carries the

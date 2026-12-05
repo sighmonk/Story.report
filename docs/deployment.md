@@ -68,6 +68,7 @@ defence; these limits also protect direct access to the container.
 | `RATE_LIMIT_FONT_REFRESH_MAX` | `3` | `?refresh=1` font listings per client per window. |
 | `RATE_LIMIT_FONT_DOWNLOAD_MAX` | `3` | Font downloads per client per window. |
 | `MAX_JSON_BYTES` | `8192` | Largest accepted JSON request body; larger bodies answer `400`. |
+| `STATS_TIMEOUT_MS` | `60000` | Wall-clock budget for one `/api/stats` fetch; when it expires the listen pagination is aborted and the route answers `504`. `0` disables the budget. |
 | `REPORT_MAX_RUNS` | `200` | Run directories kept before the oldest are evicted. `0` disables. |
 | `REPORT_MAX_DISK_MB` | `2048` | Storage budget of `generated/runs/`; over budget, new renders answer `503`. `0` disables. |
 | `ALLOW_FONT_DOWNLOAD` | unset (`false`) | Enables `POST /api/fetch-fonts`. Keep it off on a public instance. |
