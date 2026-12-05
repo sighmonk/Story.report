@@ -144,45 +144,67 @@ a {
   flex-wrap: wrap;
 }
 
-.month-multi-toggle {
+.month-multi-switch {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 11px;
-  border: 1px solid #3a3a3a;
-  border-radius: 7px;
-  background: #1b1b1b;
+  gap: 8px;
+  padding: 2px;
+  border: none;
+  border-radius: 6px;
+  background: none;
   color: #bdb7ab;
   font-size: 12px;
   cursor: pointer;
 }
 
-.month-multi-toggle:hover {
-  border-color: #555;
+.month-multi-switch:hover {
   color: #ececec;
 }
 
-.month-multi-toggle:focus-visible {
+.month-multi-switch:focus-visible {
   outline: 2px solid #00d9ff;
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
-.month-multi-toggle-dot {
-  width: 8px;
-  height: 8px;
-  border: 1px solid #8a8a8a;
+.month-multi-track {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  background: #1b1b1b;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.month-multi-knob {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
   border-radius: 50%;
+  background: #8a8a8a;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.month-multi-toggle.is-active {
-  border-color: rgba(0, 217, 255, 0.7);
-  background: rgba(0, 217, 255, 0.14);
+.month-multi-switch:hover .month-multi-track {
+  border-color: #555;
+}
+
+.month-multi-switch.is-active {
   color: #ececec;
 }
 
-.month-multi-toggle.is-active .month-multi-toggle-dot {
-  border-color: #00d9ff;
+.month-multi-switch.is-active .month-multi-track {
+  border-color: rgba(0, 217, 255, 0.7);
+  background: rgba(0, 217, 255, 0.18);
+}
+
+.month-multi-switch.is-active .month-multi-knob {
   background: #00d9ff;
+  transform: translateX(16px);
 }
 
 .month-multi-hint {

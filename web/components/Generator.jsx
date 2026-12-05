@@ -540,7 +540,7 @@ export default function Generator({ cachedMonths = [] }) {
   }, [customDateRange, from, to, monthTiles]);
 
   // A tile click selects one month; Shift/Ctrl/Cmd extends from the anchor into
-  // a contiguous range; in "Select months" mode a tap toggles that month and the
+  // a contiguous range; in "Select multiple" mode a tap toggles that month and the
   // range spans the first and last selected month. Clearing returns to the
   // default month.
   function selectMonths(key, { extend = false, toggle = false } = {}) {
@@ -571,15 +571,15 @@ export default function Generator({ cachedMonths = [] }) {
     const toLabel = to || selectionRange.to;
 
     if (multiSelectMonths) {
-      if (monthSelection.length === 0) return 'Select months: tap a month to start.';
+      if (monthSelection.length === 0) return 'Select multiple: tap a month to start.';
       const count = monthSelection.length;
-      return `${count} ${count === 1 ? 'month' : 'months'} selected: ${fromLabel} → ${toLabel}. Tap a month to add or remove it; turn Select months off to keep the range.`;
+      return `${count} ${count === 1 ? 'month' : 'months'} selected: ${fromLabel} → ${toLabel}. Tap a month to add or remove it; turn Select multiple off to keep the range.`;
     }
     if (customDateRange && from && to) {
-      return `Selected range: ${from} → ${to}. Use Select months (or Shift-click) to pick more than one month.`;
+      return `Selected range: ${from} → ${to}. Use Select multiple (or Shift-click) to pick more than one month.`;
     }
     if (customDateRange) return 'Pick both dates in Advanced for a custom range.';
-    return 'Default: previous full calendar month. Use Select months to pick more than one month.';
+    return 'Default: previous full calendar month. Use Select multiple to pick more than one month.';
   }
 
   // "Reset look" clears the remembered layout and restores the documented
