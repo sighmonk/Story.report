@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
 import ImportNote from './ImportNote';
@@ -67,7 +68,7 @@ function slideLabel(slide) {
   return SLIDE_LABELS[index] || `Slide ${index + 1}`;
 }
 
-export default function Wrapped({ initialYear, years, slides }) {
+export default function Wrapped({ initialYear, years, slides, statsHref = null }) {
   const router = useRouter();
   const [year, setYear] = useState(initialYear);
   const [source, setSource] = useState('listenbrainz');
@@ -339,6 +340,11 @@ export default function Wrapped({ initialYear, years, slides }) {
             <button type="button" onClick={downloadAll} style={{ ...linkButtonStyle, cursor: 'pointer' }}>
               Download all
             </button>
+            {statsHref && (
+              <Link href={statsHref} style={linkButtonStyle}>
+                Open in Stats
+              </Link>
+            )}
             {slides.map((slide) => (
               <a
                 key={slide}
