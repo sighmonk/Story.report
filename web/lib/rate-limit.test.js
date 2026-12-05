@@ -46,14 +46,30 @@ describe('rateLimitConfig', () => {
 });
 
 describe('clientKey', () => {
-  it('takes the first forwarded address', () => {
-    assert.equal(clientKey(headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' })), '203.0.113.7');
+  it('prefers the address our edge wrote', () => {
+    assert.equal(
+      clientKey(headers({ 'cf-connecting-ip': '203.0.113.7', 'x-forwarded-for': '10.0.0.1' })),
+      '203.0.113.7'
+    );
+  });
+
+  it('uses the rightmost forwarded hop, never the caller-supplied one', () => {
+    assert.equal(clientKey(headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1' })), '10.0.0.1');
+    // Rotating the prefix must not mint a new bucket, which is how the limiter
+    // used to be bypassed.
+    assert.equal(clientKey(headers({ 'x-forwarded-for': '198.51.100.9, 10.0.0.1' })), '10.0.0.1');
   });
 
   it('falls back to x-real-ip and then to a shared key', () => {
     assert.equal(clientKey(headers({ 'x-real-ip': '198.51.100.4' })), '198.51.100.4');
     assert.equal(clientKey(headers({})), 'unknown');
     assert.equal(clientKey(undefined), 'unknown');
+  });
+
+  it('skips values that cannot be an address', () => {
+    assert.equal(clientKey(headers({ 'cf-connecting-ip': 'not an ip' })), 'unknown');
+    assert.equal(clientKey(headers({ 'cf-connecting-ip': 'x'.repeat(64) })), 'unknown');
+    assert.equal(clientKey(headers({ 'x-forwarded-for': '203.0.113.7, <script>' })), '203.0.113.7');
   });
 });
 
@@ -94,6 +110,17 @@ describe('TokenBucketLimiter', () => {
     now += 2_000;
     assert.equal(limiter.sweep(), 1);
     assert.equal(limiter.buckets.size, 0);
+  });
+
+  it('caps how many keys it remembers', () => {
+    const limiter = new TokenBucketLimiter({ max: 1, windowMs: 60_000, maxBuckets: 2, now: () => 0 });
+    limiter.take('a');
+    limiter.take('b');
+    limiter.take('c');
+
+    assert.equal(limiter.buckets.size, 2);
+    assert.equal(limiter.buckets.has('a'), false);
+    assert.equal(limiter.buckets.has('c'), true);
   });
 });
 

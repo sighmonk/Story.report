@@ -130,6 +130,13 @@ the default `RATE_LIMIT_GENERATE_MAX=30`. HSTS is only sent over HTTPS and only
 after the edge setting is saved — check it on a fresh connection
 (`curl -sSI https://…` sends no cached policy).
 
+The app-side limiter keys each bucket on the client address the edge wrote:
+`CF-Connecting-IP` first, then `X-Real-IP`, then the **rightmost**
+`X-Forwarded-For` hop. The leftmost `X-Forwarded-For` value is caller-supplied and
+is never used, so a spoofed header cannot mint a fresh bucket. Keep the app
+reachable only through the tunnel (`deploy/docker-compose.yml` publishes no port),
+otherwise a direct caller can set `CF-Connecting-IP` itself.
+
 ## 6. Operate
 
 - Keep `cloudflared` and the app on `restart: unless-stopped`.
