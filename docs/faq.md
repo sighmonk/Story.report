@@ -224,7 +224,7 @@ In the web UI, uncheck the corresponding checkbox in the "Modules" section.
 A near-black background (`#0f0f0f`) with a cyan accent (`#00d9ff`), the same pair `config.js` uses for the CLI. The default font is the first family the server can render out of Segoe UI, Roboto, Open Sans, Lato and Inter: a machine with system fonts usually gets Segoe UI, while the deployed instance bundles the Google Fonts catalogue and therefore uses Inter. Every choice can be changed in the sidebar and **Reset look** restores these defaults.
 
 ### What is the mosaic?
-The top artists mosaic shows album artwork for your top artists in a dynamic grid. You can set it to display 2, 4, 6, 8, or 10 artists.
+The top artists mosaic shows album artwork for your top artists in a dynamic grid. The picker offers 4 artists (one row), 5 artists (one large picture plus four small ones) or 8 artists (two rows); `REPORT_MOSAIC_ARTIST_COUNT` accepts 2-10 for the CLI and the API.
 
 ### What about text color?
 The report has three text color modes:
