@@ -413,17 +413,28 @@ page with the `slide-{p}.png` pattern; the render fails if the document has more
 pages than the deck has slides, which catches a slide that overflows.
 
 `/wrapped` and `/api/wrapped` expose the deck: the POST validates the account,
-the year and optional Turnstile token, runs `index.js` through the same render
-queue and returns the slide count. `/api/wrapped-file` serves the caller's own
-`slide-N.png` and `report.pdf`, whitelisted by name and scoped to the `sr_run`
-cookie. The page labels each slide, offers **Download all** (PDF plus every PNG,
-staggered so the browser allows the burst), an **Open in Stats** link to the
-deck's own year (`/stats?from=<year>-01-01&to=<year>-12-31`, or up to today for
-the current year; the range is computed on the server by
+the year, an optional `accent` (`#rrggbb`) and optional Turnstile token, runs
+`index.js` through the same render queue and returns the slide count.
+`/api/wrapped-file` serves the caller's own `slide-N.png`, `report.pdf` and the
+allowlisted `assets/<file>` artwork, whitelisted by name and scoped to the
+`sr_run` cookie. The page labels each slide, offers **Download all** (PDF plus
+every PNG, staggered so the browser allows the burst), an **Open in Stats** link
+to the deck's own year (`/stats?from=<year>-01-01&to=<year>-12-31`, or up to
+today for the current year; the range is computed on the server by
 `statsRangeForYear()`), keeps the deck scoped to the year in the URL and opens
 any slide in a full-size gallery dialog with previous/next buttons and the
 keyboard arrows (`web/components/SlideGallery.jsx`, index arithmetic in
 `web/lib/gallery.js`).
+
+The deck's accent defaults to the expressive gold in
+`config.colors.wrappedAccent` (`#f2b544`) — the monthly report keeps its cyan —
+and the form starts from that value, remembers a chosen accent in
+`sr_wrapped_accent_v1` and sends it as `accent` with the next render. Its three
+presets (top artist, top album, top track) fetch that year's own artwork through
+`/api/wrapped-file?name=assets/…`, hand the blob to
+`web/lib/palette-image.js` (the same median-cut extraction the generator uses)
+and set the accent from the result; changing only the accent re-renders the deck
+from the cached `wrapped/<year>/report.json`.
 
 The artefact directory is `generated/wrapped/<year>/` for the CLI and
 `generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck shares the

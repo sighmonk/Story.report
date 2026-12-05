@@ -92,6 +92,9 @@ The template lives in `lib/wrapped-template.js` (with the monthly body shared
 from `lib/monthly-template.js`), so `npm run wrapped:fixture` can render the
 whole deck from synthetic data without an account.
 
+### Can I change the wrapped deck's colours?
+Yes. The deck renders in a vivid gold accent by default; the **Accent Color** field in the form changes it, keeps the choice in this browser and sends it with the next render. **Top artist**, **Top album** and **Top track** preset the accent from that year's own artwork, using the same palette extraction as the generator's colour presets. Re-rendering for a colour does not fetch the year again.
+
 ### Where do the suggestions come from?
 The **Beyond your rotation** card on `/stats` and the matching wrapped slide
 come from public ListenBrainz data — similar artists and collaborative-filtering
