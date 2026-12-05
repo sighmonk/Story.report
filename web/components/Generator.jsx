@@ -1748,6 +1748,7 @@ export default function Generator({ cachedMonths = [] }) {
             <label style={labelStyle}>
               <span style={labelTextStyle}>Top Artists Mosaic Count</span>
               <select value={mosaicArtistCount} onChange={(e) => setMosaicArtistCount(parseInt(e.target.value))} style={selectStyle}>
+                <option value={4}>4 artists</option>
                 <option value={5}>5 artists</option>
                 <option value={8}>8 artists</option>
               </select>
