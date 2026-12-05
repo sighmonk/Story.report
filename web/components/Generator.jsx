@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { medianCutQuantize, extractBackgroundAndAccent } from '../lib/palette';
+import { paletteFromUrl } from '../lib/palette-image';
 import ColorField from './ColorField';
 import MonthPicker from './MonthPicker';
 import Tooltip from './Tooltip';
@@ -1160,42 +1160,10 @@ export default function Generator({ cachedMonths = [] }) {
 
   // ---- Color presets from generated images ----
 
-  function loadImage(url) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('Could not load image for color extraction'));
-      img.src = url;
-    });
-  }
-
-  // Sample the image down to a small grid, run median-cut quantization,
-  // and return a { bg, accent } hex pair extracted from the artwork.
+  // Sample the image, run median-cut quantization and return a { bg, accent }
+  // hex pair extracted from the artwork.
   async function extractPaletteFromAsset(file) {
-    const url = `/api/report-assets?file=${encodeURIComponent(file)}`;
-    const img = await loadImage(url);
-
-    const size = 96;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-
-    const scale = Math.max(size / img.naturalWidth, size / img.naturalHeight);
-    const w = img.naturalWidth * scale;
-    const h = img.naturalHeight * scale;
-    ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-
-    const imageData = ctx.getImageData(0, 0, size, size).data;
-    const pixels = [];
-    for (let i = 0; i < imageData.length; i += 4) {
-      if (imageData[i + 3] < 125) continue; // skip transparent pixels
-      pixels.push([imageData[i], imageData[i + 1], imageData[i + 2]]);
-    }
-
-    const palette = medianCutQuantize(pixels, 8);
-    return extractBackgroundAndAccent(palette);
+    return paletteFromUrl(`/api/report-assets?file=${encodeURIComponent(file)}`);
   }
 
   async function applyImagePreset(type) {

@@ -20,6 +20,9 @@ export const config = {
   colors: {
     background: '#0f0f0f', // Near-black background (same as the web default)
     accent: '#00d9ff', // Cyan accent (same as the web default)
+    // The yearly deck defaults to a more expressive gold; the monthly report
+    // keeps the cyan accent above.
+    wrappedAccent: '#f2b544',
     text: '#ffffff', // White
     textMuted: '#666666', // Dark gray
   },

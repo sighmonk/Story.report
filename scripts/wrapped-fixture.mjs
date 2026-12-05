@@ -14,6 +14,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { aggregateListeningData } from '../lib/aggregate.js';
+import { config } from '../config.js';
 import { formatListeningTime } from '../lib/duration.js';
 import { createListen } from '../lib/listens.js';
 import { buildWrapped } from '../lib/wrapped.js';
@@ -155,7 +156,7 @@ function main() {
       secondarySpec: '"Inter"',
       bgColorHex: '#0f0f0f',
       textColor: 'ffffff',
-      accentColorHex: '#e8d5a3',
+      accentColorHex: config.colors.wrappedAccent,
       displayName: 'fixture listener',
       formatListening: (ms) => formatListeningTime(ms, 'auto'),
       renderTagCloud: TAG_CLOUD,

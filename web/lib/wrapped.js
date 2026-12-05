@@ -31,3 +31,36 @@ export function yearOptions(currentYear = defaultWrappedYear()) {
 export function wrappedYearHref(year) {
   return `/wrapped?year=${year}`;
 }
+
+/**
+ * Accent of the wrapped deck, remembered per browser.
+ *
+ * Mirrors `config.colors.wrappedAccent`: the deck renders this gold when the form
+ * sends no accent, so the form starts from the same value and a visitor who
+ * never touches it gets exactly the server default.
+ */
+export const WRAPPED_ACCENT_ENTRY = 'sr_wrapped_accent_v1';
+export const WRAPPED_DEFAULT_ACCENT = '#f2b544';
+
+const HEX_COLOUR = /^#[0-9a-f]{6}$/i;
+
+/** A valid stored accent, or the deck default. Never throws. */
+export function readWrappedAccent(storage) {
+  try {
+    const value = storage?.getItem?.(WRAPPED_ACCENT_ENTRY);
+    return HEX_COLOUR.test(value || '') ? value.toLowerCase() : WRAPPED_DEFAULT_ACCENT;
+  } catch {
+    return WRAPPED_DEFAULT_ACCENT;
+  }
+}
+
+/** Stores a valid accent; returns false (and writes nothing) for anything else. */
+export function saveWrappedAccent(storage, value) {
+  if (!HEX_COLOUR.test(value || '')) return false;
+  try {
+    storage?.setItem?.(WRAPPED_ACCENT_ENTRY, value.toLowerCase());
+    return true;
+  } catch {
+    return false;
+  }
+}
