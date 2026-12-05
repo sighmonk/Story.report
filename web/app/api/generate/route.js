@@ -187,10 +187,18 @@ async function POSTHandler(request) {
     }
   }
 
-  const response = NextResponse.json(result.body, {
-    status: result.status,
-    headers: result.headers,
-  });
+  const response = NextResponse.json(
+    {
+      ...result.body,
+      // The preview needs to know how many pages it can page through; it is the
+      // same count /api/report-image reports in X-Report-Pages.
+      ...(result.status === 200 ? { pages: storage.reportPages(runId).length || 1 } : {}),
+    },
+    {
+      status: result.status,
+      headers: result.headers,
+    }
+  );
   if (getRunId(request) !== runId) {
     response.cookies.set(RUN_COOKIE, runId, runCookieOptions());
   }

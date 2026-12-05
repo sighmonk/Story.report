@@ -30,6 +30,25 @@ function createLocalStorage() {
       return path.join(runDir(runId), 'report.png');
     },
 
+    // The monthly report can need more than one page: `report-<n>.png`. Page 1
+    // is also written as `report.png`, which is what older runs and the CLI have.
+    reportPagePath(runId, page = 1) {
+      const index = Number.parseInt(page, 10);
+      const safe = Number.isInteger(index) && index >= 1 ? index : 1;
+      return path.join(runDir(runId), `report-${safe}.png`);
+    },
+
+    reportPages(runId) {
+      try {
+        return fs
+          .readdirSync(runDir(runId))
+          .filter((name) => /^report-\d+\.png$/.test(name))
+          .sort((left, right) => Number(left.match(/\d+/)[0]) - Number(right.match(/\d+/)[0]));
+      } catch {
+        return [];
+      }
+    },
+
     reportJsonPath(runId) {
       return path.join(runDir(runId), 'report.json');
     },
@@ -124,8 +143,16 @@ function createLocalStorage() {
       return path.join(this.assetsDir(runId), path.basename(name));
     },
 
-    async readReportImage(runId) {
-      return fs.promises.readFile(this.reportImagePath(runId));
+    async readReportImage(runId, page = 1) {
+      try {
+        return await fs.promises.readFile(this.reportPagePath(runId, page));
+      } catch (error) {
+        // Runs written before multi-page renders only have report.png.
+        if (Number.parseInt(page, 10) === 1) {
+          return fs.promises.readFile(this.reportImagePath(runId));
+        }
+        throw error;
+      }
     },
 
     async readAsset(runId, name) {
