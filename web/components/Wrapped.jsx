@@ -212,19 +212,6 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
 
   // Downloads are separate navigations, so they are staggered: browsers block a
   // burst of programmatic clicks from a single user gesture.
-  function downloadAll() {
-    ['report.pdf', ...slides].forEach((name, index) => {
-      setTimeout(() => {
-        const link = document.createElement('a');
-        link.href = `/api/wrapped-file?year=${year}&name=${name}`;
-        link.download = `story-report-${year}-${name}`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      }, index * 400);
-    });
-  }
-
   return (
     <div style={{ maxWidth: '1080px', margin: '0 auto', padding: '40px 20px 20px' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
@@ -422,9 +409,13 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
             >
               Download PDF
             </a>
-            <button type="button" onClick={downloadAll} style={{ ...linkButtonStyle, cursor: 'pointer' }}>
+            <a
+              href={`/api/wrapped-zip?year=${year}`}
+              download={`story-report-${year}.zip`}
+              style={linkButtonStyle}
+            >
               Download all
-            </button>
+            </a>
             {statsHref && (
               <Link href={statsHref} style={linkButtonStyle}>
                 Open in Stats
