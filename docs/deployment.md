@@ -358,7 +358,10 @@ storage driver with `Cache-Control: no-store`:
 
 Use it for container health checks, uptime monitoring and the post-deploy
 verification step. Alert on `storage.freeBytes` and on `storage.bytes` nearing
-`storage.maxBytes` so the box never fills before the retention sweep runs.
+`storage.maxBytes` so the box never fills before the retention sweep runs. The
+walk that produces `storage.runs`/`storage.bytes` is cached for 15 s, so polling
+the endpoint often costs one directory walk per window, not one per request;
+`freeBytes` is read live on every call.
 
 ## Rollback
 

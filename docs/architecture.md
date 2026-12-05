@@ -721,7 +721,10 @@ images. Today there is a single `local` driver that keeps everything under
 `generated/runs/<runId>/`; an object store can be added behind the same
 interface without touching the route handlers. `/api/health` reports the active
 driver (`storage: { driver: 'local' }`) next to the queue snapshot
-(`queue: { running, pending, maxConcurrency }`).
+(`queue: { running, pending, maxConcurrency }`). The `runs`/`bytes` measurement
+is cached for 15 s (`web/lib/usage-cache.js`), so the container healthcheck and
+any uptime monitor cannot turn the endpoint into a full walk of
+`generated/runs/` on every request; `freeBytes` stays live.
 
 ### Share actions
 
