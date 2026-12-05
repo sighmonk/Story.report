@@ -161,7 +161,7 @@ async function fetchRange({
     generatedAt,
   });
   const year =
-    kind === 'year'
+    kind === 'year' || kind === 'year-to-date'
       ? buildWrapped({
           year: Number(range.from.slice(0, 4)),
           listens,
@@ -171,7 +171,12 @@ async function fetchRange({
         })
       : null;
   if (year) {
-    year.monthly = yearMonthSeries(Number(range.from.slice(0, 4)), monthlyBuckets(listens));
+    const yearNumber = Number(range.from.slice(0, 4));
+    year.monthly = yearMonthSeries(yearNumber, monthlyBuckets(listens));
+    if (kind === 'year-to-date') {
+      // Hide the months that have not happened yet instead of plotting zeros.
+      year.monthly = year.monthly.slice(0, Number(range.to.slice(5, 7)));
+    }
   }
 
   // Suggestions are metadata, never plays: they are built for the current range
