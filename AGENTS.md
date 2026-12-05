@@ -47,6 +47,7 @@ Primary runtime entrypoint:
 - web/lib/route-error.js (turns an unexpected route exception into a JSON 500)
 - web/lib/fonts-cache.js (shared cache of the fonts Typst can render)
 - web/lib/disk-budget.js (REPORT_MAX_RUNS / REPORT_MAX_DISK_MB eviction before a render)
+- web/lib/usage-cache.js (15 s cache of the /api/health storage walk)
 - web/lib/turnstile.js (optional human verification; skipped without a secret)
 - web/lib/log.js (structured render logs without credentials)
 - web/lib/metrics.js (in-memory render metrics exposed by /api/health)
