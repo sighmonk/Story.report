@@ -310,19 +310,24 @@ weight × the artist's share of the selected plays), cosine similarity for the e
 as the secondary value), classical MDS over `1 - cosine` (double-centred squared distances, power
 iteration with a fixed iteration count and a fixed seed, sign-stabilised so the drawing never
 flips) for the coordinates, connected components at a 0.45 cosine threshold for the clusters, and
-the dominant genre pair as each cluster's label. An artist without a shared genre stays isolated, an
-artist with no genre data is left out of the map entirely, and a degenerate matrix falls back to a
-circle, so the same range always draws the same picture. The page renders it from the cached stats
-entry — a monthly `report.json` carries no per-artist tags, so that path shows a note instead — with
-the expand dialog, a `<title>` per node and edge, a legend whose artist chips carry tooltips, and a
-visually hidden table of cluster → artists.
+the dominant genre pair as each cluster's label. An artist whose similarity stays under the
+threshold but who shares a genre with another mapped artist gets one attachment edge to that
+artist (`attachGenreSingletons`), so a sparse artist joins its closest scene instead of becoming a
+one-artist cluster; only an artist that shares no genre with anybody stays isolated, labelled
+`<artist> · no shared genre`. An artist with no genre data is left out of the map entirely, and a
+degenerate matrix falls back to a circle, so the same range always draws the same picture. The page
+renders it from the cached stats entry — a monthly `report.json` carries no per-artist tags, so that
+path shows a note instead — with the expand dialog, a `<title>` per node and edge, a legend whose
+artist chips carry tooltips, and a visually hidden table of cluster → artists.
 
 `buildCoherence` walks the listens ordered by time and looks only at neighbouring plays by different
 artists (both present in the map): the mean cosine is the transition similarity, the share of those
 transitions that stay inside one cluster is the cluster share, and the play-weighted tag weights give
 the dominant genre and the Shannon entropy. The thresholds behind `Cohesive`, `Mixed` and
-`Genre-hopping` live in the module. Nothing crosses a period boundary, so the numbers describe this
-range's own listening only.
+`Genre-hopping` live in the module. Cluster membership includes the genre attachments above, so two
+artists that share one genre count as the same scene even when their cosine is under the edge
+threshold. Nothing crosses a period boundary, so the numbers describe this range's own listening
+only.
 
 **Exports.** `web/app/api/stats-export/route.js` serves CSV tables
 (`topArtists`, `topAlbums`, `topTracks`, `perDay`, `months`) and SVG charts
