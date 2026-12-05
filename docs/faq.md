@@ -200,6 +200,9 @@ The report covers the previous full calendar month by default. Click a month til
 ### Does the default report update when the month changes?
 Yes. A report cached for this browser is only reused for the period it was built from, so opening `/app` in a new month with the default period fetches the new month instead of re-rendering the old one. Use **Fetch new data** when you want a fresh fetch inside the same period, for example after scrobbling more of that month.
 
+### How do I choose the period on the statistics page?
+`/stats` has the same month tiles plus a **Whole year** select with the last five complete years and the current year so far (`2026 (so far)`, plain `2026` once December 31 makes it complete). An incomplete year shows only the months that have happened, never future zeros. The date fields accept any other range.
+
 ### What is the artist map on the statistics page?
 `/stats` groups the top artists that have genre tags by how similar their genres are: two artists with nearly the same tags end up close together, a shared tag family forms a coloured cluster, and the legend names each cluster after its two strongest genres. An artist whose tags differ a lot from everyone else still joins the scene it shares at least one genre with; an artist whose genres nobody else shares is shown as its own island, labelled "no shared genre". The map is computed from your own range's listens and the public genre data of the providers, so the same range always draws the same picture. It needs at least five artists with genre data, so a very short range, or a period whose artists carry no tags, shows a note instead. Hovering a node (or reading the legend) gives the exact plays and genres.
 
