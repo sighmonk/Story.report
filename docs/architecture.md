@@ -356,7 +356,8 @@ Typst pages from the same typography, colours and helpers as the monthly report:
    and listening time.
 2. **Year in numbers** — a standalone summary: plays and listening time, unique
    artists/albums/tracks, an eight-portrait mosaic, the top artist, album and
-   track, the year's top tags and the active-day/streak footer.
+   track, a day-by-day heatmap of the whole year and the active-day/streak
+   footer.
 3. **Monthly summary** — the default monthly report rendered for the whole year
    through the shared body (`lib/monthly-template.js`): header, big play count,
    counts, mosaic, top items with artwork, word cloud and footer.
@@ -374,8 +375,7 @@ Typst pages from the same typography, colours and helpers as the monthly report:
    and two smaller series underneath: different albums and different artists per
    month, with the busiest/quietest month.
 10. **Listening clock** — centred primaviz hour and Monday-first weekday bar
-    charts with the peak bar in the accent, a weekday × hour heatmap and a
-    calendar heatmap of the whole year.
+    charts with the peak bar in the accent, and the weekday × hour heatmap.
 11. **Records** — busiest day and week, longest streak, active days, top-5
     share, plays per active day, listening time and artist count, plus a panel
     with the most played artist.
