@@ -135,6 +135,9 @@
 .charts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  /* A collapsed card must shrink to its summary instead of stretching to the
+     tallest card in the row. */
+  align-items: start;
   gap: 14px;
 }
 
@@ -445,6 +448,7 @@ details.card[open] > summary .chevron {
 .tables {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-items: start;
   gap: 14px;
 }
 

@@ -287,7 +287,10 @@ control inside the `<summary>`, a CSS chevron that rotates on `[open]` and a
 focus ring for keyboard users. Everything starts expanded, so the page looks
 unchanged until a reader collapses a card, and the disclosure needs no client
 JavaScript; the summary tiles, artist map, how-connected, year, discovery and
-comparison cards stay open.
+comparison cards stay open. The chart and table grids align their items to the
+start, so a collapsed card shrinks to its summary instead of keeping the tallest
+height in the row; the summary tiles keep stretching, because they cannot be
+collapsed and equal heights read as one row.
 
 **Album genres and track tags.** The stats route also asks the adapter for the
 tags of the range's top five releases and recordings (`getAlbumTags` /
