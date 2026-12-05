@@ -688,7 +688,7 @@ export default function Generator({ cachedMonths = [] }) {
       if (data && data.ok) {
         const faces = await loadFonts(false);
         setFontFetchStatus(
-          statusMessage('success', `Done — ${faces ? faces.length : 0} fonts available`)
+          statusMessage('success', `Done — ${faces ? faces.length : 0} fonts bundled`)
         );
         setTimeout(() => setFontFetchStatus(null), 4000);
       } else {
@@ -711,11 +711,6 @@ export default function Generator({ cachedMonths = [] }) {
       options: group.options.filter((opt) => isTypstFontAvailable(opt.value, typstFaces)),
     })).filter((group) => group.options.length > 0);
   }, [typstFaces]);
-
-  const allCatalogOptions = FONT_GROUPS.flatMap((g) => g.options);
-  const availableFontCount = typstFaces
-    ? allCatalogOptions.filter((opt) => isTypstFontAvailable(opt.value, typstFaces)).length
-    : null;
 
   // Enter in the account fields starts the same flow as the button. The
   // predicate mirrors the button's disabled state so the key is a no-op while
@@ -1622,14 +1617,9 @@ export default function Generator({ cachedMonths = [] }) {
             </select>
           </label>
 
-          {/* Font availability + optional Google Fonts download */}
+          {/* Optional Google Fonts download; hidden where the API disallows it */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {availableFontCount != null && (
-              <span style={{ color: '#888', fontSize: '12px', fontWeight: '400' }}>
-                {availableFontCount} fonts available on this server
-              </span>
-            )}
-            {canDownloadFonts ? (
+            {canDownloadFonts && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                 <Tooltip label="Optional: bundles the Google Fonts into fonts/ on this server. Not needed when the deployment already ships them (Docker does).">
                   <button
@@ -1647,11 +1637,6 @@ export default function Generator({ cachedMonths = [] }) {
                   style={{ fontSize: '12px', fontWeight: '400' }}
                 />
               </div>
-            ) : (
-              <span style={{ color: '#6f6f79', fontSize: '12px', fontWeight: '400' }}>
-                Bundle more families with <code>npm run fonts</code> on the server; this
-                deployment does not accept downloads.
-              </span>
             )}
           </div>
 
