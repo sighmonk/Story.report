@@ -20,6 +20,13 @@ import {
   reduceRenderPhase,
 } from '../lib/render-phase';
 import { waitForReportImage } from '../lib/report-image';
+import {
+  clampReportPage,
+  parseReportPages,
+  reportPageLabel,
+  stepReportPage,
+  withReportPage,
+} from '../lib/report-pages';
 import RenderProgress from './RenderProgress';
 import MiniPreview from './MiniPreview';
 import ImportNote from './ImportNote';
@@ -307,6 +314,10 @@ export default function Generator({ cachedMonths = [] }) {
   const [status, setStatus] = useState(null);
   const [imageUrl, setImageUrl] = useState(null);
   const [imageVersion, setImageVersion] = useState(0);
+  // A report can need more than one page; `page` is the page in view and every
+  // preview action (copy, download, share) uses it.
+  const [pageCount, setPageCount] = useState(1);
+  const [page, setPage] = useState(1);
   // Set when the period or account changes: the current preview was rendered
   // from other data, and a provider fetch only starts when the visitor confirms.
   const [pendingDataChange, setPendingDataChange] = useState(false);
@@ -354,6 +365,10 @@ export default function Generator({ cachedMonths = [] }) {
   const pendingDataChangeRef = useRef(false);
   // The real preview column, so the phone mini-card hides while it is on screen.
   const previewRef = useRef(null);
+
+  // The page in view, as a URL: the preview <img> and every action read this
+  // instead of imageUrl, so copy/download/share always follow the arrows.
+  const pageImageUrl = withReportPage(imageUrl, page, pageCount);
 
   // Username of the selected source; each source keeps its own value so
   // switching back and forth does not mix identities.
@@ -952,9 +967,15 @@ export default function Generator({ cachedMonths = [] }) {
       // Set the signature in the same commit that swaps the preview, so no
       // effect run can compare the old signature with the new image.
       renderedDataRef.current = requestSignature;
+      // A superseded render answers without a page count, so ask the image
+      // route for it in that case.
+      const total =
+        parsed.data && parsed.data.pages ? parseReportPages(parsed.data.pages) : await fetchReportPageCount();
       setImageVersion(version);
+      setPageCount(total);
+      setPage(1);
       setImageUrl('/api/report-image?ts=' + version);
-      prefetchReportBlob(requestId);
+      prefetchReportBlob(1, requestId);
       // Clear status after 2 seconds, unless a newer request replaced this one.
       setTimeout(() => {
         if (requestId === generateRequestRef.current) setStatus(null);
@@ -992,44 +1013,72 @@ export default function Generator({ cachedMonths = [] }) {
 
   // ---- Preview actions (copy / download) ----
 
-  async function fetchReportBlob() {
+  // The page count travels with the PNG as a header, so a preview that was
+  // restored or superseded still knows how many pages it can page through.
+  async function fetchReportPageCount() {
+    try {
+      const resp = await fetch('/api/report-image?ts=' + Date.now(), {
+        method: 'HEAD',
+        cache: 'no-store',
+      });
+      if (!resp.ok) return 1;
+      return parseReportPages(resp.headers.get('x-report-pages'));
+    } catch {
+      return 1;
+    }
+  }
+
+  async function fetchReportBlob(pageNumber = page) {
     // Bypass every HTTP cache layer: the preview <img> may still show an older
     // render, and the downloaded file must match the latest generated PNG.
-    const resp = await fetch(`/api/report-image?ts=${Date.now()}`, { cache: 'no-store' });
+    const url = withReportPage(`/api/report-image?ts=${Date.now()}`, pageNumber, pageCount);
+    const resp = await fetch(url, { cache: 'no-store' });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     return resp.blob();
   }
 
   /**
-   * Keep the rendered PNG in memory so a share handler can call
+   * Keep one page's PNG in memory so a share handler can call
    * navigator.share() before its first await. Never rejects: on failure the
    * share actions fall back to downloading the image.
    */
-  async function prefetchReportBlob(requestId) {
+  async function prefetchReportBlob(pageNumber = 1, requestId = generateRequestRef.current) {
     try {
-      const blob = await fetchReportBlob();
+      const blob = await fetchReportBlob(pageNumber);
       // Drop a prefetch that finished after a newer render started.
-      if (requestId === generateRequestRef.current) reportBlobRef.current = blob;
+      if (requestId === generateRequestRef.current) {
+        reportBlobRef.current = { page: pageNumber, blob };
+      }
     } catch {
       if (requestId === generateRequestRef.current) reportBlobRef.current = null;
     }
   }
 
-  /** The cached PNG as a File, or null when the prefetch has not finished. */
+  // Follow the arrows with the prefetch, so sharing the page in view keeps the
+  // click gesture the share sheet needs.
+  useEffect(() => {
+    if (!imageUrl || page === 1) return;
+    prefetchReportBlob(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageUrl, page, pageCount]);
+
+  /** The cached PNG of the page in view as a File, or null when it is missing. */
   function cachedReportFile() {
-    const blob = reportBlobRef.current;
-    if (!blob) return null;
-    return new File([blob], reportFilename(), { type: blob.type || 'image/png' });
+    const cached = reportBlobRef.current;
+    if (!cached || cached.page !== page) return null;
+    return new File([cached.blob], reportFilename(new Date(), page, pageCount), {
+      type: cached.blob.type || 'image/png',
+    });
   }
 
   async function downloadReportImage(successMessage = 'PNG downloaded') {
-    const href = reportDownloadUrl(imageUrl);
+    const href = reportDownloadUrl(pageImageUrl);
     if (!href) return;
     // A plain link to the attachment URL: the browser downloads it without
     // navigating, so no blob: URL is created and iOS stays on the page.
     const a = document.createElement('a');
     a.href = href;
-    a.download = reportFilename();
+    a.download = reportFilename(new Date(), page, pageCount);
     a.rel = 'noopener';
     document.body.appendChild(a);
     a.click();
@@ -1039,7 +1088,7 @@ export default function Generator({ cachedMonths = [] }) {
   }
 
   async function copyReportImage() {
-    if (!imageUrl) return;
+    if (!pageImageUrl) return;
     // The async clipboard image API needs a secure context (HTTPS or localhost).
     if (typeof navigator === 'undefined' || !navigator.clipboard || typeof ClipboardItem === 'undefined') {
       setCopyStatus(
@@ -1051,7 +1100,7 @@ export default function Generator({ cachedMonths = [] }) {
       return;
     }
     try {
-      const blob = await fetchReportBlob();
+      const blob = await fetchReportBlob(page);
       await navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]);
       setCopyStatus(statusMessage('success', 'Image copied to clipboard'));
     } catch (err) {
@@ -1094,7 +1143,7 @@ export default function Generator({ cachedMonths = [] }) {
   }
 
   async function shareNative() {
-    if (!imageUrl) return;
+    if (!pageImageUrl) return;
     // Same gesture rule as Instagram: navigator.share() has to run before the
     // first await, so a prefetched PNG is shared straight from the click.
     const cached = cachedReportFile();
@@ -1111,8 +1160,10 @@ export default function Generator({ cachedMonths = [] }) {
     }
     // Prefetch missed or failed: fetch the PNG, then share.
     try {
-      const blob = await fetchReportBlob();
-      const file = new File([blob], reportFilename(), { type: blob.type || 'image/png' });
+      const blob = await fetchReportBlob(page);
+      const file = new File([blob], reportFilename(new Date(), page, pageCount), {
+        type: blob.type || 'image/png',
+      });
       await navigator.share(buildNativeSharePayload(file, { displayName }));
       flashCopyStatus('success', 'Shared');
     } catch (err) {
@@ -1121,7 +1172,7 @@ export default function Generator({ cachedMonths = [] }) {
   }
 
   function shareToInstagram() {
-    if (!imageUrl) return;
+    if (!pageImageUrl) return;
     const file = cachedReportFile();
     // Instagram registers with the system share sheet on Android and iOS, and
     // that is the only way a web page can hand it the image. The call must stay
@@ -1768,7 +1819,7 @@ export default function Generator({ cachedMonths = [] }) {
 
             <span style={{ ...labelTextStyle, display: 'block', marginTop: '14px' }}>More insights</span>
             <span style={{ color: '#8a8a8a', fontSize: '12px', display: 'block', marginTop: '4px' }}>
-              Off by default. Two or more modules shrink the mosaic to one row; genre bars replace the word cloud.
+              Off by default. Genre bars replace the word cloud; modules that no longer fit flow to a second page instead of shrinking the report.
             </span>
             {[
               ['Busiest and quietest day', enableBusiestDay, setEnableBusiestDay],
@@ -1983,8 +2034,8 @@ export default function Generator({ cachedMonths = [] }) {
             </Tooltip>
             <Tooltip label={imageUrl ? 'Download image (PNG)' : 'Generate an image first'}>
               <a
-                href={imageUrl ? reportDownloadUrl(imageUrl) : undefined}
-                download={reportFilename()}
+                href={imageUrl ? reportDownloadUrl(pageImageUrl) : undefined}
+                download={reportFilename(new Date(), page, pageCount)}
                 onClick={(event) => {
                   if (!imageUrl || isLoading) {
                     event.preventDefault();
@@ -2099,9 +2150,76 @@ export default function Generator({ cachedMonths = [] }) {
           onRetry={() => generateReport(true)}
         />
 
-        <div className="generator-preview-canvas">
+        {/* A report longer than one page: the arrows switch pages, and the note
+            says how to get back to a single page. */}
+        {imageUrl && pageCount > 1 && (
+          <>
+            <div
+              role="group"
+              aria-label="Report pages"
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}
+            >
+              <button
+                type="button"
+                onClick={() => setPage((current) => stepReportPage(current, -1, pageCount))}
+                disabled={page <= 1}
+                aria-label="Previous page"
+                style={{
+                  ...buttonSecondaryStyle,
+                  fontSize: '13px',
+                  padding: '6px 12px',
+                  opacity: page <= 1 ? 0.4 : 1,
+                  cursor: page <= 1 ? 'not-allowed' : 'pointer',
+                }}
+              >
+                ‹
+              </button>
+              <span style={{ fontSize: '13px', color: '#aaa', fontVariantNumeric: 'tabular-nums' }}>
+                {reportPageLabel(page, pageCount)}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((current) => stepReportPage(current, 1, pageCount))}
+                disabled={page >= pageCount}
+                aria-label="Next page"
+                style={{
+                  ...buttonSecondaryStyle,
+                  fontSize: '13px',
+                  padding: '6px 12px',
+                  opacity: page >= pageCount ? 0.4 : 1,
+                  cursor: page >= pageCount ? 'not-allowed' : 'pointer',
+                }}
+              >
+                ›
+              </button>
+            </div>
+            <div role="status" style={{ fontSize: '13px', color: '#aaa', textAlign: 'center' }}>
+              This report needs {pageCount} pages — uncheck a module to keep it on one page.
+            </div>
+          </>
+        )}
+
+        <div
+          className="generator-preview-canvas"
+          // Arrow keys page through the preview whenever it has focus.
+          tabIndex={imageUrl && pageCount > 1 ? 0 : undefined}
+          onKeyDown={(event) => {
+            if (pageCount <= 1) return;
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              setPage((current) => stepReportPage(current, -1, pageCount));
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              setPage((current) => stepReportPage(current, 1, pageCount));
+            }
+          }}
+        >
           {imageUrl ? (
-            <img key={imageVersion} src={imageUrl} alt="Generated report preview" />
+            <img
+              key={`${imageVersion}-${clampReportPage(page, pageCount)}`}
+              src={pageImageUrl}
+              alt={`Generated report preview, page ${clampReportPage(page, pageCount)} of ${pageCount}`}
+            />
           ) : (
             <span style={{ color: '#555', fontSize: '14px' }}>
               {credState === 'ok'
@@ -2117,7 +2235,7 @@ export default function Generator({ cachedMonths = [] }) {
     <MiniPreview
       phase={phase}
       elapsedMs={elapsedMs}
-      imageUrl={imageUrl}
+      imageUrl={pageImageUrl}
       error={status?.tone === 'error' ? status.text : ''}
       previewRef={previewRef}
     />

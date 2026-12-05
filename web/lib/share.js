@@ -25,8 +25,14 @@ export function buildXIntentUrl({ text = SHARE_TEXT, url }) {
  */
 
 /** Download filename for a report, dated so repeated downloads do not clash. */
-export function reportFilename(date = new Date()) {
-  return `story-report-${date.toISOString().slice(0, 10)}.png`;
+export function reportFilename(date = new Date(), page = 1, total = 1) {
+  const day = date.toISOString().slice(0, 10);
+  const pages = Number.parseInt(String(total ?? ''), 10);
+  const index = Number.parseInt(String(page ?? ''), 10);
+  // A one-page report keeps the old name; a longer report says which page this
+  // file is, so downloading the whole story does not overwrite itself.
+  const suffix = pages > 1 ? `-p${index >= 1 ? index : 1}` : '';
+  return `story-report-${day}${suffix}.png`;
 }
 
 /**

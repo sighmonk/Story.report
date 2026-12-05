@@ -34,6 +34,15 @@ describe('reportFilename', () => {
   it('is derived from the report date', () => {
     assert.equal(reportFilename(new Date('2026-02-03T10:20:30Z')), 'story-report-2026-02-03.png');
   });
+
+  it('names the page once the report has more than one', () => {
+    const date = new Date('2026-02-03T10:20:30Z');
+
+    assert.equal(reportFilename(date, 1, 2), 'story-report-2026-02-03-p1.png');
+    assert.equal(reportFilename(date, 2, 2), 'story-report-2026-02-03-p2.png');
+    // A single page keeps the plain name even when the index is passed.
+    assert.equal(reportFilename(date, 1, 1), 'story-report-2026-02-03.png');
+  });
 });
 
 describe('reportDownloadUrl', () => {
