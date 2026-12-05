@@ -7,6 +7,7 @@ import StatsAccountForm from '../../components/StatsAccountForm';
 import StatsExport from '../../components/StatsExport';
 import StatsPeriodPicker from '../../components/StatsPeriodPicker';
 import Tooltip from '../../components/Tooltip';
+import TreemapZoom from '../../components/TreemapZoom';
 import { getRunId } from '../../lib/runs.js';
 import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
 import {
@@ -393,12 +394,11 @@ function TreemapBody({ rows, title, limit = 8, expanded = false, total, otherLab
 
   return (
     <>
-      <div
+      <TreemapZoom
         className={styles.treemap}
-        role="group"
-        aria-label={`${title}: ${items
+        label={`${title}: ${items
           .map((item) => `${item.label} ${formatPercent(item.share)}`)
-          .join(', ')}.`}
+          .join(', ')}`}
       >
         {items.map((item, index) => (
           <Tooltip
@@ -430,7 +430,7 @@ function TreemapBody({ rows, title, limit = 8, expanded = false, total, otherLab
             </span>
           </Tooltip>
         ))}
-      </div>
+      </TreemapZoom>
       <details className={styles.details} open={expanded || undefined}>
         <summary className={styles.summary}>Share values</summary>
         <ul className={styles.dayList}>
