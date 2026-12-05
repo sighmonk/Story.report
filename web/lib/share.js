@@ -30,6 +30,21 @@ export function reportFilename(date = new Date()) {
 }
 
 /**
+ * Download URL for the rendered report, derived from the preview URL.
+ *
+ * `/api/report-image` answers the PNG inline for the preview; `?download=1`
+ * adds a `Content-Disposition` so the browser saves it natively. A synthetic
+ * click on a `blob:` URL is treated as a navigation by iOS WebKit, which ends
+ * on "This page couldn't load" even though the file was saved.
+ */
+export function reportDownloadUrl(imageUrl) {
+  if (!imageUrl) return null;
+  const url = new URL(imageUrl, 'https://story.report');
+  url.searchParams.set('download', '1');
+  return `${url.pathname}${url.search}`;
+}
+
+/**
  * Display names are free text, so one shaped like a domain ("Story.report")
  * would be autolinked the same way. Break the dot so the token stays plain.
  */

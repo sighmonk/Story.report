@@ -6,6 +6,7 @@ import {
   buildNativeSharePayload,
   buildShareText,
   buildXIntentUrl,
+  reportDownloadUrl,
   reportFilename,
 } from './share.js';
 
@@ -32,6 +33,21 @@ describe('buildXIntentUrl', () => {
 describe('reportFilename', () => {
   it('is derived from the report date', () => {
     assert.equal(reportFilename(new Date('2026-02-03T10:20:30Z')), 'story-report-2026-02-03.png');
+  });
+});
+
+describe('reportDownloadUrl', () => {
+  it('adds the download flag to the preview URL', () => {
+    assert.equal(
+      reportDownloadUrl('/api/report-image?ts=5'),
+      '/api/report-image?ts=5&download=1'
+    );
+    assert.equal(reportDownloadUrl('/api/report-image'), '/api/report-image?download=1');
+  });
+
+  it('returns null when there is no rendered report', () => {
+    assert.equal(reportDownloadUrl(null), null);
+    assert.equal(reportDownloadUrl(''), null);
   });
 });
 
