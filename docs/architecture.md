@@ -417,8 +417,10 @@ the year, an optional `accent` (`#rrggbb`) and optional Turnstile token, runs
 `index.js` through the same render queue and returns the slide count.
 `/api/wrapped-file` serves the caller's own `slide-N.png`, `report.pdf` and the
 allowlisted `assets/<file>` artwork, whitelisted by name and scoped to the
-`sr_run` cookie. The page labels each slide, offers **Download all** (PDF plus
-every PNG, staggered so the browser allows the burst), an **Open in Stats** link
+`sr_run` cookie. The page labels each slide, offers **Download all** as one ZIP
+from `/api/wrapped-zip` (the PDF and every PNG, written by the pure stored-entry
+writer in `web/lib/zip.js`; PNGs are already compressed, so there is no
+dependency and nothing to deflate), an **Open in Stats** link
 to the deck's own year (`/stats?from=<year>-01-01&to=<year>-12-31`, or up to
 today for the current year; the range is computed on the server by
 `statsRangeForYear()`), keeps the deck scoped to the year in the URL and opens
