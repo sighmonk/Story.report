@@ -36,10 +36,29 @@ export function isWholeYear(from, to) {
   return /^\d{4}-01-01$/.test(from || '') && /^\d{4}-12-31$/.test(to || '') && from.slice(0, 4) === to.slice(0, 4);
 }
 
-/** 'month' | 'months' | 'year' | 'custom' | 'none' */
+/**
+ * January 1 of a year up to a date before December 31 of the same year: the
+ * current year in the picker, which must not present future months as data.
+ * A range ending on December 31 is a whole year, not year-to-date.
+ */
+export function isYearToDate(from, to) {
+  if (!/^\d{4}-01-01$/.test(from || '')) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(to || '')) return false;
+  const year = from.slice(0, 4);
+  return to.startsWith(`${year}-`) && to >= from && to < `${year}-12-31`;
+}
+
+/** Local `YYYY-MM-DD`, so a picker range never comes from UTC midnight. */
+export function todayIso(now = new Date()) {
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** 'month' | 'months' | 'year' | 'year-to-date' | 'custom' | 'none' */
 export function rangeKind(from, to) {
   if (!from || !to) return 'none';
   if (isWholeYear(from, to)) return 'year';
+  if (isYearToDate(from, to)) return 'year-to-date';
   const months = rangeToMonths(from, to);
   if (months.length === 1) return 'month';
   if (months.length > 1) return 'months';
@@ -55,11 +74,23 @@ export function defaultRange(now = new Date()) {
   return monthToRange(monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1)));
 }
 
-/** The last `count` complete years, newest first, as whole-year ranges. */
+/**
+ * The last `count` complete years plus the current one, which ends today and is
+ * labelled "(so far)" until December 31 makes it a complete year. Newest first.
+ */
 export function yearOptions(now = new Date(), count = 5) {
-  const years = [];
+  const currentYear = now.getFullYear();
+  const today = todayIso(now);
+  const years = [
+    {
+      year: currentYear,
+      label: today === `${currentYear}-12-31` ? String(currentYear) : `${currentYear} (so far)`,
+      from: `${currentYear}-01-01`,
+      to: today,
+    },
+  ];
   for (let index = 1; index <= count; index += 1) {
-    const year = now.getFullYear() - index;
+    const year = currentYear - index;
     years.push({ year, label: String(year), from: `${year}-01-01`, to: `${year}-12-31` });
   }
   return years;

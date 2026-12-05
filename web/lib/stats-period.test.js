@@ -38,12 +38,15 @@ describe('rangeKind', () => {
     assert.equal(rangeKind('2026-10-01', '2026-10-31'), 'month');
     assert.equal(rangeKind('2026-09-01', '2026-10-31'), 'months');
     assert.equal(rangeKind('2025-01-01', '2025-12-31'), 'year');
+    assert.equal(rangeKind('2026-01-01', '2026-12-05'), 'year-to-date');
+    assert.equal(rangeKind('2026-01-01', '2026-01-01'), 'year-to-date');
     assert.equal(rangeKind('2026-10-05', '2026-10-20'), 'custom');
     assert.equal(rangeKind(null, null), 'none');
   });
 
   it('does not treat a year spanning two calendar years as a whole year', () => {
     assert.equal(isWholeYear('2025-01-01', '2026-12-31'), false);
+    assert.equal(rangeKind('2025-01-01', '2026-12-31'), 'months');
   });
 });
 
@@ -69,13 +72,41 @@ describe('defaultRange', () => {
 });
 
 describe('yearOptions', () => {
-  it('lists complete years newest first', () => {
+  it('lists the current year first, ending today', () => {
     const years = yearOptions(new Date(2026, 5, 1), 2);
     assert.deepEqual(
       years.map((entry) => entry.year),
-      [2025, 2024]
+      [2026, 2025, 2024]
     );
-    assert.deepEqual(years[0], { year: 2025, label: '2025', from: '2025-01-01', to: '2025-12-31' });
+    assert.deepEqual(years[0], {
+      year: 2026,
+      label: '2026 (so far)',
+      from: '2026-01-01',
+      to: '2026-06-01',
+    });
+    assert.deepEqual(years[1], { year: 2025, label: '2025', from: '2025-01-01', to: '2025-12-31' });
+  });
+
+  it('labels December 31 as a complete year', () => {
+    const [current] = yearOptions(new Date(2026, 11, 31), 1);
+    assert.deepEqual(current, {
+      year: 2026,
+      label: '2026',
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+    assert.equal(rangeKind(current.from, current.to), 'year');
+  });
+
+  it('offers a one-day current year on January 1', () => {
+    const [current] = yearOptions(new Date(2026, 0, 1), 1);
+    assert.deepEqual(current, {
+      year: 2026,
+      label: '2026 (so far)',
+      from: '2026-01-01',
+      to: '2026-01-01',
+    });
+    assert.equal(rangeKind(current.from, current.to), 'year-to-date');
   });
 });
 

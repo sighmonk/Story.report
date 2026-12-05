@@ -212,7 +212,12 @@ range is not in the run-scoped cache, `web/components/StatsAccountForm.jsx`
 validates the visitor's own account (ListenBrainz username or Last.fm Pro key)
 and posts `{from,to,source,username,apiKey}`. `web/lib/stats-fetch.js` enforces a
 400-day cap, no reversed or future range, and builds the equal-length previous
-range. The route reads listens through the normal `lib/sources/` adapters,
+range. `web/lib/stats-period.js` classifies the range as `month`, `months`,
+`year`, `year-to-date` or `custom`; the Whole year select offers the last five
+complete years plus the current year up to today (`YYYY (so far)`, or plain
+`YYYY` on 31 December), and a `year-to-date` range gets the same yearly view with
+only the months that have happened. The route reads listens through the normal
+`lib/sources/` adapters,
 aggregates them with `lib/aggregate.js`, asks the adapter for tags
 (`getTopTags` / `getArtistTags`), and builds the view with `buildStatsView()`.
 `GET` accepts the same fields in the query string for a bookmarkable fetch, but

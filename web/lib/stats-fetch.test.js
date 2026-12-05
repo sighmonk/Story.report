@@ -37,6 +37,13 @@ describe('stats request rules', () => {
     assert.match(tooLong.error, new RegExp(String(STATS_MAX_DAYS)));
   });
 
+  it('accepts the current year up to today as year-to-date', () => {
+    const result = validateStatsRange({ from: '2026-01-01', to: '2026-12-03' }, { now: NOW });
+    assert.equal(result.ok, true);
+    assert.equal(result.body.kind, 'year-to-date');
+    assert.equal(result.body.days, 337);
+  });
+
   it('rejects malformed, reversed and future ranges', () => {
     assert.equal(validateStatsRange({ from: '2026-11-01' }, { now: NOW }).ok, false);
     assert.equal(validateStatsRange({ from: '2026-11-30', to: '2026-11-01' }, { now: NOW }).ok, false);

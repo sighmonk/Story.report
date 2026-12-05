@@ -5,7 +5,9 @@
  * Pure and dependency-free so the route and the tests agree on the same rules.
  */
 
-import { parseDateParam, rangeKind } from './stats-period.js';
+import { parseDateParam, rangeKind, todayIso } from './stats-period.js';
+
+export { todayIso };
 
 export const STATS_MAX_DAYS = 400;
 export const STATS_MAX_LISTENS = 100_000;
@@ -46,11 +48,6 @@ export function previousRange({ from, to }) {
   const days = dayCount(from, to);
   const previousTo = shiftDate(from, -1);
   return { from: shiftDate(previousTo, -(days - 1)), to: previousTo };
-}
-
-export function todayIso(now = new Date()) {
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export function normalizeStatsSource(value) {
