@@ -115,7 +115,7 @@ Optional overrides (the web UI sets them per run):
 | --- | --- |
 | `REPORT_DATE_FROM` / `REPORT_DATE_TO` | Custom range, ISO `YYYY-MM-DD`, interpreted in local time |
 | `REPORT_FONT` / `REPORT_FONT_SECONDARY` | Primary / secondary font family |
-| `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex) |
+| `REPORT_BG` / `REPORT_ACCENT` | Background / accent color (hex); defaults `#0f0f0f` / `#00d9ff` |
 | `REPORT_TEXT_COLOR_MODE` | `auto`, `light` or `dark` |
 | `REPORT_TIME_UNITS` | `auto` (default), `hours` or `minutes` |
 | `REPORT_FOOTER_TEXT` | Footer text (empty hides the footer) |

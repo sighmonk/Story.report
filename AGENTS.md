@@ -287,8 +287,8 @@ The web UI communicates with the generator through environment variables:
 
 - REPORT_FONT - Font family selection (primary)
 - REPORT_FONT_SECONDARY - Secondary font for labels/captions (falls back to the primary font when empty)
-- REPORT_BG - Background color hex
-- REPORT_ACCENT - Accent color hex
+- REPORT_BG - Background color hex (default #0f0f0f)
+- REPORT_ACCENT - Accent color hex (default #00d9ff)
 - REPORT_FOOTER_TEXT - Custom footer (empty = no footer)
 - REPORT_DISPLAY_NAME - Label in the report header instead of the Last.fm username
 - REPORT_DATE_FROM/REPORT_DATE_TO - Custom date range

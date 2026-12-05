@@ -525,7 +525,7 @@ export function generateTypstTemplate(data) {
     text: textColor,
     textMuted: textColor,
     background: bgColorHex,
-    secondary: REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3',
+    secondary: REPORT_OVERRIDES.accent || config.colors.accent || '#00d9ff',
   };
 
   // Optional modules need vertical room, so the base report tightens the top
@@ -581,7 +581,7 @@ export function generateTypstTemplate(data) {
   // visitor (1…30, default 30) and does not change with the optional modules:
   // the spiral cloud spans the full content width in every layout. `cloudTags`
   // is the genre ranking, optionally widened with non-genre tags.
-  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
+  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.accent || '#00d9ff';
   const wordCloudCount = REPORT_OVERRIDES.wordCloudTagCount;
   const cloudWords = Array.isArray(cloudTags) && cloudTags.length > 0 ? cloudTags : topTags;
   // The monthly story asks for a larger range than the defaults: primaviz sizes
@@ -1158,7 +1158,7 @@ function generateWrappedTemplate(data) {
   const secondaryFontValue =
     REPORT_OVERRIDES.fontSecondary || typography.fontSecondary || primaryFontValue;
   const bgColorHex = REPORT_OVERRIDES.bg || config.colors.background || '#0f0f0f';
-  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.secondary || '#e8d5a3';
+  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.accent || '#00d9ff';
 
   return buildWrappedTypst(data, {
     fontSpec: resolveTypstFontSpec(primaryFontValue, typography.monoFont),
@@ -1339,11 +1339,7 @@ async function main() {
     // Apply environment overrides (from UI) into config
     if (REPORT_OVERRIDES.font) config.typography.font = REPORT_OVERRIDES.font;
     if (REPORT_OVERRIDES.bg) config.colors.background = REPORT_OVERRIDES.bg;
-    if (REPORT_OVERRIDES.accent) {
-      // Ensure accent shows up in template - set both primary and secondary
-      config.colors.primary = REPORT_OVERRIDES.accent;
-      config.colors.secondary = REPORT_OVERRIDES.accent;
-    }
+    if (REPORT_OVERRIDES.accent) config.colors.accent = REPORT_OVERRIDES.accent;
 
     // Generate Typst template
     const typstTemplate = generateTypstTemplate(templateData);

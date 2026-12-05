@@ -18,9 +18,8 @@ export const config = {
 
   // Colors
   colors: {
-    background: '#1a1a1a', // Dark background
-    primary: '#00d9ff', // Cyan accent
-    secondary: '#aaaaaa', // Gray
+    background: '#0f0f0f', // Near-black background (same as the web default)
+    accent: '#00d9ff', // Cyan accent (same as the web default)
     text: '#ffffff', // White
     textMuted: '#666666', // Dark gray
   },
