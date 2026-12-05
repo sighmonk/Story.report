@@ -1,5 +1,6 @@
 import { Inter_Tight, Instrument_Serif } from 'next/font/google';
 import './globals.css';
+import { resolveSiteUrl } from '../lib/site-url';
 
 const sans = Inter_Tight({
   subsets: ['latin'],
@@ -16,22 +17,14 @@ const display = Instrument_Serif({
 });
 
 // Public origin of the deployed site. Set NEXT_PUBLIC_SITE_URL when the landing
-// page is built for Cloudflare Pages so canonical and Open Graph URLs are absolute.
-function resolveSiteUrl() {
-  const raw = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
-  if (!raw) return null;
-  try {
-    return new URL(raw);
-  } catch {
-    return null;
-  }
-}
-
+// page is built for Cloudflare Pages so canonical and Open Graph URLs are
+// absolute; without it the module falls back to the public origin instead of
+// letting Next.js emit http://localhost:3000.
 const siteUrl = resolveSiteUrl();
 
 export const metadata = {
-  metadataBase: siteUrl || undefined,
-  alternates: siteUrl ? { canonical: '/' } : undefined,
+  metadataBase: siteUrl,
+  alternates: { canonical: './' },
   title: 'Story.report — your month in music',
   description:
     'Turn a month of ListenBrainz listens (or Last.fm scrobbles) into a 1080×1920 Instagram Story: top artists, albums, tracks and tags, styled the way you want. Free and open source.',
@@ -47,7 +40,7 @@ export const metadata = {
     description:
       'Turn a month of listening into a shareable Instagram Story, styled the way you want.',
     type: 'website',
-    url: siteUrl ? '/' : undefined,
+    url: './',
     images: [
       {
         url: '/opengraph-image.png',

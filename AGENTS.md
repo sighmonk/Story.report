@@ -44,6 +44,8 @@ Primary runtime entrypoint:
 - web/lib/rate-limit.js (per-client token bucket for the public API routes)
 - web/lib/limits.js (JSON body cap and field-length validation)
 - web/lib/http-json.js (reads a response as JSON; readable error for an HTML body)
+- web/lib/site-url.js (public origin for canonical and Open Graph URLs; defaults to
+  the deployed site)
 - web/lib/route-error.js (turns an unexpected route exception into a JSON 500)
 - web/lib/fonts-cache.js (shared cache of the fonts Typst can render)
 - web/lib/disk-budget.js (REPORT_MAX_RUNS / REPORT_MAX_DISK_MB eviction before a render)
@@ -330,6 +332,8 @@ The web UI communicates with the generator through environment variables:
 - REPORT_YEAR - year for REPORT_PERIOD=year (default: the previous calendar year)
 - NEXT_PUBLIC_APP_URL - Absolute URL of the generator when the landing page is hosted on Cloudflare Pages (unset links to /app)
 - NEXT_PUBLIC_SITE_URL - Public origin of the landing page, used for canonical and og:url
+  (falls back to https://storyreport.sighmonk.com, so a build without it can never
+  advertise localhost)
 
 All overrides are optional; defaults apply if not specified.
 
