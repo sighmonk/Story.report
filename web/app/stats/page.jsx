@@ -10,6 +10,7 @@ import Tooltip from '../../components/Tooltip';
 import TreemapZoom from '../../components/TreemapZoom';
 import { getRunId } from '../../lib/runs.js';
 import { entityLinks, profileUrl, tagUrl } from '../../lib/music-links.js';
+import { sourceLabel as sourceName } from '../../lib/sources.js';
 import {
   buildHeatmapWeeks,
   buildShareSegments,
@@ -64,7 +65,7 @@ function formatRangeLabel(range) {
 }
 
 function sourceLabel(source) {
-  return source === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
+  return sourceName(source);
 }
 
 async function loadCachedReport(runId) {

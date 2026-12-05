@@ -7,10 +7,12 @@ import { useRouter } from 'next/navigation';
 import ImportNote from './ImportNote';
 import ForgetAccountButton from './ForgetAccountButton';
 import SlideGallery from './SlideGallery';
+import SpotifyImport from './SpotifyImport';
 import ColorField from './ColorField';
 import { migrateLegacyAccount, forgetAccount, saveAccount } from '../lib/account';
 import { readJsonResponse } from '../lib/http-json';
 import { paletteFromBlob } from '../lib/palette-image';
+import { SOURCE_OPTIONS, isImportSource, sourceLabel as sourceName } from '../lib/sources';
 import {
   WRAPPED_DEFAULT_ACCENT,
   readWrappedAccent,
@@ -79,7 +81,8 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
   const router = useRouter();
   const [year, setYear] = useState(initialYear);
   const [source, setSource] = useState('listenbrainz');
-  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '' });
+  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '', librefm: '' });
+  const [importedLabel, setImportedLabel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [hasRememberedAccount, setHasRememberedAccount] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -88,7 +91,9 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
   const [accent, setAccent] = useState(WRAPPED_DEFAULT_ACCENT);
   const [presetStatus, setPresetStatus] = useState(null);
 
-  const username = usernames[source];
+  const importSource = isImportSource(source);
+  const username = importSource ? importedLabel : usernames[source];
+  const accountLabel = importSource ? 'Spotify export' : sourceName(source);
 
   function updateUsername(value) {
     setUsernames((current) => ({ ...current, [source]: value }));
@@ -114,13 +119,14 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
     setUsernames({
       listenbrainz: account.usernames.listenbrainz || '',
       lastfm: account.usernames.lastfm || '',
+      librefm: account.usernames.librefm || '',
     });
     setHasRememberedAccount(true);
   }, []);
 
   function forgetRememberedAccount() {
     forgetAccount(window.localStorage);
-    setUsernames({ listenbrainz: '', lastfm: '' });
+    setUsernames({ listenbrainz: '', lastfm: '', librefm: '' });
     setApiKey('');
     setHasRememberedAccount(false);
   }
@@ -159,7 +165,7 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
 
   async function generate(event) {
     event.preventDefault();
-    if (busy || !username.trim()) return;
+    if (busy || !username?.trim()) return;
     const renderYear = year;
     setBusy(true);
     setStatus({ tone: 'progress', text: `Rendering ${renderYear}… This can take a minute.` });
@@ -189,7 +195,7 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
         return;
       }
       setStatus({ tone: 'success', text: `${renderYear} is ready — ${data.slides} slides.` });
-      if (saveAccount(window.localStorage, { source, username: username.trim() })) {
+      if (!importSource && saveAccount(window.localStorage, { source, username: username.trim() })) {
         setHasRememberedAccount(true);
       }
       // The slide list is resolved on the server from the URL, so the freshly
@@ -263,10 +269,7 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
         </label>
 
         <div style={{ display: 'flex', gap: '8px' }}>
-          {[
-            { id: 'listenbrainz', label: 'ListenBrainz' },
-            { id: 'lastfm', label: 'Last.fm' },
-          ].map((option) => (
+          {SOURCE_OPTIONS.map((option) => (
             <button
               key={option.id}
               type="button"
@@ -288,17 +291,23 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
 
         <ImportNote />
 
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
-          {source === 'lastfm' ? 'Last.fm username' : 'ListenBrainz username'}
-          <input
-            type="text"
-            value={username}
-            onChange={(event) => updateUsername(event.target.value)}
-            placeholder="e.g. your_username"
-            autoComplete="off"
-            style={inputStyle}
+        {importSource ? (
+          <SpotifyImport
+            onImported={(info) => setImportedLabel(info?.label || 'Spotify export')}
           />
-        </label>
+        ) : (
+          <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
+            {accountLabel} username
+            <input
+              type="text"
+              value={username}
+              onChange={(event) => updateUsername(event.target.value)}
+              placeholder="e.g. your_username"
+              autoComplete="off"
+              style={inputStyle}
+            />
+          </label>
+        )}
 
         {source === 'lastfm' && (
           <label style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px', color: '#bdb7ab' }}>
@@ -356,7 +365,7 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
           )}
         </div>
 
-        <button type="submit" style={buttonStyle} disabled={busy || !username.trim()}>
+        <button type="submit" style={buttonStyle} disabled={busy || !username?.trim()}>
           {busy ? 'Rendering…' : `Render ${year}`}
         </button>
 
@@ -377,11 +386,13 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null, 
           fetch again until the retention window clears them.
         </p>
         <p style={{ margin: 0, fontSize: '12px', color: '#6f6f79', lineHeight: 1.5 }}>
-          {hasRememberedAccount
-            ? 'This browser remembers the source and username for the generator, statistics and yearly wrapped. The API key is never stored.'
-            : 'Rendering remembers the source and username in this browser for the generator, statistics and yearly wrapped. The API key is never stored.'}
+          {importSource
+            ? 'The import stays in this browser’s run on the server: no Spotify account is connected and no provider is called for your plays.'
+            : hasRememberedAccount
+              ? 'This browser remembers the source and username for the generator, statistics and yearly wrapped. The API key is never stored.'
+              : 'Rendering remembers the source and username in this browser for the generator, statistics and yearly wrapped. The API key is never stored.'}
         </p>
-        {hasRememberedAccount && (
+        {hasRememberedAccount && !importSource && (
           <ForgetAccountButton
             onForgot={forgetRememberedAccount}
             style={{

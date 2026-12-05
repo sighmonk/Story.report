@@ -30,10 +30,12 @@ import {
 import RenderProgress from './RenderProgress';
 import MiniPreview from './MiniPreview';
 import ImportNote from './ImportNote';
+import SpotifyImport from './SpotifyImport';
 import SiteFooter from './SiteFooter';
 import Turnstile from './Turnstile';
 import ForgetAccountButton from './ForgetAccountButton';
 import { forgetAccount, migrateLegacyAccount, saveAccount } from '../lib/account';
+import { SOURCE_OPTIONS, isImportSource, sourceLabel as sourceName } from '../lib/sources';
 import {
   buildNativeSharePayload,
   buildShareText,
@@ -211,11 +213,8 @@ const GOOGLE_FONTS_HREF =
   GOOGLE_FONT_FAMILIES.map((family) => `family=${family.replace(/ /g, '+')}`).join('&') +
   '&display=swap';
 
-// ListenBrainz is the default: it is free and needs no API key.
-const SOURCE_OPTIONS = [
-  { id: 'listenbrainz', label: 'ListenBrainz', hint: 'Free, no API key needed' },
-  { id: 'lastfm', label: 'Last.fm (legacy)', hint: 'Requires a Last.fm Pro API key' },
-];
+// ListenBrainz is the default: it is free and needs no API key. The list and
+// the notes live in web/lib/sources.js so all three pages agree.
 
 // CSS fallback stack used only to preview a font in the <select>.
 function fontPreviewFamily(fontName) {
@@ -301,7 +300,8 @@ export default function Generator({ cachedMonths = [] }) {
   // Data source and per-source account. ListenBrainz needs a username only;
   // Last.fm needs a username plus a Pro-backed API key.
   const [source, setSource] = useState('listenbrainz');
-  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '' });
+  const [usernames, setUsernames] = useState({ listenbrainz: '', lastfm: '', librefm: '' });
+  const [importedLabel, setImportedLabel] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [showApiKey, setShowApiKey] = useState(false);
   const [credState, setCredState] = useState('idle'); // idle | checking | ok | error
@@ -371,9 +371,11 @@ export default function Generator({ cachedMonths = [] }) {
   const pageImageUrl = withReportPage(imageUrl, page, pageCount);
 
   // Username of the selected source; each source keeps its own value so
-  // switching back and forth does not mix identities.
-  const username = usernames[source];
-  const sourceLabel = source === 'lastfm' ? 'Last.fm' : 'ListenBrainz';
+  // switching back and forth does not mix identities. The import has no
+  // account: its label comes from the history uploaded in this browser.
+  const importSource = isImportSource(source);
+  const username = importSource ? importedLabel : usernames[source];
+  const sourceLabel = importSource ? 'Spotify export' : sourceName(source);
   const currentDataSignature = dataSignature({ source, username, customDateRange, from, to });
   // Read by the debounced render and the replay timer, which run with the state
   // of the render that scheduled them.
@@ -480,6 +482,7 @@ export default function Generator({ cachedMonths = [] }) {
     setUsernames({
       listenbrainz: account.usernames.listenbrainz || '',
       lastfm: account.usernames.lastfm || '',
+      librefm: account.usernames.librefm || '',
     });
     setHasRememberedAccount(true);
   }, []);
@@ -634,7 +637,7 @@ export default function Generator({ cachedMonths = [] }) {
   // run cookie and any rendered report are left alone.
   function forgetRememberedAccount() {
     forgetAccount(window.localStorage);
-    setUsernames({ listenbrainz: '', lastfm: '' });
+    setUsernames({ listenbrainz: '', lastfm: '', librefm: '' });
     setApiKey('');
     setHasRememberedAccount(false);
   }
@@ -748,7 +751,9 @@ export default function Generator({ cachedMonths = [] }) {
       setCredStatus(
         needsKey
           ? 'A Last.fm username and API key are required.'
-          : 'A ListenBrainz username is required.'
+          : importSource
+            ? 'Import your Spotify export first.'
+            : `A ${sourceLabel} username is required.`
       );
       return;
     }
@@ -779,8 +784,9 @@ export default function Generator({ cachedMonths = [] }) {
           `Valid: ${data.user.username} — ${data.user.totalListens.toLocaleString('en-US')} ${unit}`
         );
         // A verified account is the one this browser remembers for all three
-        // modules. The API key stays in memory for this render only.
-        if (saveAccount(window.localStorage, { source, username: user })) {
+        // modules. The API key stays in memory for this render only, and an
+        // uploaded export has no account to remember.
+        if (!importSource && saveAccount(window.localStorage, { source, username: user })) {
           setHasRememberedAccount(true);
         }
         // Credentials verified — regenerate using them right away.
@@ -818,7 +824,9 @@ export default function Generator({ cachedMonths = [] }) {
           'error',
           source === 'lastfm'
             ? 'Verify your Last.fm username and API key first.'
-            : 'Verify your ListenBrainz username first.'
+            : importSource
+              ? 'Import your Spotify export first.'
+              : `Verify your ${sourceLabel} username first.`
         )
       );
       return;
@@ -1455,22 +1463,34 @@ export default function Generator({ cachedMonths = [] }) {
 
             <ImportNote />
 
-            <label style={labelStyle}>
-              <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
-                {source === 'lastfm' ? 'Last.fm Username' : 'ListenBrainz Username'}
-              </span>
-              <input
-                type="text"
-                value={username}
-                onChange={(e) => updateUsername(e.target.value)}
-                onKeyDown={handleAccountKeyDown}
-                style={inputStyle}
-                placeholder="e.g. your_username"
-                autoComplete="off"
-                spellCheck={false}
-                enterKeyHint="go"
+            {importSource ? (
+              <SpotifyImport
+                onImported={(info) => {
+                  setImportedLabel(info?.label || 'Spotify export');
+                  credsReadyRef.current = false;
+                  setCredState('idle');
+                  setCredStatus('');
+                }}
+                turnstileToken={turnstileToken}
               />
-            </label>
+            ) : (
+              <label style={labelStyle}>
+                <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>
+                  {sourceLabel} Username
+                </span>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => updateUsername(e.target.value)}
+                  onKeyDown={handleAccountKeyDown}
+                  style={inputStyle}
+                  placeholder="e.g. your_username"
+                  autoComplete="off"
+                  spellCheck={false}
+                  enterKeyHint="go"
+                />
+              </label>
+            )}
 
             {source === 'lastfm' && (
               <label style={labelStyle}>
@@ -1580,7 +1600,9 @@ export default function Generator({ cachedMonths = [] }) {
             <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', textTransform: 'none', letterSpacing: '0' }}>
               {source === 'lastfm'
                 ? 'Last.fm needs a Pro API key — see the note above.'
-                : 'No API key needed — see the note above.'}
+                : importSource
+                  ? 'Reads the export you upload here — no account and no API key.'
+                  : 'No API key needed — see the note above.'}
             </span>
           </div>
 
@@ -2226,7 +2248,9 @@ export default function Generator({ cachedMonths = [] }) {
                 ? 'No preview yet'
                 : source === 'lastfm'
                   ? 'Add your Last.fm username and API key to see your report'
-                  : 'Add your ListenBrainz username to see your report'}
+                  : importSource
+                    ? 'Import your Spotify export to see your report'
+                    : `Add your ${sourceLabel} username to see your report`}
             </span>
           )}
         </div>
