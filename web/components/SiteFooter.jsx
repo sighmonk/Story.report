@@ -53,9 +53,10 @@ export default function SiteFooter({ compact = false }) {
       </nav>
       {!compact && (
         <p style={{ margin: 0, lineHeight: 1.5 }}>
-          Story.report is open source and not affiliated with MetaBrainz, Last.fm or Instagram.
-          Listening data comes from ListenBrainz and MusicBrainz, or from the Last.fm API when the
-          legacy source is selected.
+          Story.report is open source and not affiliated with MetaBrainz, Last.fm,
+          Spotify or Instagram. Listening data comes from ListenBrainz, Libre.fm and
+          MusicBrainz, from the Last.fm API when the legacy source is selected, or from a
+          Spotify export you upload in your own browser.
         </p>
       )}
     </footer>

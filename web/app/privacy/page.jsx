@@ -61,8 +61,10 @@ export default function PrivacyPage() {
 
         <h2 className={styles.heading}>Third parties</h2>
         <p className={styles.paragraph}>
-          Listening data is read from ListenBrainz and MusicBrainz, or from the Last.fm API when you
-          select the legacy source; those services see the requests made on your behalf. Artist
+          Listening data is read from ListenBrainz, Libre.fm and MusicBrainz, or from the Last.fm
+          API when you select the legacy source; those services see the requests made on your
+          behalf. A Spotify export is unpacked in your browser and only the compact history is
+          uploaded, so Spotify is never contacted by this server. Artist
           images and tags may be resolved through Deezer, Apple Music and the Cover Art Archive.
           These requests carry only the artist, album or track names needed for the image — never
           your credentials. See{' '}

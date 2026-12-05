@@ -67,6 +67,12 @@ export default function ImportNote({ style }) {
           route instead.
         </p>
         <p style={paragraphStyle}>
+          <strong style={strongStyle}>No import at all</strong> — pick{' '}
+          <strong style={strongStyle}>Spotify export</strong> as the source above and upload the
+          ZIP Spotify emails you: the page reads it in your browser and skips ListenBrainz
+          entirely. Libre.fm accounts can be read directly the same way.
+        </p>
+        <p style={paragraphStyle}>
           Pick one source — importing the same history twice creates duplicate listens.{' '}
           <ExternalLink href={FAQ_URL}>Step-by-step import guide</ExternalLink>
         </p>
