@@ -667,6 +667,12 @@ own render — without the cookie they answer 404. The UI ignores responses from
 superseded requests, and the Download/Copy buttons fetch the PNG with
 `cache: no-store` so the file always matches the preview.
 
+A cached `report.json` is only reused for the period the child process resolved:
+`lib/report-cache.js` compares its `monthRange` with the range
+`index.js` is about to fetch, so a run directory that outlives a calendar
+rollover refetches the new default month instead of re-rendering the old one.
+The default period is an empty `from`/`to`, so the request alone cannot tell.
+
 ### Render pipeline
 
 A render is three steps, all inside the web process:
