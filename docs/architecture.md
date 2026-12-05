@@ -664,8 +664,11 @@ run directory, `generated/runs/<runId>/`. The run id is an opaque 128-bit value
 stored in an `httpOnly` cookie (`sr_run`), so `/api/report-image`,
 `/api/report-images` and `/api/report-assets` can only ever return the caller's
 own render — without the cookie they answer 404. The UI ignores responses from
-superseded requests, and the Download/Copy buttons fetch the PNG with
-`cache: no-store` so the file always matches the preview.
+superseded requests. Copy and Share fetch the PNG with `cache: no-store` so the
+file always matches the preview; Download is a direct link to the same URL with
+`?download=1`, which makes the route answer `Content-Disposition: attachment`,
+so the browser saves the file natively instead of the page navigating to a
+`blob:` URL (iOS WebKit turned that into "This page couldn't load").
 
 A cached `report.json` is only reused for the period the child process resolved:
 `lib/report-cache.js` compares its `monthRange` with the range
