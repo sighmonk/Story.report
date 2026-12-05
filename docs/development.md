@@ -135,7 +135,7 @@ Web build-time variables (only for the landing page split):
 | Variable | Description |
 | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | Absolute URL of the generator when the landing page is hosted separately; unset links to `/app` on the same origin |
-| `NEXT_PUBLIC_SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute |
+| `NEXT_PUBLIC_SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute per route (falls back to `https://storyreport.sighmonk.com` when unset) |
 
 ## Conventions
 

@@ -181,7 +181,7 @@ the page links to the generator through `NEXT_PUBLIC_APP_URL`.
 | Setting | Where | Purpose |
 | --- | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | repository variable `APP_URL` | Absolute URL of the generator (e.g. `https://app.example.com`); without it the buttons link to `/app` on the same origin |
-| `NEXT_PUBLIC_SITE_URL` | repository variable `SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute |
+| `NEXT_PUBLIC_SITE_URL` | repository variable `SITE_URL` | Public origin of the landing page; makes the canonical and `og:url` absolute (also a CD build arg, falling back to `https://storyreport.sighmonk.com`) |
 | `CLOUDFLARE_API_TOKEN` | repository secret | API token with the **Cloudflare Pages: Edit** permission |
 | `CLOUDFLARE_ACCOUNT_ID` | repository secret | Cloudflare account id |
 | `PAGES_PROJECT` | repository variable | Pages project name (defaults to `story-report-landing`) |
