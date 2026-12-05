@@ -70,7 +70,7 @@ By default, the report covers the previous full calendar month:
 - through the last day of that month (23:59:59).
 
 ### Can I change the date range?
-Yes. Click a **month tile** to report on that whole month, turn on **Select months** to add more months with plain taps (handy on a phone, where there is no Shift key), or Shift-click a second tile on a keyboard to cover a contiguous multi-month range. For an arbitrary range, open **Advanced** and use the "Date From" and "Date To" fields (ISO format: YYYY-MM-DD).
+Yes. Click a **month tile** to report on that whole month, turn on **Select multiple** to add more months with plain taps (handy on a phone, where there is no Shift key), or Shift-click a second tile on a keyboard to cover a contiguous multi-month range. For an arbitrary range, open **Advanced** and use the "Date From" and "Date To" fields (ISO format: YYYY-MM-DD).
 
 ### Is the data all-time?
 No. All core metrics are calculated from a single time range (the previous month by default, or your custom range) based on listens inside that window.
@@ -191,7 +191,7 @@ Both fields are required — the public API does not fall back to the instance's
 In the **Preview** panel use **Copy** to copy the PNG to the clipboard or **Download** to download it. Both buttons become active as soon as a report has been generated. Copying an image requires a secure context (HTTPS or `localhost`) — on plain HTTP over a LAN IP use **Download** instead.
 
 ### How do I export a custom date range?
-The report covers the previous full calendar month by default. Click a month tile to pick one month, turn on **Select months** to add or remove months with plain taps, Shift-click another tile to extend the range, or open **Advanced** for the `Date From` / `Date To` inputs. The tiles show which months already have a cached report for this browser.
+The report covers the previous full calendar month by default. Click a month tile to pick one month, turn on **Select multiple** to add or remove months with plain taps, Shift-click another tile to extend the range, or open **Advanced** for the `Date From` / `Date To` inputs. The tiles show which months already have a cached report for this browser.
 
 ### Does the default report update when the month changes?
 Yes. A report cached for this browser is only reused for the period it was built from, so opening `/app` in a new month with the default period fetches the new month instead of re-rendering the old one. Use **Fetch new data** when you want a fresh fetch inside the same period, for example after scrobbling more of that month.
