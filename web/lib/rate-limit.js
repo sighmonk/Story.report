@@ -8,6 +8,9 @@
 // the single-container deployment this app targets.
 
 const DEFAULT_WINDOW_MS = 60_000;
+// A caller that sends a fresh key per request would otherwise grow the bucket map
+// without limit until the next sweep, so the map has a hard ceiling.
+const DEFAULT_MAX_BUCKETS = 50_000;
 
 function positiveNumber(value, fallback) {
   const parsed = Number.parseFloat(value ?? '');
@@ -26,26 +29,44 @@ export function rateLimitConfig(env, name, defaultMax) {
   };
 }
 
-// x-forwarded-for is a comma separated list; the first entry is the client as
-// seen by the proxy. Without any header the request is limited as "unknown".
+// x-forwarded-for is a comma separated chain that every hop appends to, so the
+// leftmost entry is whatever the caller sent. Only hops written by our own edge
+// can be trusted: in the documented deployment Cloudflare sets CF-Connecting-IP
+// and cloudflared forwards it, so that header wins. The rightmost
+// X-Forwarded-For entry is the fallback for a local reverse proxy, and anything
+// unusable degrades to a shared bucket rather than an attacker-chosen key.
+const MAX_CLIENT_KEY_LENGTH = 45;
+const CLIENT_KEY_PATTERN = /^[A-Za-z0-9:.%_-]+$/;
+
+function usableClientKey(value) {
+  const key = String(value ?? '').trim();
+  if (!key || key.length > MAX_CLIENT_KEY_LENGTH) return null;
+  return CLIENT_KEY_PATTERN.test(key) ? key : null;
+}
+
 export function clientKey(headers) {
+  const connectingIp = usableClientKey(headers?.get?.('cf-connecting-ip'));
+  if (connectingIp) return connectingIp;
+
+  const realIp = usableClientKey(headers?.get?.('x-real-ip'));
+  if (realIp) return realIp;
+
   const forwarded = headers?.get?.('x-forwarded-for');
   if (forwarded) {
-    const first = String(forwarded).split(',')[0].trim();
-    if (first) return first;
-  }
-  const realIp = headers?.get?.('x-real-ip');
-  if (realIp) {
-    const value = String(realIp).trim();
-    if (value) return value;
+    const hops = String(forwarded).split(',');
+    for (let index = hops.length - 1; index >= 0; index -= 1) {
+      const hop = usableClientKey(hops[index]);
+      if (hop) return hop;
+    }
   }
   return 'unknown';
 }
 
 export class TokenBucketLimiter {
-  constructor({ max, windowMs, now = Date.now } = {}) {
+  constructor({ max, windowMs, maxBuckets, now = Date.now } = {}) {
     this.max = Math.max(1, Math.floor(max ?? 1));
     this.windowMs = Math.max(1, windowMs ?? DEFAULT_WINDOW_MS);
+    this.maxBuckets = Math.max(1, Math.floor(maxBuckets ?? DEFAULT_MAX_BUCKETS));
     this.now = now;
     this.buckets = new Map();
     this.lastSweepAt = now();
@@ -63,6 +84,7 @@ export class TokenBucketLimiter {
     if (!bucket) {
       bucket = { tokens: this.max, updatedAt: now };
       this.buckets.set(key, bucket);
+      this.trim();
     } else {
       const elapsed = Math.max(0, now - bucket.updatedAt);
       bucket.tokens = Math.min(this.max, bucket.tokens + elapsed * this.refillRatePerMs());
@@ -77,6 +99,19 @@ export class TokenBucketLimiter {
     const missing = 1 - bucket.tokens;
     const retryAfterSeconds = Math.max(1, Math.ceil(missing / this.refillRatePerMs() / 1000));
     return { ok: false, remaining: 0, retryAfterSeconds };
+  }
+
+  // Oldest keys go first: Map keeps insertion order and an existing key is never
+  // re-inserted, so the eviction order is stable.
+  trim() {
+    let removed = 0;
+    while (this.buckets.size > this.maxBuckets) {
+      const oldest = this.buckets.keys().next();
+      if (oldest.done) break;
+      this.buckets.delete(oldest.value);
+      removed += 1;
+    }
+    return removed;
   }
 
   // Buckets for clients that stopped calling would leak memory, so idle ones are

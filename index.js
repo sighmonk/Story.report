@@ -600,11 +600,11 @@ export function generateTypstTemplate(data) {
     });
   }
 
-  // Process footer text - preserve empty/null values
-  let footerTextSafe = null;
-  if (footerText && typeof footerText === 'string' && footerText.trim()) {
-    footerTextSafe = footerText.replace(/"/g, '\\"');
-  }
+  // Process footer text - preserve empty/null values. The template escapes the
+  // markup itself, so the raw string is passed through.
+  const footerTextSafe = footerText && typeof footerText === 'string' && footerText.trim()
+    ? footerText
+    : null;
 
   // Optional modules share rows so they fit one page (see buildOptionalModules).
   const modules = buildOptionalModules({
@@ -955,11 +955,10 @@ export function buildTemplateData(jsonReport) {
     },
     concentration,
   };
-  // The display name replaces the Last.fm username in the header. It is escaped
-  // because it comes from the user and is inserted into Typst markup.
-  const displayName = REPORT_OVERRIDES.displayName
-    ? escapeTypstMarkup(REPORT_OVERRIDES.displayName.trim())
-    : '';
+  // The display name replaces the provider username in the header. It stays raw
+  // here: buildMonthlyStoryBody escapes every value it interpolates, so escaping
+  // it now would double-escape the markup.
+  const displayName = REPORT_OVERRIDES.displayName ? REPORT_OVERRIDES.displayName.trim() : '';
 
   return {
     username: displayName || userInfo.username,
