@@ -281,7 +281,7 @@ function GenreBars({ tags, limit = 8 }) {
       {tags.slice(0, limit).map((tag) => (
         <Tooltip
           key={tag.name}
-          label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(tag.count / peak)} of the top genre`}
+          label={`${tag.name} · ${numberFormatter.format(tag.count)} weighted plays · ${formatPercent(tag.count / peak)} of the top genre`}
         >
           <li className={styles.genreRow}>
             <a
@@ -1534,9 +1534,9 @@ function StatisticsBody({
   }`;
   const artistShareNote = 'the biggest acts, sized by their share of all plays';
   const albumShareNote = 'the records, sized by their share of all plays';
-  const tagNote = 'weighted by the playcount of the artists they describe';
-  const albumNote = 'weighted by how often you played each release';
-  const trackNote = 'weighted by how often you played each recording';
+  const tagNote = 'weighted plays: each artist has its plays split across its tags by votes';
+  const albumNote = 'weighted plays: each release has its plays split across its genres by votes';
+  const trackNote = 'weighted plays: each recording has its plays split across its tags by votes';
   const sortedTags = sortTags(stats.tags);
   const tagPeak = sortedTags.reduce((max, tag) => Math.max(max, tag.count), 0);
   const tagRows = sortedTags.map((tag, index) => {
@@ -1544,7 +1544,7 @@ function StatisticsBody({
     return (
       <Tooltip
         key={tag.name}
-        label={`${tag.name} · ${numberFormatter.format(tag.count)} plays · ${formatPercent(weight)} of the top tag`}
+        label={`${tag.name} · ${numberFormatter.format(tag.count)} weighted plays · ${formatPercent(weight)} of the top tag`}
       >
         <li className={styles.tagRankRow}>
           <span className={styles.tagRankNumber} aria-hidden="true">
