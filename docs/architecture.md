@@ -162,6 +162,12 @@ waffle and per-row spark bars sit alongside the existing heatmaps and bar
 charts. Both treemaps size every tile against all plays in the range and fold
 the rows outside the top list into one neutral `Other artists` / `Other albums`
 tile, so the shares add up to the whole catalogue instead of to the drawn rows.
+A `'use client'` wrapper (`web/components/TreemapZoom.jsx`, arithmetic in
+`web/lib/treemap-zoom.js`) zooms a treemap in place with the wheel around the
+pointer, pans by dragging, and offers `+`, `−`, `Reset` and keyboard
+(`+`/`−`/`0`, arrows) — the same component serves the card and the expand dialog,
+and only the CSS transform changes, so the percentage layout and the artwork stay
+untouched.
 The plays-per-day calendar is drawn GitHub-contributions style:
 `buildHeatmapWeeks()` buckets the dense series into one column per Monday-first
 week with month labels across the top and weekday initials down the left, so a

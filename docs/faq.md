@@ -207,6 +207,9 @@ Yes. A report cached for this browser is only reused for the period it was built
 ### How do I choose the period on the statistics page?
 `/stats` has the same month tiles plus a **Whole year** select with the last five complete years and the current year so far (`2026 (so far)`, plain `2026` once December 31 makes it complete). An incomplete year shows only the months that have happened, never future zeros. The date fields accept any other range.
 
+### Can I zoom the artist and album treemaps?
+Yes. Scroll over a treemap to zoom in and out around the pointer, drag to pan while zoomed, and use the `+`, `−` and **Reset** buttons (or the `+`, `−`, `0` keys and the arrow keys) without a mouse wheel. The map keeps its layout and artwork; only the view is scaled. The page does not scroll while you zoom over the map.
+
 ### What is the artist map on the statistics page?
 `/stats` groups the top artists that have genre tags by how similar their genres are: two artists with nearly the same tags end up close together, a shared tag family forms a coloured cluster, and the legend names each cluster after its two strongest genres. An artist whose tags differ a lot from everyone else still joins the scene it shares at least one genre with; an artist whose genres nobody else shares is shown as its own island, labelled "no shared genre". The map is computed from your own range's listens and the public genre data of the providers, so the same range always draws the same picture. It needs at least five artists with genre data, so a very short range, or a period whose artists carry no tags, shows a note instead. Hovering a node (or reading the legend) gives the exact plays and genres.
 
