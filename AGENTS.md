@@ -324,6 +324,8 @@ The web UI communicates with the generator through environment variables:
   /api/generate (30/min), /api/validate (60/min), /api/fonts (10/min), ?refresh=1 (3/min)
   and /api/fetch-fonts (3/min); 429 carries Retry-After
 - MAX_JSON_BYTES - Largest accepted JSON request body (default 8192); bigger bodies answer 400
+- STATS_TIMEOUT_MS - Wall-clock budget for one /api/stats fetch (default 60000); the listen
+  pagination is aborted and the route answers 504 when it expires, 0 disables it
 - REPORT_MAX_RUNS / REPORT_MAX_DISK_MB - Hard budget for generated/runs/; the oldest runs are
   evicted and a render that still does not fit answers 503 (default 200 runs / 2048 MB, 0 disables)
 - ALLOW_FONT_DOWNLOAD / ALLOW_FONT_DOWNLOAD_FORCE / ALLOW_FONT_REFRESH - operator switches for

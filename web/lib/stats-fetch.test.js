@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 
 import {
   STATS_MAX_DAYS,
+  STATS_TIME_BUDGET_MS,
   dayCount,
   describeStatsError,
   normalizeStatsSource,
   previousRange,
   shiftDate,
+  statsTimeBudgetMs,
   todayIso,
   validateStatsRange,
 } from './stats-fetch.js';
@@ -76,5 +78,23 @@ describe('stats request rules', () => {
     assert.match(describeStatsError({ status: 429 }), /rate limiting/);
     assert.match(describeStatsError({ status: 503 }), /unavailable/);
     assert.equal(describeStatsError(new Error('boom')), 'boom');
+  });
+});
+
+describe('stats time budget', () => {
+  it('defaults to one minute', () => {
+    assert.equal(STATS_TIME_BUDGET_MS, 60_000);
+    assert.equal(statsTimeBudgetMs({}), 60_000);
+  });
+
+  it('honours STATS_TIMEOUT_MS and lets 0 disable the budget', () => {
+    assert.equal(statsTimeBudgetMs({ STATS_TIMEOUT_MS: '15000' }), 15_000);
+    assert.equal(statsTimeBudgetMs({ STATS_TIMEOUT_MS: '0' }), 0);
+  });
+
+  it('ignores invalid values', () => {
+    for (const value of ['', 'soon', '-1', 'NaN']) {
+      assert.equal(statsTimeBudgetMs({ STATS_TIMEOUT_MS: value }), 60_000, value);
+    }
   });
 });

@@ -11,6 +11,18 @@ export const STATS_MAX_DAYS = 400;
 export const STATS_MAX_LISTENS = 100_000;
 export const STATS_SOURCES = ['listenbrainz', 'lastfm'];
 
+// A cold range is bounded only by provider latency: up to 100 listen pages with
+// three attempts each plus the tag pipeline. The route gives the whole request
+// this wall-clock budget and answers 504 when it is exhausted.
+export const STATS_TIME_BUDGET_MS = 60_000;
+
+/** `STATS_TIMEOUT_MS`, defaulting to one minute; 0 disables the budget. */
+export function statsTimeBudgetMs(env = process.env) {
+  const parsed = Number.parseFloat(env?.STATS_TIMEOUT_MS ?? '');
+  if (!Number.isFinite(parsed) || parsed < 0) return STATS_TIME_BUDGET_MS;
+  return Math.floor(parsed);
+}
+
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function dayNumber(date) {
