@@ -7,8 +7,14 @@ import { rateLimitConfig } from '../../../lib/rate-limit';
 import { queueStats } from '../../../lib/render-queue';
 import { jsonRoute } from '../../../lib/route-error';
 import { storage } from '../../../lib/storage';
+import { createUsageCache } from '../../../lib/usage-cache';
 
 export const dynamic = 'force-dynamic';
+
+// The healthcheck and uptime monitors poll this endpoint; without the cache
+// every poll walked the whole generated/runs/ tree.
+const HEALTH_USAGE_TTL_MS = 15_000;
+const readRunUsage = createUsageCache({ ttlMs: HEALTH_USAGE_TTL_MS });
 
 function readVersion() {
   try {
@@ -21,7 +27,7 @@ function readVersion() {
 
 async function diskUsage() {
   const runsRoot = storage.runsRoot();
-  const { runs, totalBytes } = await measureRuns(runsRoot);
+  const { runs, totalBytes } = await readRunUsage(() => measureRuns(runsRoot));
 
   let freeBytes = null;
   try {
