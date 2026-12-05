@@ -1565,6 +1565,82 @@ export default function Generator({ cachedMonths = [] }) {
             </span>
           </div>
 
+          {/* Report period: month tiles, with the raw inputs behind Advanced. */}
+          <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <span style={labelTextStyle}>Report Period</span>
+              <Tooltip label="Type an arbitrary date range">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((value) => !value)}
+                  aria-expanded={showAdvanced}
+                  style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
+                >
+                  {showAdvanced ? 'Hide advanced' : 'Advanced'}
+                </button>
+              </Tooltip>
+            </div>
+
+            <div style={{ marginTop: '8px' }}>
+              <MonthPicker
+                months={monthTiles}
+                selected={monthSelection}
+                cachedMonths={cachedMonthKeys}
+                onSelect={selectMonths}
+                multiSelect={multiSelectMonths}
+                onToggleMultiSelect={() => setMultiSelectMonths((value) => !value)}
+              />
+            </div>
+
+            <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', display: 'block', marginTop: '6px' }}>
+              {periodHint()}
+            </span>
+
+            {showAdvanced && (
+              <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
+                <label style={{ ...labelStyle, flex: 1 }}>
+                  <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date From</span>
+                  <input
+                    type="date"
+                    value={from}
+                    onChange={(event) => {
+                      setCustomDateRange(true);
+                      setFrom(event.target.value);
+                    }}
+                    style={inputStyle}
+                  />
+                </label>
+                <label style={{ ...labelStyle, flex: 1 }}>
+                  <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date To</span>
+                  <input
+                    type="date"
+                    value={to}
+                    onChange={(event) => {
+                      setCustomDateRange(true);
+                      setTo(event.target.value);
+                    }}
+                    style={inputStyle}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Display name shown in the report header */}
+          <label style={labelStyle}>
+            <span style={labelTextStyle}>Display Name</span>
+            <input
+              type="text"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              style={inputStyle}
+              placeholder="Leave empty to use your username"
+              maxLength={60}
+              autoComplete="off"
+              spellCheck={false}
+            />
+          </label>
+
           {/* Primary font */}
           <label style={labelStyle}>
             <span style={labelTextStyle}>Primary Font</span>
@@ -1666,99 +1742,19 @@ export default function Generator({ cachedMonths = [] }) {
             </div>
           </div>
 
-          {/* Report period: month tiles, with the raw inputs behind Advanced. */}
-          <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-              <span style={labelTextStyle}>Report Period</span>
-              <Tooltip label="Type an arbitrary date range">
-                <button
-                  type="button"
-                  onClick={() => setShowAdvanced((value) => !value)}
-                  aria-expanded={showAdvanced}
-                  style={{ ...buttonSecondaryStyle, fontSize: '12px', padding: '6px 10px' }}
-                >
-                  {showAdvanced ? 'Hide advanced' : 'Advanced'}
-                </button>
-              </Tooltip>
-            </div>
-
-            <div style={{ marginTop: '8px' }}>
-              <MonthPicker
-                months={monthTiles}
-                selected={monthSelection}
-                cachedMonths={cachedMonthKeys}
-                onSelect={selectMonths}
-                multiSelect={multiSelectMonths}
-                onToggleMultiSelect={() => setMultiSelectMonths((value) => !value)}
-              />
-            </div>
-
-            <span style={{ color: '#8a8a8a', fontSize: '12px', fontWeight: '400', display: 'block', marginTop: '6px' }}>
-              {periodHint()}
-            </span>
-
-            {showAdvanced && (
-              <div style={{ display: 'flex', gap: '12px', marginTop: '10px' }}>
-                <label style={{ ...labelStyle, flex: 1 }}>
-                  <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date From</span>
-                  <input
-                    type="date"
-                    value={from}
-                    onChange={(event) => {
-                      setCustomDateRange(true);
-                      setFrom(event.target.value);
-                    }}
-                    style={inputStyle}
-                  />
-                </label>
-                <label style={{ ...labelStyle, flex: 1 }}>
-                  <span style={{ ...labelTextStyle, textTransform: 'none', letterSpacing: '0' }}>Date To</span>
-                  <input
-                    type="date"
-                    value={to}
-                    onChange={(event) => {
-                      setCustomDateRange(true);
-                      setTo(event.target.value);
-                    }}
-                    style={inputStyle}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
-
-          {/* Display name shown in the report header */}
+          {/* Listening time unit */}
           <label style={labelStyle}>
-            <span style={labelTextStyle}>Display Name</span>
-            <input
-              type="text"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              style={inputStyle}
-              placeholder="Leave empty to use your username"
-              maxLength={60}
-              autoComplete="off"
-              spellCheck={false}
-            />
+            <span style={labelTextStyle}>Listening Time</span>
+            <select value={timeUnits} onChange={(e) => setTimeUnits(e.target.value)} style={selectStyle}>
+              <option value="auto">Auto (days + hours)</option>
+              <option value="hours">Hours</option>
+              <option value="minutes">Minutes</option>
+            </select>
           </label>
-
-          {/* Mosaic artist count: only meaningful while the mosaic is on, so it
-              disappears with the module and returns with the remembered value. */}
-          {enableMosaic && (
-            <label style={labelStyle}>
-              <span style={labelTextStyle}>Top Artists Mosaic Count</span>
-              <select value={mosaicArtistCount} onChange={(e) => setMosaicArtistCount(parseInt(e.target.value))} style={selectStyle}>
-                <option value={4}>4 artists</option>
-                <option value={5}>5 artists</option>
-                <option value={8}>8 artists</option>
-              </select>
-            </label>
-          )}
 
           {/* Module toggles */}
           <div style={{ borderTop: '1px solid #333', paddingTop: '12px', marginTop: '12px' }}>
             <span style={labelTextStyle}>Modules</span>
-
             <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
               <input
                 type="checkbox"
@@ -1779,6 +1775,19 @@ export default function Generator({ cachedMonths = [] }) {
               <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>Top Artists Mosaic</span>
             </label>
 
+            {/* Mosaic artist count: only meaningful while the mosaic is on, so it
+                disappears with the module and returns with the remembered value. */}
+            {enableMosaic && (
+              <label style={labelStyle}>
+                <span style={labelTextStyle}>Top Artists Mosaic Count</span>
+                <select value={mosaicArtistCount} onChange={(e) => setMosaicArtistCount(parseInt(e.target.value))} style={selectStyle}>
+                  <option value={4}>4 artists</option>
+                  <option value={5}>5 artists</option>
+                  <option value={8}>8 artists</option>
+                </select>
+              </label>
+            )}
+
             <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
               <input
                 type="checkbox"
@@ -1789,6 +1798,33 @@ export default function Generator({ cachedMonths = [] }) {
               <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>Top Items (artist, album, track)</span>
             </label>
 
+            <span style={{ ...labelTextStyle, display: 'block', marginTop: '14px' }}>More insights</span>
+            <span style={{ color: '#8a8a8a', fontSize: '12px', display: 'block', marginTop: '4px' }}>
+              Off by default. Two or more modules shrink the mosaic to one row; genre bars replace the word cloud.
+            </span>
+            {[
+              ['Busiest and quietest day', enableBusiestDay, setEnableBusiestDay],
+              ['Longest streak', enableStreak, setEnableStreak],
+              ['Top 5 artists share', enableConcentration, setEnableConcentration],
+              ['Plays by hour', enableRhythm, setEnableRhythm],
+              ['Plays by weekday', enableWeekday, setEnableWeekday],
+              ['Genre bars instead of the cloud', enableGenreBars, setEnableGenreBars],
+            ].map(([text, checked, set]) => (
+              <label
+                key={text}
+                style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={(e) => set(e.target.checked)}
+                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
+                />
+                <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>{text}</span>
+              </label>
+            ))}
+
+            
             <label style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
               <input
                 type="checkbox"
@@ -1836,34 +1872,7 @@ export default function Generator({ cachedMonths = [] }) {
                 </span>
               </div>
             )}
-
-            <span style={{ ...labelTextStyle, display: 'block', marginTop: '14px' }}>More insights</span>
-            <span style={{ color: '#8a8a8a', fontSize: '12px', display: 'block', marginTop: '4px' }}>
-              Off by default. Two or more modules shrink the mosaic to one row; genre bars replace the word cloud.
-            </span>
-            {[
-              ['Busiest and quietest day', enableBusiestDay, setEnableBusiestDay],
-              ['Longest streak', enableStreak, setEnableStreak],
-              ['Top 5 artists share', enableConcentration, setEnableConcentration],
-              ['Plays by hour', enableRhythm, setEnableRhythm],
-              ['Plays by weekday', enableWeekday, setEnableWeekday],
-              ['Genre bars instead of the cloud', enableGenreBars, setEnableGenreBars],
-            ].map(([text, checked, set]) => (
-              <label
-                key={text}
-                style={{ ...labelStyle, flexDirection: 'row', alignItems: 'center', gap: '8px', marginTop: '8px' }}
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => set(e.target.checked)}
-                  style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                />
-                <span style={{ ...labelTextStyle, textTransform: 'none', fontSize: '14px' }}>{text}</span>
-              </label>
-            ))}
-
-            <Tooltip label="Restore the default fonts, colours and modules">
+<Tooltip label="Restore the default fonts, colours and modules">
               <button
                 type="button"
                 onClick={resetLook}
@@ -1874,16 +1883,6 @@ export default function Generator({ cachedMonths = [] }) {
               </button>
             </Tooltip>
           </div>
-
-          {/* Listening time unit */}
-          <label style={labelStyle}>
-            <span style={labelTextStyle}>Listening Time</span>
-            <select value={timeUnits} onChange={(e) => setTimeUnits(e.target.value)} style={selectStyle}>
-              <option value="auto">Auto (days + hours)</option>
-              <option value="hours">Hours</option>
-              <option value="minutes">Minutes</option>
-            </select>
-          </label>
 
           {/* Text color mode */}
           <label style={labelStyle}>
