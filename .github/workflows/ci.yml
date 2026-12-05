@@ -35,6 +35,11 @@ jobs:
           npm ci
           npm --prefix web ci
 
+      - name: Audit dependencies
+        run: |
+          npm audit --audit-level=high
+          npm --prefix web audit --audit-level=high
+
       - name: Check JavaScript syntax
         run: |
           find . -name '*.js' \
