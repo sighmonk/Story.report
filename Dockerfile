@@ -10,6 +10,8 @@
 # The public Turnstile site key is inlined into the client bundle, so it must be
 # present at build time as well:
 #   docker build --build-arg NEXT_PUBLIC_TURNSTILE_SITE_KEY=0x4AAA... -t story-report .
+# NEXT_PUBLIC_SITE_URL makes canonical and Open Graph URLs absolute; the app
+# falls back to its public origin when it is empty.
 ARG NODE_VERSION=20
 ARG TYPST_VERSION=0.15.1
 
@@ -40,6 +42,8 @@ FROM deps AS build
 # (TURNSTILE_SECRET_KEY) stays a runtime environment variable.
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
 ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+ARG NEXT_PUBLIC_SITE_URL=""
+ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 COPY . .
 RUN npm --prefix web run build
 # Bundle Google Fonts so Typst can render a rich catalog without system fonts.

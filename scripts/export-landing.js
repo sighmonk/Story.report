@@ -13,6 +13,7 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { resolveSiteUrl } from '../web/lib/site-url.js';
 
 const root = process.cwd();
 const htmlPath = path.join(root, 'web', '.next', 'server', 'app', 'index.html');
@@ -76,13 +77,11 @@ if (!html.includes('property="og:image"')) {
   console.error('❌ The built landing page has no og:image tag; check web/app/layout.jsx.');
   process.exit(1);
 }
-const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || '').trim();
-if (siteUrl) {
-  const expectedImage = new URL('opengraph-image.png', siteUrl.endsWith('/') ? siteUrl : `${siteUrl}/`).href;
-  if (!html.includes(expectedImage)) {
-    console.error(`❌ og:image is not absolute (${expectedImage}); rebuild with NEXT_PUBLIC_SITE_URL set.`);
-    process.exit(1);
-  }
+const siteUrl = resolveSiteUrl();
+const expectedImage = new URL('opengraph-image.png', siteUrl).href;
+if (!html.includes(expectedImage)) {
+  console.error(`❌ og:image is not absolute (${expectedImage}); rebuild with NEXT_PUBLIC_SITE_URL set.`);
+  process.exit(1);
 }
 
 // The prerendered HTML addresses assets with absolute /_next/... paths. Fail

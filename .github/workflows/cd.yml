@@ -46,8 +46,11 @@ jobs:
           push: true
           # Public Turnstile site key, inlined into the client bundle. Set the
           # repository variable TURNSTILE_SITE_KEY (empty disables the widget).
+          # SITE_URL keeps canonical and Open Graph URLs absolute; empty falls
+          # back to the public origin compiled into web/lib/site-url.js.
           build-args: |
             NEXT_PUBLIC_TURNSTILE_SITE_KEY=${{ vars.TURNSTILE_SITE_KEY }}
+            NEXT_PUBLIC_SITE_URL=${{ vars.SITE_URL }}
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ steps.meta.outputs.image }}
