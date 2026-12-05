@@ -16,6 +16,7 @@ import { buildWrappedTypst, WRAPPED_SLIDE_COUNT } from './lib/wrapped-template.j
 import { buildMonthlyStoryBody, generateArtistMosaic } from './lib/monthly-template.js';
 import { escapeTypstMarkup } from './lib/typst-text.js';
 import { buildDiscovery } from './lib/discovery.js';
+import { isCacheFreshForRange } from './lib/report-cache.js';
 
 // Load environment variables
 dotenv.config();
@@ -1303,6 +1304,11 @@ async function main() {
       if (cached && cached.source !== source.id) {
         // A cached report from another provider would show the wrong numbers.
         console.log(`ℹ️  Cached report was built from ${cached.source || 'an older version'} — fetching from ${source.id}...\n`);
+        jsonReport = await fetchAndCacheReport(source);
+      } else if (cached && !isCacheFreshForRange(cached, getDateRange())) {
+        // The web UI sends an empty range for the default period, so the cache
+        // must be compared with the range this process resolved.
+        console.log('ℹ️  Cached report.json is for another period — fetching fresh data...\n');
         jsonReport = await fetchAndCacheReport(source);
       } else if (needsTagPool) {
         console.log('ℹ️  Cached report.json has no tag pool — fetching the tags once...\n');
