@@ -94,6 +94,11 @@ function createLocalStorage() {
       return path.join(this.wrappedDir(runId, year), path.basename(name));
     },
 
+    // Artwork of a deck (artist portraits, covers), only by basename.
+    wrappedAssetPath(runId, year, name) {
+      return path.join(this.wrappedDir(runId, year), 'assets', path.basename(name));
+    },
+
     wrappedExists(runId, year) {
       return fs.existsSync(path.join(this.wrappedDir(runId, year), 'report.pdf'));
     },

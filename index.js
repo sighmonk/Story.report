@@ -1158,7 +1158,7 @@ function generateWrappedTemplate(data) {
   const secondaryFontValue =
     REPORT_OVERRIDES.fontSecondary || typography.fontSecondary || primaryFontValue;
   const bgColorHex = REPORT_OVERRIDES.bg || config.colors.background || '#0f0f0f';
-  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.accent || '#00d9ff';
+  const accentColorHex = REPORT_OVERRIDES.accent || config.colors.wrappedAccent || '#f2b544';
 
   return buildWrappedTypst(data, {
     fontSpec: resolveTypstFontSpec(primaryFontValue, typography.monoFont),

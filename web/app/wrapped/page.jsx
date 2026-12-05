@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import fs from 'fs';
 
 import SiteFooter from '../../components/SiteFooter';
 import Wrapped from '../../components/Wrapped';
@@ -8,6 +9,27 @@ import { defaultWrappedYear, resolveYear, yearOptions } from '../../lib/wrapped'
 import { statsRangeForYear } from '../../lib/stats-period';
 
 export const dynamic = 'force-dynamic';
+
+// The deck's own artwork is already on disk, so the form can preset the accent
+// from it. Paths are stored as "assets/<file>"; the route serves them by name.
+function wrappedPresetImages(runId, year) {
+  if (!runId) return null;
+  try {
+    const report = JSON.parse(
+      fs.readFileSync(storage.wrappedReportPath(runId, year), 'utf-8')
+    );
+    const first = (list) =>
+      Array.isArray(list) && typeof list[0]?.imagePath === 'string' ? list[0].imagePath : null;
+    const images = {
+      artist: first(report.topArtistsImages),
+      album: first(report.albumCovers),
+      track: first(report.trackCovers),
+    };
+    return Object.values(images).some(Boolean) ? images : null;
+  } catch {
+    return null;
+  }
+}
 
 export const metadata = {
   title: 'Story.report — yearly wrapped',
@@ -24,6 +46,7 @@ export default async function WrappedPage({ searchParams }) {
   const slides =
     runId && storage.wrappedExists(runId, year) ? storage.wrappedSlides(runId, year) : [];
   const statsRange = statsRangeForYear(year);
+  const presetImages = wrappedPresetImages(runId, year);
 
   return (
     <main style={{ minHeight: '100vh' }}>
@@ -32,6 +55,7 @@ export default async function WrappedPage({ searchParams }) {
         years={yearOptions(currentYear)}
         slides={slides}
         statsHref={statsRange ? `/stats?from=${statsRange.from}&to=${statsRange.to}` : null}
+        presetImages={presetImages}
       />
       <SiteFooter />
     </main>

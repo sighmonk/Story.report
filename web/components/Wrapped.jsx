@@ -7,9 +7,16 @@ import { useRouter } from 'next/navigation';
 import ImportNote from './ImportNote';
 import ForgetAccountButton from './ForgetAccountButton';
 import SlideGallery from './SlideGallery';
+import ColorField from './ColorField';
 import { migrateLegacyAccount, forgetAccount, saveAccount } from '../lib/account';
 import { readJsonResponse } from '../lib/http-json';
-import { wrappedYearHref } from '../lib/wrapped';
+import { paletteFromBlob } from '../lib/palette-image';
+import {
+  WRAPPED_DEFAULT_ACCENT,
+  readWrappedAccent,
+  saveWrappedAccent,
+  wrappedYearHref,
+} from '../lib/wrapped';
 
 const yearSelectStyle = {
   background: '#1b1b1b',
@@ -68,7 +75,7 @@ function slideLabel(slide) {
   return SLIDE_LABELS[index] || `Slide ${index + 1}`;
 }
 
-export default function Wrapped({ initialYear, years, slides, statsHref = null }) {
+export default function Wrapped({ initialYear, years, slides, statsHref = null, presetImages = null }) {
   const router = useRouter();
   const [year, setYear] = useState(initialYear);
   const [source, setSource] = useState('listenbrainz');
@@ -78,12 +85,25 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null }
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState(null);
   const [openSlide, setOpenSlide] = useState(null);
+  const [accent, setAccent] = useState(WRAPPED_DEFAULT_ACCENT);
+  const [presetStatus, setPresetStatus] = useState(null);
 
   const username = usernames[source];
 
   function updateUsername(value) {
     setUsernames((current) => ({ ...current, [source]: value }));
   }
+
+  function updateAccent(value) {
+    setAccent(value);
+    saveWrappedAccent(window.localStorage, value);
+  }
+
+  // The stored accent is applied after mount, so the server HTML and the first
+  // client render agree on the default.
+  useEffect(() => {
+    setAccent(readWrappedAccent(window.localStorage));
+  }, []);
 
   // The account comes from the entry shared with /app and /stats, so switching
   // modules never asks for the same username twice.
@@ -116,6 +136,27 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null }
     router.replace(wrappedYearHref(nextYear), { scroll: false });
   }
 
+  // Preset the accent from the deck's own artwork. The image comes through the
+  // cookie-scoped wrapped-file route, so no other run can be read.
+  async function applyWrappedPreset(type) {
+    const name = presetImages?.[type];
+    const labels = { artist: 'top artist', album: 'top album', track: 'top track' };
+    if (!name) return;
+    setPresetStatus({ tone: 'progress', text: `Extracting colours from the ${labels[type]} artwork…` });
+    try {
+      const response = await fetch(
+        `/api/wrapped-file?year=${year}&name=${encodeURIComponent(name)}`
+      );
+      if (!response.ok) throw new Error('Could not load that artwork');
+      const { accent: nextAccent } = await paletteFromBlob(await response.blob());
+      updateAccent(nextAccent);
+      setPresetStatus({ tone: 'success', text: 'Accent set from the artwork — render to apply it' });
+      setTimeout(() => setPresetStatus(null), 4000);
+    } catch (error) {
+      setPresetStatus({ tone: 'error', text: error.message });
+    }
+  }
+
   async function generate(event) {
     event.preventDefault();
     if (busy || !username.trim()) return;
@@ -131,6 +172,7 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null }
           source,
           username: username.trim(),
           apiKey: source === 'lastfm' ? apiKey.trim() : '',
+          ...(/^#[0-9a-fA-F]{6}$/.test(accent) ? { accent } : {}),
         }),
       });
       const parsed = await readJsonResponse(response);
@@ -283,6 +325,49 @@ export default function Wrapped({ initialYear, years, slides, statsHref = null }
             />
           </label>
         )}
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <ColorField label="Accent Color" value={accent} onChange={updateAccent} />
+          {presetImages && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '12px', color: '#8a8a8a' }}>
+                Presets from this year&apos;s artwork
+              </span>
+              {[
+                ['artist', 'Top artist'],
+                ['album', 'Top album'],
+                ['track', 'Top track'],
+              ].map(([type, label]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => applyWrappedPreset(type)}
+                  disabled={busy || !presetImages[type]}
+                  style={{ ...linkButtonStyle, fontSize: '12px', padding: '6px 10px' }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {presetStatus && (
+            <p
+              role="status"
+              style={{
+                margin: 0,
+                fontSize: '12px',
+                color:
+                  presetStatus.tone === 'error'
+                    ? '#ff9b9b'
+                    : presetStatus.tone === 'success'
+                      ? '#9be8b3'
+                      : '#8a8a8a',
+              }}
+            >
+              {presetStatus.text}
+            </p>
+          )}
+        </div>
 
         <button type="submit" style={buttonStyle} disabled={busy || !username.trim()}>
           {busy ? 'Rendering…' : `Render ${year}`}
