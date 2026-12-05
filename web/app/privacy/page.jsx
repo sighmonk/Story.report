@@ -33,7 +33,8 @@ export default function PrivacyPage() {
           </li>
           <li className={styles.item}>
             The generated report is kept only for a short time in a directory tied to a random
-            identifier in your browser cookie, then deleted automatically.
+            identifier in your browser cookie, then deleted automatically once it is no longer
+            used.
           </li>
         </ul>
 
@@ -42,8 +43,12 @@ export default function PrivacyPage() {
           Each render writes into a per-browser directory: the image, the aggregated
           <code> report.json</code>, and the artist artwork downloaded for that report. The run id
           lives in an <code>httpOnly</code> cookie (<code>sr_run</code>) so only the browser that
-          asked for a report can open it. Directories are deleted after the retention window set by
-          the operator (24 hours by default), and a storage budget can evict older runs sooner.
+          asked for a report can open it. Directories are disposable: a periodic sweep deletes a
+          run directory once it has not been modified for the retention window the operator set
+          (24 hours by default), so an abandoned report disappears. The directory of the browser
+          you are using is reused for your next report and is spared by the sweeps that your
+          visits trigger, so the report you just made stays available between visits; a storage
+          budget can evict it, or any other run, sooner.
         </p>
         <p className={styles.paragraph}>
           The credentials you enter are passed to the generator child process as environment
