@@ -100,6 +100,13 @@ posts overrides to `/api/generate` and streams the PNG back from
 `currentColor` and are sized in `em`, so there is no icon font or sprite sheet and
 status messages are icon + text rather than emoji.
 
+`web/app/layout.jsx` owns the metadata for every route: `metadataBase` comes from
+`web/lib/site-url.js`, and the relative `alternates.canonical: './'` /
+`openGraph.url: './'` resolve per page, so each public route advertises its own
+absolute canonical and `og:url`. `web/app/robots.js` allows the public pages,
+disallows `/api/` and points at `web/app/sitemap.js`, which lists the six public
+routes under the same origin.
+
 ### Statistics page
 
 `/stats` is the third peer module, next to `/app` (monthly story) and `/wrapped`

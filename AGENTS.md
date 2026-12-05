@@ -9,6 +9,7 @@ Primary runtime entrypoint:
 
 **Primary web interface (all routes use the App Router):**
 - web/app/page.jsx (landing page)
+- web/app/layout.jsx (metadataBase, canonical/og:url, Open Graph card)
 - web/app/app/page.jsx (generator route with page metadata)
 - web/app/stats/page.jsx (statistics module: cached report or a fetched period)
 - web/components/StatsPeriodPicker.jsx (month tiles, whole-year select and custom range for /stats)
@@ -27,6 +28,8 @@ Primary runtime entrypoint:
 - web/components/StatsAccountForm.jsx (account form + Fetch this period on /stats)
 - web/components/StatsExport.jsx (CSV/SVG/PNG downloads and copy-link on /stats)
 - web/components/SiteFooter.jsx (shared footer linking privacy, terms, GitHub and docs)
+- web/app/robots.js (crawl rules and the sitemap URL; /api/ is disallowed)
+- web/app/sitemap.js (the six public routes)
 - web/app/api/health/route.js (health probe)
 - web/app/api/report-image/route.js (preview PNG, scoped to the caller's run cookie)
 - web/app/api/generate/route.js (spawns index.js through the render queue)
