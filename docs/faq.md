@@ -220,6 +220,9 @@ All main modules can be toggled on/off in the web UI:
 ### How do I disable a module?
 In the web UI, uncheck the corresponding checkbox in the "Modules" section.
 
+### What is the default look?
+A near-black background (`#0f0f0f`) with a cyan accent (`#00d9ff`), the same pair `config.js` uses for the CLI. The default font is the first family the server can render out of Segoe UI, Roboto, Open Sans, Lato and Inter: a machine with system fonts usually gets Segoe UI, while the deployed instance bundles the Google Fonts catalogue and therefore uses Inter. Every choice can be changed in the sidebar and **Reset look** restores these defaults.
+
 ### What is the mosaic?
 The top artists mosaic shows album artwork for your top artists in a dynamic grid. You can set it to display 2, 4, 6, 8, or 10 artists.
 
