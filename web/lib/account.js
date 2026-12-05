@@ -10,7 +10,7 @@
 
 export const ACCOUNT_STORAGE_KEY = 'sr_account_v1';
 export const ACCOUNT_VERSION = 1;
-export const ACCOUNT_SOURCES = ['listenbrainz', 'lastfm'];
+export const ACCOUNT_SOURCES = ['listenbrainz', 'lastfm', 'librefm'];
 export const ACCOUNT_USERNAME_MAX = 100;
 
 /** Keys written by older versions of the generator; read once, then deleted. */

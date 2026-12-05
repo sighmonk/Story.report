@@ -90,6 +90,8 @@ export function profileUrl(source, username) {
   if (!user) return null;
   if (source === 'lastfm') return `${LASTFM}/user/${encodeURIComponent(user)}`;
   if (source === 'listenbrainz') return `https://listenbrainz.org/user/${encodeURIComponent(user)}/`;
+  if (source === 'librefm') return `https://libre.fm/user/${encodeURIComponent(user)}`;
+  // A Spotify export has no profile page.
   return null;
 }
 

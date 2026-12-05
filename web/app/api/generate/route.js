@@ -16,6 +16,7 @@ import {
   runCookieOptions,
 } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
+import { isImportSource, normalizeSource, requiresApiKey } from '../../../lib/sources';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { jsonRoute } from '../../../lib/route-error';
 
@@ -47,12 +48,16 @@ async function POSTHandler(request) {
   if (!parsed.ok) return rejected(parsed);
   const body = parsed.body;
 
-  const sourceId = String(body.source || '').trim().toLowerCase() === 'lastfm' ? 'lastfm' : 'listenbrainz';
+  const sourceId = normalizeSource(body.source);
+  const importSource = isImportSource(sourceId);
 
-  // This endpoint is public, so a render always uses the visitor's own account.
-  // Falling back to the server .env would hand the owner's data to anyone.
-  // ListenBrainz needs only a username; Last.fm needs a Pro-backed API key.
-  const account = validateAccountInput(body, { requireApiKey: sourceId === 'lastfm' });
+  // This endpoint is public, so a render always uses the visitor's own account
+  // or their own uploaded export. Falling back to the server .env would hand the
+  // owner's data to anyone. ListenBrainz, Libre.fm and the import need no key.
+  const account = validateAccountInput(
+    importSource ? { ...body, username: body.username || 'Spotify export' } : body,
+    { requireApiKey: requiresApiKey(sourceId) }
+  );
   if (!account.ok) return rejected(account);
 
   const report = validateReportInput(body);
@@ -94,6 +99,13 @@ async function POSTHandler(request) {
     );
   }
   storage.ensureRunDir(runId);
+
+  if (importSource && !storage.importedListensExists(runId)) {
+    return rejected({
+      error: 'Import your Spotify export first: the render reads the file uploaded in this browser.',
+      status: 400,
+    });
+  }
 
   const meta = storage.readRunMeta(runId);
   const previousUsername = meta && typeof meta.username === 'string' ? meta.username : null;
@@ -150,11 +162,19 @@ async function POSTHandler(request) {
   if (displayName) env.REPORT_DISPLAY_NAME = displayName;
   env.REPORT_SOURCE = sourceId;
   env.REPORT_USERNAME = user;
-  // Only the legacy Last.fm path needs a key; never forward a stale one.
-  if (sourceId === 'lastfm') {
-    env.REPORT_API_KEY = key;
-  } else {
+  if (importSource) {
+    // The advisory lock on the run directory is the file itself: index.js reads
+    // it instead of calling a provider.
+    env.REPORT_LISTENS_FILE = storage.importedListensPath(runId);
     delete env.REPORT_API_KEY;
+  } else {
+    delete env.REPORT_LISTENS_FILE;
+    // Only the legacy Last.fm path needs a key; never forward a stale one.
+    if (sourceId === 'lastfm') {
+      env.REPORT_API_KEY = key;
+    } else {
+      delete env.REPORT_API_KEY;
+    }
   }
   delete env.REPORT_LASTFM_USERNAME;
   delete env.REPORT_LASTFM_API_KEY;

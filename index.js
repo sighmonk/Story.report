@@ -23,8 +23,10 @@ dotenv.config();
 
 // Per-run credentials come from the web UI (REPORT_USERNAME / REPORT_API_KEY).
 // The CLI reads them from .env, per source:
-//   listenbrainz -> LISTENBRAINZ_USERNAME (no key needed)
-//   lastfm       -> LASTFM_USERNAME + LASTFM_API_KEY (API key requires Pro)
+//   listenbrainz    -> LISTENBRAINZ_USERNAME (no key needed)
+//   lastfm          -> LASTFM_USERNAME + LASTFM_API_KEY (API key requires Pro)
+//   librefm         -> LIBREFM_USERNAME (no key needed)
+//   spotify-import  -> REPORT_LISTENS_FILE written by the browser import
 // REPORT_LASTFM_* stay accepted so existing deployments keep working.
 function resolveCredentials(sourceId) {
   const perRunUser = process.env.REPORT_USERNAME || process.env.REPORT_LASTFM_USERNAME || '';
@@ -33,6 +35,21 @@ function resolveCredentials(sourceId) {
     return {
       username: perRunUser || process.env.LISTENBRAINZ_USERNAME || '',
       apiKey: '',
+    };
+  }
+
+  if (sourceId === 'librefm') {
+    return {
+      username: perRunUser || process.env.LIBREFM_USERNAME || '',
+      apiKey: '',
+    };
+  }
+
+  if (sourceId === 'spotify-import') {
+    return {
+      username: perRunUser,
+      apiKey: '',
+      listensFile: process.env.REPORT_LISTENS_FILE || '',
     };
   }
 
@@ -1428,7 +1445,8 @@ async function main() {
     console.error('\n❌ Fatal error:', error.message);
     if (error.code === 'missing_credentials') {
       console.error(
-        '   Set LISTENBRAINZ_USERNAME (default source) or REPORT_SOURCE=lastfm with LASTFM_API_KEY and LASTFM_USERNAME.'
+        '   Set LISTENBRAINZ_USERNAME (default source), LIBREFM_USERNAME with REPORT_SOURCE=librefm, ' +
+          'REPORT_SOURCE=spotify-import with REPORT_LISTENS_FILE, or REPORT_SOURCE=lastfm with LASTFM_API_KEY.'
       );
     }
     process.exit(1);

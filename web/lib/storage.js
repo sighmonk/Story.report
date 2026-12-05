@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { ensureRunDir, repoRoot, runDir } from './runs.js';
 import { STATS_CACHE_VERSION } from './stats-cache.js';
 
@@ -55,6 +56,17 @@ function createLocalStorage() {
 
     reportJsonExists(runId) {
       return fs.existsSync(this.reportJsonPath(runId));
+    },
+
+    // A fresh import invalidates the data the cached report.json was built from,
+    // so the next render must fetch again instead of reusing it.
+    deleteReportJson(runId) {
+      try {
+        fs.unlinkSync(this.reportJsonPath(runId));
+        return true;
+      } catch {
+        return false;
+      }
     },
 
     runMetaPath(runId) {
@@ -136,6 +148,34 @@ function createLocalStorage() {
 
     assetsDir(runId) {
       return path.join(runDir(runId), 'assets');
+    },
+
+    // A Spotify export is parsed in the browser and uploaded once; the compact
+    // history lives next to the run it belongs to, compressed because a lifetime
+    // export is tens of megabytes of JSON.
+    importedListensPath(runId) {
+      return path.join(runDir(runId), 'listens', 'spotify.json.gz');
+    },
+
+    importedListensExists(runId) {
+      return fs.existsSync(this.importedListensPath(runId));
+    },
+
+    writeImportedListens(runId, payload) {
+      const file = this.importedListensPath(runId);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, zlib.gzipSync(JSON.stringify(payload)));
+      return file;
+    },
+
+    readImportedListens(runId) {
+      const file = this.importedListensPath(runId);
+      if (!fs.existsSync(file)) return null;
+      try {
+        return JSON.parse(zlib.gunzipSync(fs.readFileSync(file)).toString('utf8'));
+      } catch {
+        return null;
+      }
     },
 
     // Only the basename is honoured, which keeps `?file=../../etc/passwd` inert.

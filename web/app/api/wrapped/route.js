@@ -16,6 +16,7 @@ import {
   runCookieOptions,
 } from '../../../lib/runs';
 import { storage } from '../../../lib/storage';
+import { isImportSource, normalizeSource, requiresApiKey } from '../../../lib/sources';
 import { verifyTurnstile } from '../../../lib/turnstile';
 import { jsonRoute } from '../../../lib/route-error';
 
@@ -60,8 +61,12 @@ async function POSTHandler(request) {
   const year = resolveYear(body.year);
   if (!year) return rejected(`Choose a year between ${EARLIEST_YEAR} and ${new Date().getFullYear()}.`);
 
-  const sourceId = String(body.source || '').trim().toLowerCase() === 'lastfm' ? 'lastfm' : 'listenbrainz';
-  const account = validateAccountInput(body, { requireApiKey: sourceId === 'lastfm' });
+  const sourceId = normalizeSource(body.source);
+  const importSource = isImportSource(sourceId);
+  const account = validateAccountInput(
+    importSource ? { ...body, username: body.username || 'Spotify export' } : body,
+    { requireApiKey: requiresApiKey(sourceId) }
+  );
   if (!account.ok) return rejected(account.error);
 
   const human = await verifyTurnstile({
@@ -81,6 +86,12 @@ async function POSTHandler(request) {
   }
   storage.ensureRunDir(runId);
 
+  if (importSource && !storage.importedListensExists(runId)) {
+    return rejected(
+      'Import your Spotify export first: the deck reads the file uploaded in this browser.'
+    );
+  }
+
   const cwd = repoRoot();
   const env = Object.assign({}, process.env);
   env.REPORT_OUTPUT_DIR = storage.runDir(runId);
@@ -94,9 +105,14 @@ async function POSTHandler(request) {
   if (/^#[0-9a-fA-F]{6}$/.test(body.bg || '')) env.REPORT_BG = body.bg;
   if (/^#[0-9a-fA-F]{6}$/.test(body.accent || '')) env.REPORT_ACCENT = body.accent;
   if (body.displayName) env.REPORT_DISPLAY_NAME = String(body.displayName).slice(0, 40);
-  if (sourceId === 'lastfm') {
+  if (importSource) {
+    env.REPORT_LISTENS_FILE = storage.importedListensPath(runId);
+    delete env.REPORT_API_KEY;
+  } else if (sourceId === 'lastfm') {
+    delete env.REPORT_LISTENS_FILE;
     env.REPORT_API_KEY = account.body.apiKey;
   } else {
+    delete env.REPORT_LISTENS_FILE;
     delete env.REPORT_API_KEY;
   }
   delete env.REPORT_LASTFM_USERNAME;
