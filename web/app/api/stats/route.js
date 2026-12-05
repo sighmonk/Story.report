@@ -40,6 +40,7 @@ import {
   normalizeStatsSource,
   previousRange,
   statsRangeLabel,
+  statsTimeBudgetMs,
   validateStatsRange,
 } from '../../../lib/stats-fetch';
 import { storage } from '../../../lib/storage';
@@ -108,10 +109,12 @@ async function fetchRange({
   kind,
   includeTags = true,
   includeDiscovery = false,
+  signal,
 }) {
   const listens = await source.getListens({
     from: toSeconds(range.from),
     to: toSeconds(range.to),
+    signal,
   });
   const truncated = listens.length >= STATS_MAX_LISTENS;
   const aggregate = aggregateListeningData(listens, {
@@ -199,7 +202,7 @@ async function fetchRange({
   };
 }
 
-async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true }) {
+async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true, signal }) {
   const source = await readSource({ sourceId, username, apiKey });
   const current = await fetchRange({
     source,
@@ -208,6 +211,7 @@ async function buildStatsEntry({ sourceId, username, apiKey, range, compare = tr
     range,
     kind: range.kind,
     includeDiscovery: true,
+    signal,
   });
 
   let previous = null;
@@ -221,8 +225,10 @@ async function buildStatsEntry({ sourceId, username, apiKey, range, compare = tr
         range: { ...previousRangeValue, kind: 'previous' },
         kind: 'previous',
         includeTags: false,
+        signal,
       });
     } catch (error) {
+      if (signal?.aborted) throw error;
       logEvent('warn', 'stats.compare_failed', { source: sourceId, status: error?.status || 0 });
     }
   }
@@ -266,6 +272,12 @@ function rateLimited(retryAfterSeconds) {
     429,
     { 'Retry-After': String(retryAfterSeconds) }
   );
+}
+
+function statsTimeoutError() {
+  const error = new Error('Statistics time budget exceeded');
+  error.code = 'stats_timeout';
+  return error;
 }
 
 async function handle({ request, input }) {
@@ -312,16 +324,54 @@ async function handle({ request, input }) {
     return response;
   }
 
+  // A cold range is bounded only by provider latency, so the whole request runs
+  // under a wall-clock budget. The deadline also aborts the listen pagination;
+  // the client's own cancellation aborts it the same way.
+  const budgetMs = statsTimeBudgetMs();
+  const controller = new AbortController();
+  const clientGone = request.signal;
+  const abortOnClientGone = () => controller.abort();
+  if (clientGone) {
+    if (clientGone.aborted) controller.abort();
+    else clientGone.addEventListener('abort', abortOnClientGone, { once: true });
+  }
+
   let entry;
+  let timedOut = false;
+  let timer = null;
   try {
-    entry = await buildStatsEntry({
+    const work = buildStatsEntry({
       sourceId,
       username: user,
       apiKey: account.body.apiKey,
       range: range.body,
       compare: input.compare !== false && input.compare !== '0',
+      signal: controller.signal,
     });
+    // Losing the race below leaves this promise behind; its rejection is expected.
+    work.catch(() => {});
+
+    if (budgetMs > 0) {
+      const budget = new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+          reject(statsTimeoutError());
+        }, budgetMs);
+      });
+      entry = await Promise.race([work, budget]);
+    } else {
+      entry = await work;
+    }
   } catch (error) {
+    if (timedOut) {
+      logEvent('warn', 'stats.timeout', { source: sourceId, budgetMs });
+      return rejected('Building these statistics took too long. Try a shorter range.', 504);
+    }
+    if (controller.signal.aborted) {
+      logEvent('warn', 'stats.cancelled', { source: sourceId });
+      return rejected('The statistics request was cancelled.', 499);
+    }
     const code = String(error?.code || '');
     const status =
       error?.name === 'UserNotFoundError' || code === 'user_not_found' || Number(error?.status) === 404
@@ -338,6 +388,9 @@ async function handle({ request, input }) {
       status,
       status === 429 ? { 'Retry-After': '60' } : {}
     );
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (clientGone) clientGone.removeEventListener?.('abort', abortOnClientGone);
   }
 
   writeStatsCache(cacheRoot, key, entry);
