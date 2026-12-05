@@ -128,7 +128,7 @@ The cloud shows one word per genre, not per artist, and draws from the month's
 top 40 artists. By default 30 words are drawn; the sidebar slider (or
 `REPORT_WORDCLOUD_TAG_COUNT`) sets any count from 1 to 30. The cloud flows
 across the full width of the page and its type range narrows as the count grows,
-so the report still fits one page. The number of distinct
+so the cloud keeps its shape whatever the count. The number of distinct
 genres those artists cover is what limits it: a listener who plays mostly one
 style gets a cloud dominated by that genre plus a handful of neighbours, while a
 mixed month fills the area with the requested words. Only tags that name a real
@@ -180,10 +180,12 @@ npm run web
 Then open the local Next.js app in the browser.
 
 ### Where does the preview image come from?
-The image preview is streamed from `/api/report-image` and points to the PNG of
-the caller's own run, `generated/runs/<runId>/report.png`. The run id lives in an
-`httpOnly` cookie (`sr_run`), so another visitor's report is never served: a
-request without the cookie gets `404`.
+The preview is the PNG of the caller's own run, `generated/runs/<runId>/report.png`,
+streamed by `/api/report-image` (no-store). The run id lives in an `httpOnly`
+cookie (`sr_run`), so another visitor's report is never served: a request without
+the cookie gets `404`. A report that needed more than one page is served page by
+page with `?page=N` from `report-<n>.png`; the response carries `X-Report-Pages`
+so the preview can show `1 / N`, and `?page=` outside the range is a `404`.
 
 ### Where are my Last.fm username and API key stored?
 They are kept in this browser only. The source and the usernames for ListenBrainz and Last.fm
@@ -233,6 +235,13 @@ All main modules can be toggled on/off in the web UI:
 
 ### How do I disable a module?
 In the web UI, uncheck the corresponding checkbox in the "Modules" section.
+
+### Why does my report have two pages?
+Each page is one Instagram Story, and the report no longer shrinks itself to fit a
+single one: with several "More insights" modules on, whatever does not fit flows
+to a second page instead of losing content. The preview shows `1 / N` next to the
+arrows, and Copy, Download and Share act on the page in view. Uncheck a module to
+get back to one page; the report tells you when it needs two.
 
 ### What is the default look?
 A near-black background (`#0f0f0f`) with a cyan accent (`#00d9ff`), the same pair `config.js` uses for the CLI. The default font is the first family the server can render out of Segoe UI, Roboto, Open Sans, Lato and Inter: a machine with system fonts usually gets Segoe UI, while the deployed instance bundles the Google Fonts catalogue and therefore uses Inter. Every choice can be changed in the sidebar and **Reset look** restores these defaults.
