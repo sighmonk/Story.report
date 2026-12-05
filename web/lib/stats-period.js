@@ -97,6 +97,19 @@ export function yearOptions(now = new Date(), count = 5) {
 }
 
 /**
+ * `/stats` range for a wrapped year: the whole year, or January 1 up to today
+ * for the year that is still running. Computed on the server so the link cannot
+ * disagree with the visitor's clock, and so the picker recognises the range.
+ */
+export function statsRangeForYear(year, now = new Date()) {
+  const numeric = Number(year);
+  if (!Number.isInteger(numeric)) return null;
+  const today = todayIso(now);
+  const from = `${numeric}-01-01`;
+  return { from, to: String(numeric) === today.slice(0, 4) ? today : `${numeric}-12-31` };
+}
+
+/**
  * @param {{
  *   searchParams?: object,
  *   cachedRange?: {from: string, to: string} | null,

@@ -5,6 +5,7 @@ import Wrapped from '../../components/Wrapped';
 import { getRunId } from '../../lib/runs';
 import { storage } from '../../lib/storage';
 import { defaultWrappedYear, resolveYear, yearOptions } from '../../lib/wrapped';
+import { statsRangeForYear } from '../../lib/stats-period';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,10 +23,16 @@ export default async function WrappedPage({ searchParams }) {
   const runId = getRunId({ cookies: await cookies() });
   const slides =
     runId && storage.wrappedExists(runId, year) ? storage.wrappedSlides(runId, year) : [];
+  const statsRange = statsRangeForYear(year);
 
   return (
     <main style={{ minHeight: '100vh' }}>
-      <Wrapped initialYear={year} years={yearOptions(currentYear)} slides={slides} />
+      <Wrapped
+        initialYear={year}
+        years={yearOptions(currentYear)}
+        slides={slides}
+        statsHref={statsRange ? `/stats?from=${statsRange.from}&to=${statsRange.to}` : null}
+      />
       <SiteFooter />
     </main>
   );

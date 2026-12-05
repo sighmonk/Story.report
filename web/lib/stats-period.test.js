@@ -9,6 +9,7 @@ import {
   resolveRequestedRange,
   resolveStatsPeriod,
   sameRange,
+  statsRangeForYear,
   yearOptions,
 } from './stats-period.js';
 
@@ -107,6 +108,33 @@ describe('yearOptions', () => {
       to: '2026-01-01',
     });
     assert.equal(rangeKind(current.from, current.to), 'year-to-date');
+  });
+});
+
+describe('statsRangeForYear', () => {
+  it('covers a past year in full', () => {
+    assert.deepEqual(statsRangeForYear(2025, new Date(2026, 11, 5)), {
+      from: '2025-01-01',
+      to: '2025-12-31',
+    });
+  });
+
+  it('runs the current year up to today', () => {
+    assert.deepEqual(statsRangeForYear(2026, new Date(2026, 11, 5)), {
+      from: '2026-01-01',
+      to: '2026-12-05',
+    });
+  });
+
+  it('is a whole year on December 31', () => {
+    assert.deepEqual(statsRangeForYear(2026, new Date(2026, 11, 31)), {
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+  });
+
+  it('rejects a non-numeric year', () => {
+    assert.equal(statsRangeForYear('soon'), null);
   });
 });
 
