@@ -125,7 +125,7 @@ export function toggleMonthSelection(selected = [], clicked, { extend = false, a
  * Multi-select click behaviour: a tap adds or removes that month, keeping the
  * other months. The selection may be non-contiguous; `monthsToRange` then spans
  * from the first to the last selected month. Used by the touch-friendly
- * "Select months" mode, where no modifier key is available.
+ * "Select multiple" mode, where no modifier key is available.
  */
 export function toggleMonthInMultiSelect(selected = [], clicked) {
   if (!isMonthKey(clicked)) return [...selected];

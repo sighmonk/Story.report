@@ -11,7 +11,7 @@ import Tooltip from './Tooltip';
  * ends, Enter/Space select. Shift, Ctrl or Cmd extends the selection from the
  * previous anchor, which the parent turns into a contiguous range.
  *
- * With `onToggleMultiSelect` the grid gets a "Select months" switch for touch
+ * With `onToggleMultiSelect` the grid gets a "Select multiple" switch for touch
  * devices: while it is on, a plain tap adds or removes a month instead of
  * replacing the whole selection.
  */
@@ -60,12 +60,15 @@ export default function MonthPicker({
           <Tooltip label="Pick more than one month with plain taps">
             <button
               type="button"
-              className={`month-multi-toggle${multiSelect ? ' is-active' : ''}`}
-              aria-pressed={multiSelect}
+              role="switch"
+              aria-checked={multiSelect}
+              className={`month-multi-switch${multiSelect ? ' is-active' : ''}`}
               onClick={onToggleMultiSelect}
             >
-              <span className="month-multi-toggle-dot" aria-hidden="true" />
-              Select months
+              <span className="month-multi-track" aria-hidden="true">
+                <span className="month-multi-knob" />
+              </span>
+              Select multiple
             </button>
           </Tooltip>
           {multiSelect && (
