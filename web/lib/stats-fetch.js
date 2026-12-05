@@ -6,12 +6,13 @@
  */
 
 import { parseDateParam, rangeKind, todayIso } from './stats-period.js';
+import { SOURCE_IDS, normalizeSource } from './sources.js';
 
 export { todayIso };
 
 export const STATS_MAX_DAYS = 400;
 export const STATS_MAX_LISTENS = 100_000;
-export const STATS_SOURCES = ['listenbrainz', 'lastfm'];
+export const STATS_SOURCES = SOURCE_IDS;
 
 // A cold range is bounded only by provider latency: up to 100 listen pages with
 // three attempts each plus the tag pipeline. The route gives the whole request
@@ -52,7 +53,7 @@ export function previousRange({ from, to }) {
 
 export function normalizeStatsSource(value) {
   const source = String(value || '').trim().toLowerCase();
-  return source === 'lastfm' ? 'lastfm' : 'listenbrainz';
+  return SOURCE_IDS.includes(source) ? source : normalizeSource(source);
 }
 
 export function validateStatsRange(

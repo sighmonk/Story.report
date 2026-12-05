@@ -59,6 +59,16 @@ report is built from ListenBrainz listens. See
 [How do I import my listening history?](faq.md#how-do-i-import-my-listening-history)
 for the Last.fm and Spotify routes.
 
+Two shortcuts skip that import:
+
+- **Libre.fm** — the free, federated scrobbler speaks the same API as Last.fm and
+  needs no key: set `REPORT_SOURCE=librefm` and `LIBREFM_USERNAME`. Pick it from
+  the source selector in the web UI as well.
+- **Spotify export** — request *Extended streaming history* at
+  <https://www.spotify.com/account/privacy/>, then choose **Spotify export** in
+  the web UI and pick the ZIP. It is unpacked and compacted in your browser; only
+  the compact history is uploaded, once per browser run.
+
 ### Legacy: Last.fm
 
 Since **1 December 2026** a Last.fm API key only works while its owner has a

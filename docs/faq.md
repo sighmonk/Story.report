@@ -12,6 +12,23 @@ API key. Last.fm is still available as a legacy source
 **1 December 2026** a Last.fm API key only works while its owner holds a Last.fm
 Pro subscription. Without Pro every read returns HTTP 403 with error code 33.
 
+Two more options need nothing but a name or a file:
+
+- **Libre.fm** (`REPORT_SOURCE=librefm`, `LIBREFM_USERNAME`) — the free,
+  federated scrobbler speaks the same API as Last.fm and needs no key. Its user
+  base is small, so it only helps if you already scrobble there.
+- **Spotify export** — pick it in the source selector and upload the *Extended
+  streaming history* ZIP. Spotify's API has no endpoint for full history and a
+  public app can only authorize five users, so the export is the free route: the
+  browser unpacks it and only the compact history is uploaded.
+
+### Can I use Spotify, YouTube Music or Tidal directly?
+Not through their APIs. Spotify's *recently played* endpoint returns 50 tracks
+and its 2026 development mode allows one client ID with five authorized users,
+so a public site cannot read a stranger's month. Tidal's API exposes the
+catalogue and a user's collection but no listening history, and YouTube Music has
+no public API at all. The Spotify export above is the only free, complete route.
+
 ### I only scrobble to Last.fm. Can I still use Story.report?
 Yes. Import your history into ListenBrainz once at
 <https://listenbrainz.org/settings/import/> and keep scrobbling there (or to
@@ -46,6 +63,10 @@ supported routes plus a third if you already scrobble:
   on the ListenBrainz import page.
 - **Via Last.fm** — if Spotify already scrobbles to your Last.fm account, use
   the Last.fm route above.
+- **Spotify export source** — choose **Spotify export** instead of an account in
+  the generator, statistics or wrapped page and upload the ZIP Spotify emails
+  you. Nothing is imported into ListenBrainz; the page reads the file in your
+  browser and the server keeps only the compact history for your run.
 
 Pick one source: importing the same history from both Last.fm and Spotify
 creates duplicate listens.

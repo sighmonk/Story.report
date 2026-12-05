@@ -41,7 +41,7 @@ means adding one file to `lib/sources/` and registering it in
 `User-Agent`, applies a timeout and retries `429`/`5xx` responses using
 `Retry-After` or `X-RateLimit-Reset-In`.
 
-The registry ships two providers:
+The registry ships four providers:
 
 - **ListenBrainz (`listenbrainz`, default)** — public reads need no key and no
   account beyond the username. A month is paged from
@@ -83,6 +83,26 @@ The registry ships two providers:
 - **Last.fm (`lastfm`, legacy)** — reads require an API key owned by a Last.fm
   Pro subscriber. Since 1 December 2026 a blocked read answers HTTP 403 with
   error code 33, which the adapter turns into an actionable message.
+- **Libre.fm (`librefm`)** — the federated scrobbler speaks the AudioScrobbler
+  2.0 API, so `lib/sources/audioscrobbler.js` serves both Last.fm and Libre.fm;
+  only the base URL (`https://libre.fm/2.0`) and the credential rule differ.
+  Libre.fm needs no key. It publishes no artwork, so the adapter falls back to
+  Deezer's public search for artist pictures and covers. One artist without tags
+  no longer empties the cloud: the per-artist lookup fails soft, and Libre.fm's
+  `{"error":{"#text":…,"code":"6"}}` shape is read like Last.fm's flat error.
+- **Spotify export (`spotify-import`)** — Spotify has no API for full history, so
+  the visitor requests *Extended streaming history* and picks the ZIP. The
+  browser unpacks it (`fflate`), keeps plays of 30 seconds or more, drops podcast
+  episodes and uploads one compact history (`[listenedAt, artist, album, track,
+  msPlayed]`) to `POST /api/spotify-import`, gzipped with `CompressionStream`.
+  The server stores it as `generated/runs/<runId>/listens/spotify.json.gz` and
+  the adapter (`lib/sources/spotify-import.js`) filters the requested window, so
+  a month, a year and the wrapped deck read the same upload with no provider
+  call. Artwork comes from Deezer, tags from MusicBrainz by name (batched, one
+  request per second, 30-day cache). `IMPORT_MAX_BYTES` caps the compressed
+  upload (16 MB by default), `SPOTIFY_MAX_LISTENS` the play count (300 000). An
+  import is private to one browser, so `/api/stats` keeps only the run-scoped
+  cache for it.
 
 Rate limits are respected through `lib/sources/http.js` (retries on `429`/`5xx`
 using `Retry-After` or `X-RateLimit-Reset-In`) and the MusicBrainz 1 req/s

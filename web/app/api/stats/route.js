@@ -77,11 +77,13 @@ function rejected(error, status = 400, extraHeaders = {}) {
   return NextResponse.json({ ok: false, error }, { status, headers: extraHeaders });
 }
 
-async function readSource({ sourceId, username, apiKey }) {
+async function readSource({ sourceId, username, apiKey, runId }) {
   return createSource(sourceId, {
     username,
     apiKey,
     cacheDir: path.join(repoRoot(), '.cache'),
+    // An imported export is a file in this run, not a network account.
+    listensFile: sourceId === 'spotify-import' ? storage.importedListensPath(runId) : undefined,
   });
 }
 
@@ -207,8 +209,8 @@ async function fetchRange({
   };
 }
 
-async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true, signal }) {
-  const source = await readSource({ sourceId, username, apiKey });
+async function buildStatsEntry({ sourceId, username, apiKey, range, compare = true, runId, signal }) {
+  const source = await readSource({ sourceId, username, apiKey, runId });
   const current = await fetchRange({
     source,
     sourceId,
@@ -294,7 +296,22 @@ async function handle({ request, input }) {
   if (!limit.ok) return rateLimited(limit.retryAfterSeconds);
 
   const sourceId = normalizeStatsSource(input.source);
-  const account = validateAccountInput(input, { requireApiKey: sourceId === 'lastfm' });
+  const isImport = sourceId === 'spotify-import';
+  const runId = getRunId(request) || newRunId();
+
+  // The import lives in this browser's run directory; there is nothing to fetch
+  // and no account to check, only a file to find.
+  if (isImport && !storage.importedListensExists(runId)) {
+    return rejected(
+      'Import your Spotify export first: that source reads the file uploaded in this browser.',
+      400
+    );
+  }
+
+  const account = validateAccountInput(
+    isImport ? { ...input, username: input.username || 'Spotify export' } : input,
+    { requireApiKey: sourceId === 'lastfm' }
+  );
   if (!account.ok) return rejected(account.error, account.status);
 
   const range = validateStatsRange(input);
@@ -307,19 +324,23 @@ async function handle({ request, input }) {
   if (!human.ok) return rejected(human.error, 403);
 
   const user = account.body.username;
-  const key = statsCacheKey({
-    source: sourceId,
-    username: user,
-    from: range.body.from,
-    to: range.body.to,
-  });
+  // An import is private to one browser, so only the run-scoped copy is kept:
+  // a global cache keyed by a label could serve one visitor's plays to another.
+  const cacheable = !isImport;
+  const key = cacheable
+    ? statsCacheKey({
+        source: sourceId,
+        username: user,
+        from: range.body.from,
+        to: range.body.to,
+      })
+    : '';
   const cacheRoot = storage.statsCacheRoot();
-  sweepStatsCache(cacheRoot);
+  if (cacheable) sweepStatsCache(cacheRoot);
 
-  const runId = getRunId(request) || newRunId();
   storage.ensureRunDir(runId);
 
-  const cachedEntry = readStatsCache(cacheRoot, key);
+  const cachedEntry = cacheable ? readStatsCache(cacheRoot, key) : null;
   if (cachedEntry) {
     storage.writeStats(runId, range.body.from, range.body.to, cachedEntry);
     const response = NextResponse.json(publicEntry(cachedEntry, true));
@@ -351,6 +372,7 @@ async function handle({ request, input }) {
       apiKey: account.body.apiKey,
       range: range.body,
       compare: input.compare !== false && input.compare !== '0',
+      runId,
       signal: controller.signal,
     });
     // Losing the race below leaves this promise behind; its rejection is expected.
@@ -398,7 +420,7 @@ async function handle({ request, input }) {
     if (clientGone) clientGone.removeEventListener?.('abort', abortOnClientGone);
   }
 
-  writeStatsCache(cacheRoot, key, entry);
+  if (cacheable) writeStatsCache(cacheRoot, key, entry);
   storage.writeStats(runId, range.body.from, range.body.to, entry);
   try {
     const meta = storage.readRunMeta(runId) || {};

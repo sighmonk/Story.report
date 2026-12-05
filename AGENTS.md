@@ -27,6 +27,8 @@ Primary runtime entrypoint:
 - web/components/ArtworkDemo.jsx (landing artwork-colour demo with cross-fading WebP looks)
 - web/components/StatsAccountForm.jsx (account form + Fetch this period on /stats)
 - web/components/StatsExport.jsx (CSV/SVG/PNG downloads and copy-link on /stats)
+- web/components/SpotifyImport.jsx (file picker shared by /app, /stats and
+  /wrapped: reads the export in the browser and uploads the compact history)
 - web/components/SiteFooter.jsx (shared footer linking privacy, terms, GitHub and docs)
 - web/app/robots.js (crawl rules and the sitemap URL; /api/ is disallowed)
 - web/app/sitemap.js (the six public routes)
@@ -39,6 +41,8 @@ Primary runtime entrypoint:
 - web/app/api/fetch-fonts/route.js (triggers the bundled font download)
 - web/app/api/report-assets/route.js (serves generated/assets/ to the UI)
 - web/app/api/report-images/route.js (lists top artist/album/track image files)
+- web/app/api/spotify-import/route.js (stores one compact Spotify export per run;
+  the browser unpacks the ZIP, so no archive reaches the server)
 - web/components/Generator.jsx (client component, `'use client'`)
 - web/components/ColorField.jsx (background/accent swatch + `react-colorful` popover picker)
 - web/components/ChartZoom.jsx (per-card expand dialog for the `/stats` charts)
@@ -98,6 +102,10 @@ Primary runtime entrypoint:
 - web/lib/stats-cache.js (global `generated/stats/` cache: key, TTL, sweep)
 - web/lib/stats-fetch.js (bounded range rules, previous range, error messages)
 - web/lib/stats-export.js (pure CSV tables and SVG charts)
+- web/lib/sources.js (the data-source list shared by every page and route)
+- web/lib/spotify-export.js (browser side of the export import: ZIP unpacking,
+  30-second filter, compact payload and gzip upload)
+- web/lib/spotify-export.test.js (unit tests run by `npm --prefix web test`)
 - web/lib/showcase-demo.js (shared manifest for the landing artwork demo: three
   real months and the album-cover palettes their swatches use)
 - web/lib/stats.test.js (unit tests run by `npm --prefix web test`)
@@ -287,6 +295,20 @@ Last.fm (`lib/sources/lastfm.js`, legacy) — every method below needs a Pro-bac
 Since 1 December 2026 every Last.fm read method requires an API key owned by a
 Last.fm Pro subscriber and answers HTTP 403 with error code 33 otherwise.
 
+Libre.fm (`lib/sources/librefm.js`) — the same AudioScrobbler 2.0 methods served
+by `lib/sources/audioscrobbler.js` against `https://libre.fm/2.0`, with no key.
+It returns no artwork, so the adapter falls back to Deezer's public search, and
+its error body wraps the code (`{"error":{"#text":…,"code":"6"}}`), so the shared
+parser normalises both shapes. A per-artist tag lookup fails soft.
+
+Spotify export (`lib/sources/spotify-import.js`) — no network: it reads
+`generated/runs/<runId>/listens/spotify.json.gz`, the compact history the browser
+built from the visitor's *Extended streaming history* ZIP (`lib/spotify-history.js`
+defines the tuples and the payload validation). Artwork comes from Deezer, tags
+from MusicBrainz by artist name through `lib/sources/musicbrainz-tags.js`
+(batches of four, 1 req/s, 30-day cache). The import route caps the compressed
+upload with `IMPORT_MAX_BYTES` and the play count with `SPOTIFY_MAX_LISTENS`.
+
 If adding methods, keep rate-limit-friendly usage and clear fallback handling.
 
 ## Environment Overrides (REPORT_OVERRIDES)
@@ -316,8 +338,14 @@ The web UI communicates with the generator through environment variables:
 - REPORT_ENABLE_CONCENTRATION - Top-5 artist share (default off)
 - REPORT_TEXT_COLOR_MODE - Text color strategy (auto/light/dark)
 - REPORT_TIME_UNITS - Listening-time unit: auto (days + hours), hours, minutes
-- REPORT_SOURCE - Source adapter: `listenbrainz` (default) or `lastfm`
+- REPORT_SOURCE - Source adapter: `listenbrainz` (default), `librefm`, `lastfm`
+  or `spotify-import`
 - LISTENBRAINZ_USERNAME - ListenBrainz username used by the CLI for the default source
+- LIBREFM_USERNAME - Libre.fm username used by the CLI for `REPORT_SOURCE=librefm`
+- REPORT_LISTENS_FILE - Compact history the import source reads (the web UI sets
+  it to `generated/runs/<runId>/listens/spotify.json.gz`)
+- IMPORT_MAX_BYTES - Largest compressed Spotify export accepted by
+  `/api/spotify-import` (default 16 MB)
 - REPORT_USERNAME - Per-run username override for the configured source
 - REPORT_API_KEY - Per-run API key override (only sources that need a key)
 - REPORT_LASTFM_USERNAME - Deprecated alias of REPORT_USERNAME
@@ -351,8 +379,9 @@ The web UI communicates with the generator through environment variables:
 
 All overrides are optional; defaults apply if not specified.
 
-The web UI exposes a source selector (ListenBrainz, the default, and the legacy
-Last.fm), a username field and — only for Last.fm — an API key field with a link
+The web UI exposes a source selector (ListenBrainz, the default, Libre.fm, the
+legacy Last.fm, and the Spotify export import), a username field and — only for
+Last.fm — an API key field with a link
 to https://www.last.fm/api/account/create. `web/app/api/validate/route.js` checks
 the selected account before generation: `GET /1/user/{user}/listens?count=1`
 plus `listen-count` for ListenBrainz, `user.getInfo` for Last.fm. A username is

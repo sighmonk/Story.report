@@ -10,13 +10,13 @@
 
 Generate an Instagram Story (1080×1920) report from your monthly
 listening data, with a web UI for configuring, previewing and exporting the
-result. ListenBrainz is the default source; Last.fm stays available as a legacy
-option.
+result. ListenBrainz is the default source; Libre.fm and Last.fm are
+alternatives, and a Spotify export can be imported directly.
 
 ## Features
 
 - **Monthly report** — a ready-to-post 1080×1920 image with listen counts, top artists, albums and tracks.
-- **Free data source** — ListenBrainz needs only a username: no API key, no paid tier. Last.fm remains selectable as a legacy source.
+- **Free data source** — ListenBrainz needs only a username: no API key, no paid tier. Libre.fm works the same way, and Spotify's own data export can be imported in the browser. Last.fm remains selectable as a legacy source.
 - **Live web UI** — configure everything on the left, preview the rendered story on the right.
 - **Composable modules** — toggle statistics, the top-artists mosaic, top items and the tag word cloud.
 - **Two fonts** — separate primary and secondary families with a bundled OFL catalogue.
@@ -38,7 +38,10 @@ npm run web               # landing at http://localhost:3000, generator at /app
 
 Listening history lives on Last.fm? Import it into ListenBrainz once
 (<https://listenbrainz.org/settings/import/>), or run with
-`REPORT_SOURCE=lastfm` and a Last.fm Pro API key.
+`REPORT_SOURCE=lastfm` and a Last.fm Pro API key. Scrobbling to Libre.fm works
+with `REPORT_SOURCE=librefm` and `LIBREFM_USERNAME`, and Spotify users can pick
+the **Spotify export** source in the web UI and upload their *Extended streaming
+history* ZIP, which is parsed in the browser.
 
 [Typst](https://typst.app/) must be available on `PATH`. Full instructions are in
 [docs/getting-started.md](docs/getting-started.md).

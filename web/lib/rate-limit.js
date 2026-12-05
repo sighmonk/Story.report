@@ -171,4 +171,5 @@ export const RATE_LIMIT_DEFAULTS = {
   fonts: 10,
   'font-refresh': 3,
   'font-download': 3,
+  'spotify-import': 6,
 };
