@@ -203,7 +203,7 @@ deployment, cloudflare-tunnel, faq, roadmap).
 - Confirm date range in output matches previous full month.
 
 5. CI/CD
-- .github/workflows/ci.yml runs the checks above plus a secret scan on every pull request.
+- .github/workflows/ci.yml runs the checks above plus a dependency audit and a secret scan on every pull request.
 - .github/workflows/pages.yml builds `web-landing/dist` and deploys the landing page to Cloudflare Pages; it is skipped with a notice when the Cloudflare secrets are missing.
 - .github/workflows/cd.yml builds ghcr.io/sighmonk/story.report and deploys to the server on every push to main.
 - main is protected: pull requests and passing `Build & test` and `Secret scan` checks are required.

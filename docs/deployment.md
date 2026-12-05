@@ -95,7 +95,7 @@ families without a restart.
 
 | Workflow | Trigger | What it does |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Pull requests, pushes to `main` | Installs dependencies, validates every JS file, builds the web app, runs the web unit tests, exports the static landing bundle, renders a sample report, runs a secret scan |
+| `.github/workflows/ci.yml` | Pull requests, pushes to `main` | Installs dependencies, audits them for high-severity advisories, validates every JS file, builds the web app, runs the web unit tests, exports the static landing bundle, renders a sample report, runs a secret scan |
 | `.github/workflows/cd.yml` | Pushes to `main` | Builds and pushes the container image to GHCR, then runs `deploy.sh` over SSH; the host pins the new `sha-` tag, pulls it and waits for the health endpoint |
 | `.github/workflows/pages.yml` | Pull requests and pushes to `main` that touch the landing page | Builds `web-landing/dist` and deploys it to Cloudflare Pages; skipped with a notice when the Cloudflare secrets are absent |
 | `.github/workflows/codeql.yml` | Push to `main`, weekly | CodeQL analysis for JavaScript/TypeScript |
