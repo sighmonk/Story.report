@@ -62,11 +62,12 @@ The registry ships two providers:
     most 10) and Apple's catalogue (`/search?term=…&entity=musicArtist`) returns a
     `primaryGenreName` for the top 10, covering the many acts MusicBrainz has no
     genres for. Both providers are canonicalised (`Hip-Hop/Rap` → `hip hop`,
-    `R&B/Soul` → `r and b`) so one genre is one word. Each tag is weighted by
-    `artistPlaycount × tagVotes / strongest tag of that artist`
-    (`lib/sources/tag-weights.js`): MusicBrainz counts votes (Jamiroquai is
-    `acid jazz 11`, `funk 6`, `disco 1`), Apple and Deezer count as one vote, and
-    the artist's plays stay the primary signal;
+    `R&B/Soul` → `r and b`) so one genre is one word. An artist's plays are split
+    across its tags by vote share, `artistPlaycount × tagVotes / sum of the
+    artist's tag weights` (`lib/sources/tag-weights.js`): MusicBrainz counts votes
+    (Jamiroquai is `acid jazz 11`, `funk 6`, `disco 1`), Apple and Deezer count as
+    one vote, and the tags of one artist add up to its playcount instead of each
+    carrying the full count;
   - tag fallback: when MusicBrainz and Apple both yield nothing, Deezer genres
     fill the word cloud — `/search/artist` → `/artist/{id}/albums` → `genre_id`
     mapped through the cached `/genre` list;
@@ -295,10 +296,12 @@ collapsed and equal heights read as one row.
 **Album genres and track tags.** The stats route also asks the adapter for the
 tags of the range's top five releases and recordings (`getAlbumTags` /
 `getTrackTags`), keeps genres for the album ranking and every non-noise tag for
-the tracks, and combines them with `combineTagWeights` so a tag recurring across
-the top items outweighs a stray one. A source without the methods (Last.fm), a
-failed lookup or an entity without an MBID leaves just the artist ranking — the
-two extra cards simply do not render.
+the tracks, and combines them with `combineTagWeights`, which splits each
+entity's plays across its tags by vote share: a tag recurring across the top
+items outweighs a stray one, and the values stay comparable between releases
+whose tags all carry one vote. A source without the methods (Last.fm), a failed
+lookup or an entity without an MBID leaves just the artist ranking — the two
+extra cards simply do not render.
 
 **Artist map and listening coherence.** `/api/stats` already resolves per-artist genres
 (`source.getArtistTags`) for the genre-evolution table; the same tags feed

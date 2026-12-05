@@ -112,8 +112,12 @@ decades) are dropped.
 Each word is weighted by the artist's playcount **and** by how strongly the
 provider tags that artist: MusicBrainz gives every tag a vote count (Jamiroquai
 is `acid jazz 11`, `funk 6`, `disco 1`), Last.fm a 0–100 count, and Apple/Deezer
-a single vote. A one-vote tag therefore no longer ties with the artist's
-dominant genre, in the story cloud, on `/stats` and in the yearly wrapped deck.
+a single vote. An artist's plays are split across its tags by vote share, so the
+tags of one artist add up to its playcount and a one-vote tag never ties with the
+artist's dominant genre — in the story cloud, on `/stats` and in the yearly
+wrapped deck. For a release whose genres all carry one vote, each genre gets an
+equal share of that release's plays, which is why the **Album genres** rows can
+still look similar when every genre comes from the same release.
 
 ### Why are there only a few words?
 The cloud shows one word per genre, not per artist, and draws from the month's
@@ -203,7 +207,7 @@ Yes. A report cached for this browser is only reused for the period it was built
 They describe how the range flows from one artist to the next, using only neighbouring plays by different artists inside the range. **Transition similarity** is how alike consecutive artists are on average, **stays in a cluster** is the share of those jumps that stay inside one cluster of the artist map, **dominant genre** is the biggest share of your play-weighted tags, and **genre spread** is their Shannon entropy in bits. They describe the listening you actually did — not a recommendation or a score.
 
 ### What are album genres and track tags?
-Next to **Artist genres**, `/stats` ranks the genres of the albums and the tags of the tracks you played most in the range. They come from MusicBrainz's own tags for those specific releases and recordings, weighted by how often you played each one, so they describe the records rather than the artists. They appear only when that data exists: the Last.fm source does not provide it, and a release or recording without a MusicBrainz id is skipped instead of guessed.
+Next to **Artist genres**, `/stats` ranks the genres of the albums and the tags of the tracks you played most in the range. They come from MusicBrainz's own tags for those specific releases and recordings, weighted by how often you played each one, so they describe the records rather than the artists. Each release's plays are split across its genres by vote share, so the values are weighted plays rather than a raw playcount. They appear only when that data exists: the Last.fm source does not provide it, and a release or recording without a MusicBrainz id is skipped instead of guessed.
 
 ### How do I report a bug or suggest a feature?
 Use **Report a bug** in the footer — the landing page, the generator, the statistics page, the yearly wrapped deck and the legal pages all carry it. It opens the GitHub issue chooser, so a bug report starts from the bug template and a feature request from the feature one. Security problems belong in the private advisory link the chooser shows, not in a public issue.
