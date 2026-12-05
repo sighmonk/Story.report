@@ -417,10 +417,13 @@ the year and optional Turnstile token, runs `index.js` through the same render
 queue and returns the slide count. `/api/wrapped-file` serves the caller's own
 `slide-N.png` and `report.pdf`, whitelisted by name and scoped to the `sr_run`
 cookie. The page labels each slide, offers **Download all** (PDF plus every PNG,
-staggered so the browser allows the burst), keeps the deck scoped to the year in
-the URL and opens any slide in a full-size gallery dialog with previous/next
-buttons and the keyboard arrows (`web/components/SlideGallery.jsx`, index
-arithmetic in `web/lib/gallery.js`).
+staggered so the browser allows the burst), an **Open in Stats** link to the
+deck's own year (`/stats?from=<year>-01-01&to=<year>-12-31`, or up to today for
+the current year; the range is computed on the server by
+`statsRangeForYear()`), keeps the deck scoped to the year in the URL and opens
+any slide in a full-size gallery dialog with previous/next buttons and the
+keyboard arrows (`web/components/SlideGallery.jsx`, index arithmetic in
+`web/lib/gallery.js`).
 
 The artefact directory is `generated/wrapped/<year>/` for the CLI and
 `generated/runs/<runId>/wrapped/<year>/` for the web UI, so a deck shares the
