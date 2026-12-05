@@ -31,6 +31,7 @@ import {
   buildNativeSharePayload,
   buildShareText,
   buildXIntentUrl,
+  reportDownloadUrl,
   reportFilename,
 } from '../lib/share';
 import {
@@ -1022,23 +1023,19 @@ export default function Generator({ cachedMonths = [] }) {
   }
 
   async function downloadReportImage(successMessage = 'PNG downloaded') {
-    if (!imageUrl) return;
-    try {
-      const blob = await fetchReportBlob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = reportFilename();
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setCopyStatus(statusMessage('success', successMessage));
-    } catch (err) {
-      setCopyStatus(statusMessage('error', err.message));
-    } finally {
-      setTimeout(() => setCopyStatus(null), 4000);
-    }
+    const href = reportDownloadUrl(imageUrl);
+    if (!href) return;
+    // A plain link to the attachment URL: the browser downloads it without
+    // navigating, so no blob: URL is created and iOS stays on the page.
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = reportFilename();
+    a.rel = 'noopener';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setCopyStatus(statusMessage('success', successMessage));
+    setTimeout(() => setCopyStatus(null), 4000);
   }
 
   async function copyReportImage() {
@@ -2027,21 +2024,30 @@ export default function Generator({ cachedMonths = [] }) {
               </button>
             </Tooltip>
             <Tooltip label={imageUrl ? 'Download image (PNG)' : 'Generate an image first'}>
-              <button
-                type="button"
-                onClick={downloadReportImage}
+              <a
+                href={imageUrl ? reportDownloadUrl(imageUrl) : undefined}
+                download={reportFilename()}
+                onClick={(event) => {
+                  if (!imageUrl || isLoading) {
+                    event.preventDefault();
+                    return;
+                  }
+                  setCopyStatus(statusMessage('success', 'PNG downloaded'));
+                  setTimeout(() => setCopyStatus(null), 4000);
+                }}
                 aria-disabled={!imageUrl || isLoading}
                 style={{
                   ...buttonStyle,
-                fontSize: '13px',
-                padding: '8px 12px',
-                opacity: imageUrl && !isLoading ? 1 : 0.5,
-                cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
-              }}
-            >
+                  textDecoration: 'none',
+                  fontSize: '13px',
+                  padding: '8px 12px',
+                  opacity: imageUrl && !isLoading ? 1 : 0.5,
+                  cursor: imageUrl && !isLoading ? 'pointer' : 'not-allowed',
+                }}
+              >
                 <Download />
                 Download
-              </button>
+              </a>
             </Tooltip>
           </div>
         </div>
