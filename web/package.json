@@ -12,10 +12,10 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@floating-ui/dom": "^1.8.0",
-    "next": "16.4.6",
+    "@floating-ui/dom": "^1.8.1",
+    "next": "16.5.3",
     "react": "19.3.1",
-    "react-colorful": "^5.8.2",
+    "react-colorful": "^5.9.0",
     "react-dom": "19.3.1"
   }
 }
